@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /app/admin.html
+Disallow: /api/
+
+Sitemap: https://myplanschanged.com/sitemap.xml
