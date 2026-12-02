@@ -111,6 +111,28 @@ const STATE_RULES = {
       triggers: REFUND_TRIGGERS,
       commitment: CO_REFUND_COMMITMENT,
     },
+    // Directed share delivery (DCPA consumer test, ordered 2026-12-01;
+    // scope memo hidden_files/consumer-test-denver-center-scope-2026-12-01.md
+    // section 2). Colorado wallet venues (the DCPA Ticket Wallet, a True
+    // Tickets product) offer SHARE, not transfer: a shared ticket stays
+    // revocable by the original purchaser, and a recipient cannot share
+    // onward, so the exchange can never hold the ticket. Listings for
+    // these venues therefore run as directed shares: at sale time the
+    // seller shares directly to the named buyer, the buyer's acceptance
+    // in their own wallet is the verification, and the seller's payout is
+    // held until after the performance, because the reclaim risk cannot
+    // be verified away, only waited out.
+    directedShare: {
+      walletName: 'DCPA Ticket Wallet',
+      walletDeliveryKey: 'dcpa_ticket_wallet',
+      // Shares need the buyer to accept before showtime; sales close
+      // this many hours before the performance starts.
+      salesCutoffHours: 24,
+      // The payout hold releases this many hours after the performance
+      // start time: long enough for the performance to be over, with
+      // margin, on every title in the test (all run under 3 hours).
+      payoutReleaseHoursAfterEventStart: 4,
+    },
   },
   // Future state rules slot in here (a fee-cap tier, a licensing duty)
   // without touching the order flow.
@@ -165,6 +187,47 @@ function allInFigures(listing) {
   };
 }
 
+/** True when this listing runs on the directed share model. */
+function isDirectedShare(listing) {
+  return !!listing && listing.delivery_method === 'directed_share';
+}
+
+/**
+ * The directed share configuration for a listing, or null when the
+ * listing is not a directed share or its state has no such rules.
+ */
+function directedShareConfig(listing) {
+  if (!isDirectedShare(listing)) return null;
+  const rules = rulesForListing(listing);
+  return rules && rules.directedShare ? rules.directedShare : null;
+}
+
+/**
+ * Directed share sales close a fixed number of hours before showtime
+ * (the buyer still has to accept the share, and the wallet QR only
+ * activates 3 hours out). True once `now` is inside that cutoff.
+ */
+function salesCutoffPassed(listing, nowMs = Date.now()) {
+  const cfg = directedShareConfig(listing);
+  if (!cfg) return false;
+  const eventMs = Date.parse(listing.event_date);
+  if (!Number.isFinite(eventMs)) return false;
+  return nowMs >= eventMs - cfg.salesCutoffHours * 3600 * 1000;
+}
+
+/**
+ * When a directed share seller's payout hold releases: the performance
+ * start plus the configured margin, by which time the performance is
+ * over and a reclaimed share is worthless. Null for standard listings.
+ */
+function payoutReleaseAt(listing) {
+  const cfg = directedShareConfig(listing);
+  if (!cfg) return null;
+  const eventMs = Date.parse(listing.event_date);
+  if (!Number.isFinite(eventMs)) return null;
+  return new Date(eventMs + cfg.payoutReleaseHoursAfterEventStart * 3600 * 1000).toISOString();
+}
+
 module.exports = {
   US_STATES,
   REFUND_TRIGGERS,
@@ -177,4 +240,8 @@ module.exports = {
   rulesForListing,
   displayCeilingCents,
   allInFigures,
+  isDirectedShare,
+  directedShareConfig,
+  salesCutoffPassed,
+  payoutReleaseAt,
 };
