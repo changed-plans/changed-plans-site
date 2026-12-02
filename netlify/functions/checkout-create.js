@@ -13,7 +13,22 @@ const db = require('./_lib/db');
 const { created, badRequest, unauthorized, forbidden, notFound, conflict, parseBody, serverError } = require('./_lib/http');
 const { quoteOrder } = require('./_lib/money');
 const { transitionOrder, transitionListing } = require('./_lib/state');
-const { stateOfListing, rulesForListing, displayCeilingCents } = require('./_lib/state-rules');
+const { stateOfListing, rulesForListing, displayCeilingCents, isDirectedShare, directedShareConfig, salesCutoffPassed } = require('./_lib/state-rules');
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Channel measurement fields, read from the body or its utm object. */
+function utmFields(b) {
+  const src = b.utm && typeof b.utm === 'object' ? b.utm : b;
+  const pick = (k) => {
+    const v = src[k];
+    return typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : null;
+  };
+  return {
+    utm_source: pick('utm_source'), utm_medium: pick('utm_medium'),
+    utm_campaign: pick('utm_campaign'), utm_content: pick('utm_content'),
+  };
+}
 const auth = require('./_lib/auth');
 const stripe = require('./_lib/stripe');
 
@@ -35,6 +50,33 @@ exports.handler = async (event) => {
 
   const eventState = stateOfListing(listing);
   const rules = rulesForListing(listing);
+
+  // DIRECTED SHARE orders (Colorado wallet listings): the seller will
+  // share the ticket to a NAMED buyer in the venue wallet, so checkout
+  // must collect the buyer's full name and wallet account email exactly
+  // as they appear on the buyer's own wallet account, and sales close
+  // at the cutoff before showtime (the buyer still has to accept).
+  const directed = isDirectedShare(listing);
+  const dsConfig = directedShareConfig(listing);
+  let buyerFullName = null;
+  let buyerWalletEmail = null;
+  if (directed) {
+    if (salesCutoffPassed(listing)) {
+      return conflict(
+        `Sales for this listing closed ${dsConfig ? dsConfig.salesCutoffHours : 24} hours before showtime, ` +
+        'because a wallet share still needs the buyer to accept it before the performance. This order was not created.'
+      );
+    }
+    buyerFullName = String(body.buyer_full_name || '').trim();
+    buyerWalletEmail = String(body.buyer_wallet_email || '').trim().toLowerCase();
+    if (buyerFullName.length < 3) {
+      return badRequest('For a DCPA Ticket Wallet share, we need your full name exactly as it appears on your DCPA account. The seller shares the ticket to that name.');
+    }
+    if (!EMAIL_RE.test(buyerWalletEmail)) {
+      return badRequest('For a DCPA Ticket Wallet share, we need the email address on your DCPA Ticket Wallet account. The share is accepted in that account.');
+    }
+  }
+  const utm = utmFields(body);
 
   try {
     const quote = quoteOrder({
@@ -66,12 +108,18 @@ exports.handler = async (event) => {
     await db.run(
       `INSERT INTO orders (id, listing_id, buyer_id, seller_id, qty, face_total_cents,
          price_total_cents, buyer_fee_cents, fee_waived, total_cents, status,
-         reserved_until, first_display_total_cents, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?, 'reserved', ?, ?, ?, ?)`,
+         reserved_until, first_display_total_cents, delivery_method, buyer_full_name,
+         buyer_wallet_email, utm_source, utm_medium, utm_campaign, utm_content,
+         created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?, 'reserved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       orderId, listing.id, buyer.id, listing.seller_id, listing.qty,
       listing.face_price_cents * listing.qty, quote.priceTotalCents,
       quote.buyerFeeCents, quote.feeWaived ? 1 : 0, quote.totalCents,
-      reservedUntil, firstDisplayTotalCents, ts, ts
+      reservedUntil, firstDisplayTotalCents,
+      directed ? 'directed_share' : (listing.delivery_method || 'transfer_in'),
+      buyerFullName, buyerWalletEmail,
+      utm.utm_source, utm.utm_medium, utm.utm_campaign, utm.utm_content,
+      ts, ts
     );
     await db.audit('order', orderId, null, 'reserved', buyer.id, 'Order created; listing held');
     await transitionListing(listing.id, 'reserved', buyer.id, `Held for order ${orderId}`);
@@ -107,6 +155,20 @@ exports.handler = async (event) => {
         first_display_total_cents: firstDisplayTotalCents,
         refund_commitment: rules.statutoryRefund ? rules.statutoryRefund.commitment : null,
       } : null,
+      // Directed share delivery, stated before the buyer pays: what
+      // happens after payment, in the order it happens.
+      delivery: directed ? {
+        method: 'directed_share',
+        wallet_name: dsConfig ? dsConfig.walletName : listing.wallet_name,
+        buyer_full_name: buyerFullName,
+        buyer_wallet_email: buyerWalletEmail,
+        steps: [
+          'Your money is held by the exchange, not released to the seller.',
+          `The seller shares the ticket to ${buyerFullName} in the ${dsConfig ? dsConfig.walletName : 'venue wallet'}.`,
+          'You accept the share in your own wallet account. That acceptance is the delivery verification.',
+          'The seller is paid after the performance.',
+        ],
+      } : { method: listing.delivery_method || 'transfer_in' },
     });
   } catch (err) { return serverError(err); }
 };
