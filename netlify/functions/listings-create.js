@@ -25,6 +25,7 @@ const { created, badRequest, unauthorized, parseBody, serverError } = require('.
 const { dollarsToCents, validatePriceVsFace, formatCents } = require('./_lib/money');
 const auth = require('./_lib/auth');
 const { transitionListing } = require('./_lib/state');
+const { normalizeState } = require('./_lib/state-rules');
 
 // Where sellers send tickets inside Ticketmaster. Env-overridable; the
 // default is the account Changed Plans already uses for concierge escrow.
@@ -79,6 +80,11 @@ exports.handler = async (event) => {
     return badRequest('Pre-authorizing the endgame needs your endgame floor: your real number on the morning of the event.');
   }
 
+  // The event's state keys the per-state rules (Colorado's refund duty
+  // and all-in pricing today; see _lib/state-rules.js). Explicit field
+  // wins; otherwise it is read off the "City, ST" location.
+  const eventState = normalizeState(b.event_state, b.location);
+
   try {
     const id = db.newId('lst');
     const ts = db.now();
@@ -86,13 +92,13 @@ exports.handler = async (event) => {
       `INSERT INTO listings (id, seller_id, event_name, event_date, venue, location, category,
          seats, qty, face_price_cents, price_cents, restrictions, status, transfer_status,
          initial_price_cents, pocket_floor_cents, endgame_floor_cents, endgame_authorized,
-         price_drops_enabled, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         price_drops_enabled, event_state, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       id, seller.id, b.event_name.trim(), b.event_date, b.venue.trim(), b.location.trim(),
       (b.category || 'Concerts').trim(), b.seats.trim(), qty, faceCents, priceCents,
       b.restrictions.trim(), 'draft', 'not_transferred',
       priceCents, pocketFloorCents, endgameFloorCents, endgameAuthorized ? 1 : 0,
-      dropsEnabled ? 1 : 0, ts, ts
+      dropsEnabled ? 1 : 0, eventState, ts, ts
     );
     // The desk's inbound work item (Code #4: nothing is buyable yet).
     const transferId = db.newId('trn');
