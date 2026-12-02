@@ -13,6 +13,7 @@
 const db = require('./_lib/db');
 const { ok, serverError } = require('./_lib/http');
 const { formatCents } = require('./_lib/money');
+const { stateOfListing, rulesForListing, allInFigures } = require('./_lib/state-rules');
 
 exports.handler = async () => {
   try {
@@ -22,23 +23,49 @@ exports.handler = async () => {
         ORDER BY event_date ASC`
     );
     return ok({
-      listings: rows.map((l) => ({
-        id: l.id,
-        event_name: l.event_name,
-        event_date: l.event_date,
-        venue: l.venue,
-        location: l.location,
-        category: l.category,
-        seats: l.seats,
-        qty: l.qty,
-        face_value_cents: l.face_price_cents,
-        face_value: formatCents(l.face_price_cents),
-        price_cents: l.price_cents,
-        price: formatCents(l.price_cents),
-        restrictions: l.restrictions,
-        // The locked line, verbatim, for the page to display (Code #2):
-        fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.',
-      })),
+      listings: rows.map((l) => {
+        const state = stateOfListing(l);
+        const rules = rulesForListing(l);
+        const out = {
+          id: l.id,
+          event_name: l.event_name,
+          event_date: l.event_date,
+          venue: l.venue,
+          location: l.location,
+          event_state: state,
+          category: l.category,
+          seats: l.seats,
+          qty: l.qty,
+          face_value_cents: l.face_price_cents,
+          face_value: formatCents(l.face_price_cents),
+          price_cents: l.price_cents,
+          price: formatCents(l.price_cents),
+          restrictions: l.restrictions,
+          // The locked line, verbatim, for the page to display (Code #2):
+          fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.',
+        };
+        // All-in states (Colorado, HB24-1378): the FIRST price a buyer
+        // sees is the total, buyer fee included, so the feed carries the
+        // all-in figures and the pages render them as the headline
+        // price. Figures are at the standard fee; a first-transaction
+        // waiver can only lower the total a given buyer is charged.
+        if (rules && rules.allInFirstDisplay) {
+          const figs = allInFigures(l);
+          out.state_rules = { state, all_in_first_display: true };
+          out.all_in_price_cents = figs.perTicketTotalCents;
+          out.all_in_price = formatCents(figs.perTicketTotalCents);
+          out.all_in_total_cents = figs.orderTotalCents;
+          out.all_in_total = formatCents(figs.orderTotalCents);
+        }
+        // The posted refund commitment travels with the listing so the
+        // checkout page can state it BEFORE purchase, as the statute
+        // requires (see _lib/state-rules.js).
+        if (rules && rules.statutoryRefund) {
+          out.state_rules = { ...(out.state_rules || {}), state };
+          out.refund_commitment = rules.statutoryRefund.commitment;
+        }
+        return out;
+      }),
     });
   } catch (err) { return serverError(err); }
 };
