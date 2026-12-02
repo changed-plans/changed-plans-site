@@ -1,0 +1,51 @@
+'use strict';
+/**
+ * POST /api/admin/refund-order — the desk's refund action.
+ * Admin-gated (role='admin'; the acting admin's name goes in the audit
+ * log). Body: { order_id, trigger, note?, purchaser_fault? }
+ *
+ * `trigger` is one of the four C.R.S. section 6-1-718(2) triggers (see
+ * _lib/state-rules.js REFUND_TRIGGERS): event_cancelled, no_admission,
+ * counterfeit, description_mismatch. The refund is the full amount the
+ * buyer paid, buyer fee included, issued through Stripe; the webhook
+ * completes the order to REFUNDED when Stripe confirms. If the seller
+ * was already paid out, the exchange funds the refund and a recovery
+ * against the seller is recorded on the payout (see _lib/refunds.js).
+ */
+const db = require('./_lib/db');
+const { ok, badRequest, forbidden, notFound, conflict, parseBody, serverError } = require('./_lib/http');
+const { issueRefund } = require('./_lib/refunds');
+const auth = require('./_lib/auth');
+
+exports.handler = async (event) => {
+  if (event.httpMethod !== 'POST') return badRequest('POST only.');
+  const admin = await auth.adminUser(event);
+  if (!admin) return forbidden('Admin only.');
+  const b = parseBody(event);
+  if (!b || !b.order_id || !b.trigger) return badRequest('order_id and trigger are required.');
+  const actor = admin.display_name || admin.email;
+  const order = await db.get('SELECT * FROM orders WHERE id = ?', b.order_id);
+  if (!order) return notFound('Order not found.');
+
+  try {
+    const result = await issueRefund({
+      order,
+      trigger: b.trigger,
+      actor,
+      note: b.note ? String(b.note) : null,
+      purchaserFault: !!b.purchaser_fault,
+    });
+    return ok({
+      order_id: order.id,
+      status: 'refund_pending',
+      refund_id: result.refund_id,
+      refund_amount_cents: result.amount_cents,
+      trigger: result.trigger,
+      seller_recovery: result.recovery,
+    });
+  } catch (err) {
+    if (err.httpStatus === 400) return badRequest(err.message);
+    if (err.httpStatus === 409) return conflict(err.message);
+    return serverError(err);
+  }
+};
