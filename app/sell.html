@@ -26,7 +26,7 @@
   <h1>Plans changed? Pass it on.</h1>
   <p class="lead">List at face value or less — never above. You receive 100% of your price when your ticket sells; the buyer pays the only fee. First, sign in (top right) so the listing is yours.</p>
   <p class="pitchline">Your plans changed. Your ticket’s plans don’t have to.</p>
-  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee — and your first transaction is free.</div>
+  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.</div>
 
   <form class="app card" id="sell-form">
     <div class="two">
@@ -45,9 +45,16 @@
       <div><label for="f-face">Face value per ticket ($)</label><input id="f-face" required placeholder="355.00" /></div>
       <div><label for="f-price">Your starting price per ticket ($, face or less)</label><input id="f-price" required placeholder="355.00" /></div>
     </div>
-    <div>
-      <label for="f-category">Category</label>
-      <select id="f-category"><option>Sports</option><option>Concerts</option><option>Theater</option><option>Festivals</option></select>
+    <div class="two">
+      <div>
+        <label for="f-category">Category</label>
+        <select id="f-category"><option>Sports</option><option>Concerts</option><option>Theater</option><option>Festivals</option></select>
+      </div>
+      <div>
+        <label for="f-state">Event state</label>
+        <select id="f-state" required><option value="">Select the state the event is in</option></select>
+        <p class="meta" style="margin:4px 0 0">State law sets some of the rules for a sale (Colorado, for one, has its own refund commitment for buyers), so we record the event's state on every listing.</p>
+      </div>
     </div>
     <div>
       <label for="f-restrictions">Restrictions a buyer must know (required)</label>
@@ -76,6 +83,13 @@
 
 <script src="/app/assets/app.js"></script>
 <script>
+const US_STATES = ['AL','AK','AZ','AR','CA','CO','CT','DE','DC','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'];
+const stateSel = el('f-state');
+for (const st of US_STATES) {
+  const opt = document.createElement('option');
+  opt.value = st; opt.textContent = st;
+  stateSel.appendChild(opt);
+}
 const sellForm = el('sell-form');
 const createBtn = sellForm.querySelector('button[type="submit"]');
 sellForm.addEventListener('submit', async (e) => {
@@ -92,6 +106,7 @@ sellForm.addEventListener('submit', async (e) => {
         event_date: new Date(el('f-date').value).toISOString(),
         venue: el('f-venue').value,
         location: el('f-location').value,
+        event_state: el('f-state').value || undefined,
         category: el('f-category').value,
         seats: el('f-seats').value,
         qty: el('f-qty').value,
