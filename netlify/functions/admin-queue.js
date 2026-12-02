@@ -32,11 +32,17 @@ exports.handler = async (event) => {
       listing_id: r.id, event_name: r.event_name, event_date: r.event_date,
       seats: r.seats, qty: r.qty, face_value: formatCents(r.face_price_cents),
       seller_id: r.seller_id,
+      delivery_method: r.delivery_method || 'transfer_in',
+      wallet_name: r.wallet_name || null,
+      wallet_account_email: r.wallet_account_email || null,
     }));
 
     const outbound = (await db.all(
       `SELECT t.id AS transfer_id, t.status AS step, o.id AS order_id, o.total_cents,
-              l.event_name, l.seats, bu.email AS buyer_email
+              o.delivery_method AS order_delivery_method, o.buyer_full_name,
+              o.buyer_wallet_email, o.share_proof_ref,
+              l.event_name, l.seats, l.delivery_method AS listing_delivery_method,
+              l.wallet_name, bu.email AS buyer_email
          FROM transfers t
          JOIN orders o ON o.id = t.order_id
          JOIN listings l ON l.id = o.listing_id
@@ -47,6 +53,11 @@ exports.handler = async (event) => {
       transfer_id: r.transfer_id, step: r.step, order_id: r.order_id,
       event_name: r.event_name, seats: r.seats, buyer_email: r.buyer_email,
       held_amount: formatCents(r.total_cents),
+      delivery_method: r.order_delivery_method || r.listing_delivery_method || 'transfer_in',
+      wallet_name: r.wallet_name || null,
+      buyer_full_name: r.buyer_full_name || null,
+      buyer_wallet_email: r.buyer_wallet_email || null,
+      share_proof_ref: r.share_proof_ref || null,
     }));
 
     const payouts = (await db.all(
@@ -60,6 +71,10 @@ exports.handler = async (event) => {
     )).map((r) => ({
       payout_id: r.id, order_id: r.order_id, seller_email: r.seller_email,
       event_name: r.event_name, amount: formatCents(r.amount_cents), method: r.method,
+      // Directed share payouts are held until after the performance;
+      // the desk sees the hold here, and mark-paid-out refuses early.
+      hold_until: r.hold_until || null,
+      held: !!(r.hold_until && Date.parse(r.hold_until) > Date.now()),
     }));
 
     const disputes = (await db.all(
