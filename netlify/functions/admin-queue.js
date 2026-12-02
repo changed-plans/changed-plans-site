@@ -72,6 +72,41 @@ exports.handler = async (event) => {
       assigned_to: r.assigned_to, answer_by: r.due_at,
     }));
 
+    // Refunds in flight: orders in refund_pending are money owed back to
+    // a buyer RIGHT NOW (statutory refunds, C.R.S. 6-1-718(2) — see
+    // _lib/refunds.js). Listed so a stuck refund is as visible as a
+    // stuck hold; the charge.refunded webhook clears them to refunded.
+    const refunds = (await db.all(
+      `SELECT o.id AS order_id, o.refund_trigger, o.refund_amount_cents, o.refund_reason,
+              l.event_name, bu.email AS buyer_email
+         FROM orders o
+         JOIN listings l ON l.id = o.listing_id
+         JOIN users bu ON bu.id = o.buyer_id
+        WHERE o.status = 'refund_pending'
+        ORDER BY o.updated_at ASC`
+    )).map((r) => ({
+      order_id: r.order_id, event_name: r.event_name, buyer_email: r.buyer_email,
+      trigger: r.refund_trigger, reason: r.refund_reason,
+      amount: formatCents(r.refund_amount_cents || 0),
+    }));
+
+    // Seller recoveries: orders refunded AFTER the seller was paid out.
+    // The exchange funded the buyer; this amount is owed back by the
+    // seller, recorded on the payout row by _lib/refunds.js.
+    const recoveries = (await db.all(
+      `SELECT p.id AS payout_id, p.order_id, p.recovery_due_cents,
+              su.email AS seller_email, l.event_name
+         FROM payouts p
+         JOIN users su ON su.id = p.seller_id
+         JOIN orders o ON o.id = p.order_id
+         JOIN listings l ON l.id = o.listing_id
+        WHERE p.recovery_status = 'due'
+        ORDER BY p.updated_at ASC`
+    )).map((r) => ({
+      payout_id: r.payout_id, order_id: r.order_id, seller_email: r.seller_email,
+      event_name: r.event_name, amount_due: formatCents(r.recovery_due_cents || 0),
+    }));
+
     const holds = (await db.all(
       `SELECT o.id AS order_id, o.total_cents, o.reserved_until,
               l.event_name, l.seats, bu.email AS buyer_email
@@ -91,6 +126,6 @@ exports.handler = async (event) => {
       };
     });
 
-    return ok({ admin: auth.publicUser(admin), inbound, outbound, payouts, disputes, holds });
+    return ok({ admin: auth.publicUser(admin), inbound, outbound, payouts, disputes, holds, refunds, recoveries });
   } catch (err) { return serverError(err); }
 };
