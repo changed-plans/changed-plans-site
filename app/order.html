@@ -39,7 +39,7 @@ async function lookup(id) {
   const out = el('order-out');
   out.innerHTML = '<p class="meta">Loading…</p>';
   try {
-    const { order, listing, transfer } = await api('/api/orders/' + encodeURIComponent(id));
+    const { order, listing, transfer, delivery } = await api('/api/orders/' + encodeURIComponent(id));
     out.innerHTML = `
       <section class="card">
         <p class="micro">ORDER <code>${order.id}</code></p>
@@ -51,6 +51,10 @@ async function lookup(id) {
         <div class="fee-row"><span>Buyer fee</span><span>${order.fee_waived ? 'waived (first transaction)' : order.buyer_fee}</span></div>
         <div class="total-row"><span>Total paid</span><span>${order.total_paid}</span></div>
         ${transfer ? `<p class="meta">Ticket transfer to you: ${transfer.status}</p>` : ''}
+        ${delivery && delivery.method === 'directed_share' ? `<div class="restrictions"><strong>Delivery: ${delivery.wallet_name || 'venue wallet'} share.</strong><br/>
+          Shared to ${delivery.buyer_full_name || 'the buyer'} (${delivery.buyer_wallet_email || 'wallet email on file'}).
+          ${delivery.share_proof_verified ? `Share acceptance verified ${new Date(delivery.share_verified_at).toLocaleString()}.` : 'Share acceptance not verified yet: accept the share in your own wallet, and the desk verifies it from the seller\u2019s "Ticket Accepted by" status.'}
+          ${delivery.payout_hold_until ? `<br/>Seller payout is held until ${new Date(delivery.payout_hold_until).toLocaleString()}, after the performance.` : ''}</div>` : ''}
         <p style="margin-top:14px"><a class="btn secondary" href="/app/dispute.html?order=${order.id}">Something wrong? Open a dispute</a></p>
       </section>`;
   } catch (err) { showError(out, err); }
