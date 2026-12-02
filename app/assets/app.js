@@ -14,6 +14,32 @@ async function api(path, options = {}) {
 
 function money(cents) { return '$' + (cents / 100).toFixed(2); }
 
+/**
+ * Channel measurement (consumer tests): capture utm_* parameters from
+ * the landing URL into sessionStorage, so they survive the hop from a
+ * show page or an ad click through sign-in to the listing or order that
+ * the visit eventually produces. Pages pass mpcUtm() in their POST
+ * bodies; the API stores the fields on the listing, order, or interest
+ * row. First touch in the session wins: later in-site navigation does
+ * not overwrite the channel that brought the visitor here.
+ */
+(function captureUtm() {
+  try {
+    if (sessionStorage.getItem('mpc_utm')) return;
+    const p = new URLSearchParams(location.search);
+    const utm = {};
+    for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
+      const v = p.get(k);
+      if (v) utm[k] = v;
+    }
+    if (Object.keys(utm).length) sessionStorage.setItem('mpc_utm', JSON.stringify(utm));
+  } catch { /* storage unavailable: measurement is best effort */ }
+})();
+
+function mpcUtm() {
+  try { return JSON.parse(sessionStorage.getItem('mpc_utm') || '{}'); } catch { return {}; }
+}
+
 function qs(name) { return new URLSearchParams(location.search).get(name); }
 
 function el(id) { return document.getElementById(id); }
