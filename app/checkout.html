@@ -90,11 +90,32 @@
         ? `<p class="meta">That total is the whole price, buyer fee included, and it is locked: it cannot go up from the total first shown for these tickets. It can only come down, if the seller's price drops before you pay or the fee is waived on your first transaction. Your exact total is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`
         : `<p class="meta">Your exact total (with any first-transaction waiver applied) is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`}
       ${l.refund_commitment ? `<div class="restrictions"><strong>Our refund commitment for this Colorado event:</strong> ${l.refund_commitment}</div>` : ''}
-      <button class="primary" id="pay-btn">Continue to secure payment</button>`;
-    el('pay-btn').addEventListener('click', async () => {
+      ${l.directed_share ? `
+      <div class="restrictions"><strong>How delivery works for this listing: a wallet share, not a transfer.</strong>
+        These tickets live in the seller's ${l.directed_share.wallet_name}. After you pay, your money is held by the exchange, and the seller shares the tickets to you in the wallet. You accept the share in your own wallet account, and that acceptance is the delivery verification. The seller is paid after the performance.
+        <div style="margin-top:12px">
+          <label for="buyer-name">Your full name, exactly as it appears on your DCPA account</label>
+          <input id="buyer-name" autocomplete="name" placeholder="Full name" />
+        </div>
+        <div style="margin-top:10px">
+          <label for="buyer-wallet-email">Email on your DCPA Ticket Wallet account</label>
+          <input id="buyer-wallet-email" type="email" autocomplete="email" placeholder="you@example.com" />
+        </div>
+        <p class="meta" style="margin-top:10px">Accept the share from the DCPA Ticket Wallet itself, not Apple or Google Wallet, and do it before show day: the entry code appears in the wallet three hours before the performance. Sales for wallet share listings close ${l.directed_share.sales_cutoff_hours} hours before showtime.</p>
+      </div>` : ''}
+      ${l.directed_share && l.directed_share.cutoff_passed
+        ? '<p class="err">Sales for this listing have closed: wallet share listings stop selling 24 hours before showtime, because the buyer still has to accept the share.</p>'
+        : '<button class="primary" id="pay-btn">Continue to secure payment</button>'}`;
+    const payBtn = el('pay-btn');
+    if (payBtn) payBtn.addEventListener('click', async () => {
       out.textContent = 'Creating your order…';
       try {
-        const data = await api('/api/checkout', { method: 'POST', body: JSON.stringify({ listing_id: l.id }) });
+        const data = await api('/api/checkout', { method: 'POST', body: JSON.stringify({
+          listing_id: l.id,
+          buyer_full_name: l.directed_share ? el('buyer-name').value : undefined,
+          buyer_wallet_email: l.directed_share ? el('buyer-wallet-email').value : undefined,
+          utm: mpcUtm(),
+        }) });
         out.innerHTML = `<p class="ok">Order <code>${data.order_id}</code>. Total charged at Stripe: <strong>${money(data.quote.total_cents)}</strong>${data.quote.fee_waived ? ' (buyer fee waived, first transaction)' : ''}. Redirecting…</p>`;
         setTimeout(() => { location.href = data.checkout_url; }, 900);
       } catch (err) { showError(out, err); }
