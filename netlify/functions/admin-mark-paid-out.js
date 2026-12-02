@@ -33,6 +33,18 @@ exports.handler = async (event) => {
   }
   const payout = await db.get("SELECT * FROM payouts WHERE order_id = ? AND status = 'pending'", order.id);
   if (!payout) return conflict('No pending payout row for this order.');
+  // DIRECTED SHARE payout hold: a wallet share stays revocable until
+  // the ticket is used, so these payouts carry hold_until (performance
+  // end, set when the payout row was created). Releasing early would
+  // pay for a ticket the seller can still take back; the hold is the
+  // control, and this refusal is its enforcement.
+  if (payout.hold_until && Date.parse(payout.hold_until) > Date.now()) {
+    return conflict(
+      `This payout is held until ${payout.hold_until}. It is a directed share payout: ` +
+      'the seller is paid after the performance, because a wallet share can be taken back until the ticket is used. ' +
+      'It cannot be released before then.'
+    );
+  }
 
   try {
     await db.run("UPDATE payouts SET status = 'sent', external_ref = ?, updated_at = ? WHERE id = ?",
