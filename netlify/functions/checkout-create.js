@@ -13,6 +13,7 @@ const db = require('./_lib/db');
 const { created, badRequest, unauthorized, forbidden, notFound, conflict, parseBody, serverError } = require('./_lib/http');
 const { quoteOrder } = require('./_lib/money');
 const { transitionOrder, transitionListing } = require('./_lib/state');
+const { stateOfListing, rulesForListing, displayCeilingCents } = require('./_lib/state-rules');
 const auth = require('./_lib/auth');
 const stripe = require('./_lib/stripe');
 
@@ -32,6 +33,9 @@ exports.handler = async (event) => {
     return conflict('This listing is not available for purchase.');
   }
 
+  const eventState = stateOfListing(listing);
+  const rules = rulesForListing(listing);
+
   try {
     const quote = quoteOrder({
       priceCentsPerTicket: listing.price_cents,
@@ -39,18 +43,35 @@ exports.handler = async (event) => {
       firstTransaction: !buyer.first_transaction_completed,
     });
 
+    // TOTAL LOCK (total-lock states, Colorado HB24-1378): the total may
+    // not increase after its first display. The first-display figure is
+    // the ceiling computed from the listing at the standard fee (see
+    // _lib/state-rules.js displayCeilingCents); it is recorded on the
+    // order, and the charged total is refused if it would exceed it. By
+    // construction the quote can only come in at or under the ceiling
+    // (waiver, or a price the engine only ever moves down); this check
+    // is the enforcement, not a hope. We charge no sales tax and no
+    // delivery fee, so the statute's two exceptions never apply here.
+    let firstDisplayTotalCents = null;
+    if (rules && rules.totalLock) {
+      firstDisplayTotalCents = displayCeilingCents(listing);
+      if (quote.totalCents > firstDisplayTotalCents) {
+        return conflict('The total for this order would exceed the total first displayed for this listing, so the order was not created.');
+      }
+    }
+
     const orderId = db.newId('ord');
     const ts = db.now();
     const reservedUntil = new Date(Date.now() + HOLD_MINUTES * 60 * 1000).toISOString();
     await db.run(
       `INSERT INTO orders (id, listing_id, buyer_id, seller_id, qty, face_total_cents,
          price_total_cents, buyer_fee_cents, fee_waived, total_cents, status,
-         reserved_until, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?, 'reserved', ?, ?, ?)`,
+         reserved_until, first_display_total_cents, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?, 'reserved', ?, ?, ?, ?)`,
       orderId, listing.id, buyer.id, listing.seller_id, listing.qty,
       listing.face_price_cents * listing.qty, quote.priceTotalCents,
       quote.buyerFeeCents, quote.feeWaived ? 1 : 0, quote.totalCents,
-      reservedUntil, ts, ts
+      reservedUntil, firstDisplayTotalCents, ts, ts
     );
     await db.audit('order', orderId, null, 'reserved', buyer.id, 'Order created; listing held');
     await transitionListing(listing.id, 'reserved', buyer.id, `Held for order ${orderId}`);
@@ -74,6 +95,18 @@ exports.handler = async (event) => {
         total_cents: quote.totalCents,
       },
       fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.',
+      // Per-state buyer disclosures (see _lib/state-rules.js). For a
+      // Colorado event the refund commitment is returned here AND
+      // rendered on the checkout page from the listings feed, so the
+      // buyer sees it before paying, as C.R.S. 6-1-718 requires of the
+      // reseller's pre-transaction statement.
+      state_rules: rules ? {
+        state: eventState,
+        all_in_first_display: !!rules.allInFirstDisplay,
+        total_locked_at_first_display: !!rules.totalLock,
+        first_display_total_cents: firstDisplayTotalCents,
+        refund_commitment: rules.statutoryRefund ? rules.statutoryRefund.commitment : null,
+      } : null,
     });
   } catch (err) { return serverError(err); }
 };
