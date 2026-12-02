@@ -69,6 +69,14 @@ async function verifyTransfer(transfer_id, action) {
   } catch (err) { showError(toolOut, err); }
 }
 
+async function confirmDirected(transfer_id) {
+  const proof = prompt('Share proof for this directed share:\n\nWhat did the seller send showing "Ticket Accepted by" the buyer?\n(For example: status screenshot received by email, Dec 20, buyer name matches.)\n\nNo proof, no confirmation: cancelling leaves the order untouched.');
+  if (!proof) return;
+  try {
+    await post('/api/admin/verify-transfer', { transfer_id, action: 'confirm', proof });
+    await load();
+  } catch (err) { showError(toolOut, err); }
+}
 async function markPaidOut(order_id) {
   const ref = prompt('Bank / Zelle reference for this payout (goes in the audit trail):');
   if (!ref) return;
@@ -87,6 +95,7 @@ async function discardListing(listing_id) {
   } catch (err) { showError(toolOut, err); }
 }
 window.verifyTransfer = verifyTransfer;
+window.confirmDirected = confirmDirected;
 window.markPaidOut = markPaidOut;
 window.discardListing = discardListing;
 
@@ -120,27 +129,32 @@ async function load() {
       <td>${esc(h.total)}</td>
       <td>${h.expired ? '<strong>EXPIRED — release it below</strong>' : esc(h.minutes_left) + ' min left'}</td></tr>`).join('');
 
-  const inboundRows = q.inbound.map((t) => `<tr>
-      <td><strong>${esc(t.event_name)}</strong><br/><span class="meta">${esc(t.seats)} · ${t.qty} ticket(s) · face ${esc(t.face_value)}</span></td>
+  const inboundRows = q.inbound.map((t) => { const directedIn = t.delivery_method === 'directed_share'; return `<tr>
+      <td><strong>${esc(t.event_name)}</strong><br/><span class="meta">${esc(t.seats)} · ${t.qty} ticket(s) · face ${esc(t.face_value)}${directedIn ? `<br/>DIRECTED SHARE · ${esc(t.wallet_name || 'venue wallet')} · seller wallet ${esc(t.wallet_account_email || 'not recorded')}` : ''}</span></td>
       <td>${esc(t.step)}</td>
       <td><div class="desk-actions">
-        ${t.step === 'requested' ? `<button class="primary small" onclick="verifyTransfer('${t.transfer_id}','mark_received')">Mark received</button>` : ''}
-        ${t.step === 'received' ? `<button class="primary small" onclick="verifyTransfer('${t.transfer_id}','verify')">Verify — go live</button>` : ''}
+        ${t.step === 'requested' ? `<button class="primary small" onclick="verifyTransfer('${t.transfer_id}','mark_received')">${directedIn ? 'Wallet details on file' : 'Mark received'}</button>` : ''}
+        ${t.step === 'received' ? `<button class="primary small" onclick="verifyTransfer('${t.transfer_id}','verify')">${directedIn ? 'Holding checked: go live (directed share)' : 'Verify — go live'}</button>` : ''}
         <button class="primary small secondary" onclick="discardListing('${t.listing_id}')">Discard</button>
-      </div></td></tr>`).join('');
+      </div></td></tr>`; }).join('');
 
-  const outboundRows = q.outbound.map((t) => `<tr>
-      <td><strong>${esc(t.event_name)}</strong><br/><span class="meta">${esc(t.seats)} · to ${esc(t.buyer_email)} · held ${esc(t.held_amount)}</span></td>
-      <td>${t.step === 'queued' ? 'Not sent yet — transfer the tickets' : 'Sent — waiting for the buyer to accept'}</td>
+  const outboundRows = q.outbound.map((t) => { const directedOut = t.delivery_method === 'directed_share'; return `<tr>
+      <td><strong>${esc(t.event_name)}</strong><br/><span class="meta">${esc(t.seats)} · to ${esc(t.buyer_email)} · held ${esc(t.held_amount)}${directedOut ? `<br/>DIRECTED SHARE · share to ${esc(t.buyer_full_name || 'the buyer')} in the ${esc(t.wallet_name || 'venue wallet')} (account ${esc(t.buyer_wallet_email || 'not recorded')})` : ''}</span></td>
+      <td>${directedOut
+        ? (t.step === 'queued' ? 'Not shared yet — direct the seller to share to the named buyer' : 'Shared — waiting for the buyer to accept, and for the seller\u2019s "Ticket Accepted by" proof')
+        : (t.step === 'queued' ? 'Not sent yet — transfer the tickets' : 'Sent — waiting for the buyer to accept')}</td>
       <td><div class="desk-actions">
-        ${t.step === 'queued' ? `<button class="primary small" onclick="verifyTransfer('${t.transfer_id}','mark_sent')">I've sent the tickets</button>` : ''}
-        ${t.step === 'sent' ? `<button class="primary small" onclick="verifyTransfer('${t.transfer_id}','confirm')">Buyer has them — confirm delivered</button>` : ''}
-      </div></td></tr>`).join('');
+        ${t.step === 'queued' ? `<button class="primary small" onclick="verifyTransfer('${t.transfer_id}','mark_sent')">${directedOut ? 'Seller has shared' : 'I\u2019ve sent the tickets'}</button>` : ''}
+        ${t.step === 'sent' && !directedOut ? `<button class="primary small" onclick="verifyTransfer('${t.transfer_id}','confirm')">Buyer has them — confirm delivered</button>` : ''}
+        ${t.step === 'sent' && directedOut ? `<button class="primary small" onclick="confirmDirected('${t.transfer_id}')">Accepted, with share proof — confirm</button>` : ''}
+      </div></td></tr>`; }).join('');
 
   const payoutRows = q.payouts.map((p) => `<tr>
-      <td><strong>${esc(p.event_name)}</strong><br/><span class="meta">to ${esc(p.seller_email)} · ${esc(p.method)}</span></td>
+      <td><strong>${esc(p.event_name)}</strong><br/><span class="meta">to ${esc(p.seller_email)} · ${esc(p.method)}${p.held ? `<br/>DIRECTED SHARE HOLD: releases after the performance` : ''}</span></td>
       <td>${esc(p.amount)}</td>
-      <td><button class="primary small" onclick="markPaidOut('${p.order_id}')">Record payout</button></td></tr>`);
+      <td>${p.held
+        ? `Held until ${new Date(p.hold_until).toLocaleString()}. The share can be taken back until the ticket is used, so this payout cannot be recorded yet; the API refuses it too.`
+        : `<button class="primary small" onclick="markPaidOut('${p.order_id}')">Record payout</button>`}</td></tr>`);
 
   const disputeRows = q.disputes.map((d) => `<tr>
       <td><strong>${esc(d.category.replace(/_/g, ' '))}</strong><br/><span class="meta">${esc(d.description)}</span></td>
@@ -169,6 +183,11 @@ async function load() {
         <li>Check they're really there — right event, right seats, right count. Then click <strong>Mark received</strong> on the listing's row.</li>
         <li>Click <strong>Verify — go live</strong>. Only now can anyone buy them.</li>
       </ol>
+      <p class="meta"><strong>Directed share rows (DCPA Ticket Wallet, Colorado)</strong> work differently, because the wallet cannot transfer a ticket to us:</p>
+      <ol class="steps">
+        <li>Check the seller's wallet holding against the listing: right event, date, section, row, seats, count, on the wallet account email shown on the row, on a fully paid order. Will call tickets are never in the wallet and are never listed.</li>
+        <li>Click <strong>Wallet details on file</strong>, then <strong>Holding checked — go live (directed share)</strong>. The listing can now be bought; the ticket itself moves later, per order, straight from seller to buyer.</li>
+      </ol>
       ${table(['Listing', 'Step', 'Action'], inboundRows)}
     </section>
     <section class="desk-section"><h2>2 · Outbound transfers</h2>
@@ -179,6 +198,7 @@ async function load() {
         <li><strong>Check the buyer accepted</strong> — in Ticketmaster, the tickets show as claimed by the buyer.</li>
         <li>Click <strong>Buyer has them — confirm delivered</strong>. The seller's payout then appears under Payouts due (Code #5).</li>
       </ol>
+      <p class="meta"><strong>Directed share rows</strong>: direct the seller to share the tickets in the DCPA Ticket Wallet to the named buyer shown on the row, then click <strong>Seller has shared</strong>. When the buyer has accepted, the seller sends the "Ticket Accepted by" status as proof; click <strong>Accepted, with share proof — confirm</strong> and record the proof. The payout then appears under Payouts due <strong>held until after the performance</strong>, because a share can be taken back until the ticket is used.</p>
       ${table(['Order', 'Step', 'Action'], outboundRows)}
     </section>
     <section class="desk-section"><h2>3 · Payouts due</h2>
