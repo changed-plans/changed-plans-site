@@ -47,6 +47,10 @@
   to = "/.netlify/functions/disputes-create"
   status = 200
 [[redirects]]
+  from = "/api/interest"
+  to = "/.netlify/functions/interest-create"
+  status = 200
+[[redirects]]
   from = "/api/admin/queue"
   to = "/.netlify/functions/admin-queue"
   status = 200
