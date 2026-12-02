@@ -17,7 +17,13 @@ const ORDER_TRANSITIONS = {
   transfer_pending: ['verified', 'refund_pending'],
   verified:         ['payout_ready', 'refund_pending'],
   payout_ready:     ['paid_out', 'refund_pending'],
-  paid_out:         [],                                    // terminal (disputes after payout are handled off-order; Phase 2 policy)
+  // PAID_OUT -> REFUND_PENDING exists for the statutory refund duty
+  // (Colorado, C.R.S. 6-1-718(2); see _lib/refunds.js): when a trigger
+  // fires after the seller was paid, the exchange refunds the buyer and
+  // records the recovery against the seller on the payout row. Ordinary
+  // post-payout disputes still start as disputes (Code #8); this path is
+  // the refund action itself, taken by a named admin on a named trigger.
+  paid_out:         ['refund_pending'],
   refund_pending:   ['refunded'],
   refunded:         [],                                    // terminal
   cancelled:        [],                                    // terminal
