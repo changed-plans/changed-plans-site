@@ -16,10 +16,20 @@
  *                   advances TRANSFER_PENDING -> VERIFIED -> PAYOUT_READY and
  *                   the seller's payout row is created. Code #5: payout can
  *                   only exist after this moment.
+ *
+ * DIRECTED SHARE listings (Colorado wallet venues; delivery_method on
+ * the listing) reuse the same rows with wallet meanings: the INBOUND
+ * steps check the seller's wallet holding at intake (nothing transfers
+ * in), and the OUTBOUND steps track the seller's share to the named
+ * buyer. Confirm on a directed share order requires `proof` in the body
+ * (the buyer's acceptance, evidenced by the seller's "Ticket Accepted
+ * by" status) and creates the payout WITH a hold until after the
+ * performance, because a share stays revocable until the ticket is used.
  */
 const db = require('./_lib/db');
 const { ok, badRequest, forbidden, notFound, parseBody, serverError } = require('./_lib/http');
 const { transitionOrder, transitionListing } = require('./_lib/state');
+const { isDirectedShare, payoutReleaseAt } = require('./_lib/state-rules');
 const auth = require('./_lib/auth');
 
 const INBOUND_FLOW = { mark_received: ['requested', 'received'], verify: ['received', 'verified'] };
@@ -42,38 +52,90 @@ exports.handler = async (event) => {
     return badRequest(`Transfer is '${transfer.status}', but '${b.action}' needs '${step[0]}'.`);
   }
 
+  // DIRECTED SHARE orders (Colorado wallet listings): the outbound
+  // "transfer" is the seller sharing to the named buyer in the venue
+  // wallet, and delivery is proven by the buyer's acceptance. Confirming
+  // one REQUIRES the share proof (the seller's "Ticket Accepted by"
+  // status, recorded as a reference: what was seen, where, and when) —
+  // no proof, no confirmation, no payout. Checked before any writes.
+  let shareProof = null;
+  let confirmOrder = null;
+  let confirmListing = null;
+  if (transfer.direction === 'outbound' && b.action === 'confirm') {
+    confirmOrder = await db.get('SELECT * FROM orders WHERE id = ?', transfer.order_id);
+    confirmListing = confirmOrder
+      ? await db.get('SELECT * FROM listings WHERE id = ?', confirmOrder.listing_id)
+      : null;
+    if (confirmListing && isDirectedShare(confirmListing)) {
+      shareProof = String(b.proof || '').trim();
+      if (shareProof.length < 4) {
+        return badRequest(
+          'A directed share is confirmed on its share proof: record what the seller sent showing ' +
+          '"Ticket Accepted by" the buyer (for example: status screenshot received by email, Dec 20, showing the buyer name). ' +
+          'No proof, no confirmation.'
+        );
+      }
+    }
+  }
+
   try {
     // handled_by takes the admin's user id (Code #8: a named human on the
     // work). The local-dev token actor has no users row — skip the FK then.
     await db.run('UPDATE transfers SET status = ?, handled_by = COALESCE(?, handled_by), notes = COALESCE(?, notes), updated_at = ? WHERE id = ?',
-      step[1], admin.id || null, b.notes || null, db.now(), transfer.id);
+      step[1], admin.id || null, b.notes || (shareProof ? `Share proof: ${shareProof}` : null), db.now(), transfer.id);
     await db.audit('transfer', transfer.id, step[0], step[1], actor, b.notes || b.action);
 
     const result = { transfer_id: transfer.id, direction: transfer.direction, status: step[1] };
 
     if (transfer.direction === 'inbound' && b.action === 'verify') {
       // Code #4 gate opens: listing becomes buyable now, and only now.
+      // For a directed share listing nothing was transferred in (the
+      // wallet cannot); what the desk verified is the seller's wallet
+      // holding against the listing, and the transfer_ref says so.
+      const inListing = await db.get('SELECT * FROM listings WHERE id = ?', transfer.listing_id);
+      const directedIn = inListing && isDirectedShare(inListing);
       await db.run("UPDATE listings SET transfer_status = 'verified', transfer_ref = ?, updated_at = ? WHERE id = ?",
-        b.notes || 'Verified in Changed Plans Ticketmaster account', db.now(), transfer.listing_id);
-      await transitionListing(transfer.listing_id, 'active', actor, 'Inbound transfer verified — listing is live');
+        b.notes || (directedIn
+          ? `Directed share: seller's ${inListing.wallet_name || 'venue wallet'} holding checked at intake (account ${inListing.wallet_account_email || 'on file'}). Delivery is verified per order at buyer acceptance.`
+          : 'Verified in Changed Plans Ticketmaster account'),
+        db.now(), transfer.listing_id);
+      await transitionListing(transfer.listing_id, 'active', actor,
+        directedIn ? 'Wallet holding verified at intake — directed share listing is live' : 'Inbound transfer verified — listing is live');
       result.listing_status = 'active';
     }
 
     if (transfer.direction === 'outbound' && b.action === 'confirm') {
       // Code #5: verification is what makes the seller's money payable.
-      const order = await db.get('SELECT * FROM orders WHERE id = ?', transfer.order_id);
-      await transitionOrder(order.id, 'verified', actor, 'Outbound transfer confirmed delivered to buyer');
+      const order = confirmOrder || await db.get('SELECT * FROM orders WHERE id = ?', transfer.order_id);
+      const listing = confirmListing || await db.get('SELECT * FROM listings WHERE id = ?', order.listing_id);
+      const directedOut = listing && isDirectedShare(listing);
+      if (directedOut) {
+        // The share proof IS the verification record for this order.
+        await db.run('UPDATE orders SET share_proof_ref = ?, share_verified_at = ?, updated_at = ? WHERE id = ?',
+          shareProof, db.now(), db.now(), order.id);
+      }
+      await transitionOrder(order.id, 'verified', actor,
+        directedOut ? 'Wallet share accepted by the buyer; share proof on the order' : 'Outbound transfer confirmed delivered to buyer');
       await transitionOrder(order.id, 'payout_ready', actor, 'Seller payout is now payable');
       const payoutId = db.newId('pay');
       const ts = db.now();
+      // Directed share payouts carry a HOLD: the share stays revocable
+      // until the ticket is used, so the payout cannot release before
+      // the performance is over (hold_until, enforced in
+      // admin-mark-paid-out and shown in the desk queue).
+      const holdUntil = directedOut ? payoutReleaseAt(listing) : null;
       await db.run(
-        `INSERT INTO payouts (id, order_id, seller_id, amount_cents, method, status, created_at, updated_at)
-         VALUES (?,?,?,?,'manual_bank','pending',?,?)`,
-        payoutId, order.id, order.seller_id, order.price_total_cents, ts, ts
+        `INSERT INTO payouts (id, order_id, seller_id, amount_cents, method, status, hold_until, created_at, updated_at)
+         VALUES (?,?,?,?,'manual_bank','pending',?,?,?)`,
+        payoutId, order.id, order.seller_id, order.price_total_cents, holdUntil, ts, ts
       );
-      await db.audit('payout', payoutId, null, 'pending', actor, `Payable to seller for order ${order.id}`);
+      await db.audit('payout', payoutId, null, 'pending', actor,
+        holdUntil
+          ? `Payable to seller for order ${order.id}, HELD until ${holdUntil} (directed share: payout releases after the performance)`
+          : `Payable to seller for order ${order.id}`);
       result.order_status = 'payout_ready';
       result.payout_id = payoutId;
+      result.payout_hold_until = holdUntil;
     }
 
     return ok(result);
