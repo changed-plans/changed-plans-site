@@ -238,6 +238,16 @@ const DDL = `
   );
   CREATE INDEX IF NOT EXISTS idx_orders_status_reserved ON orders (status, reserved_until);
   CREATE INDEX IF NOT EXISTS idx_listings_status ON listings (status, transfer_status);
+  -- Colorado build (2026-12-01): per-state rules keyed by the event's
+  -- state, and the refund ledger for C.R.S. 6-1-718(2). ALTERs with
+  -- IF NOT EXISTS are idempotent, so they are safe in this bootstrap
+  -- on every cold start, on fresh and existing databases alike.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS event_state TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS refund_trigger TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS refund_amount_cents INTEGER;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS first_display_total_cents INTEGER;
+  ALTER TABLE payouts ADD COLUMN IF NOT EXISTS recovery_due_cents INTEGER;
+  ALTER TABLE payouts ADD COLUMN IF NOT EXISTS recovery_status TEXT;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
