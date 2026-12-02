@@ -61,6 +61,24 @@
       <textarea id="f-restrictions" required placeholder="Transferability, entry requirements, obstructed view — anything the buyer should know before paying. Shown on the listing, never discovered at the door."></textarea>
     </div>
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
+      <legend style="font-weight:700;font-size:.9rem;padding:0 6px">How the tickets reach the buyer</legend>
+      <label for="f-delivery">Delivery method</label>
+      <select id="f-delivery">
+        <option value="transfer_in">Transfer the tickets to the exchange first (standard: Ticketmaster and similar)</option>
+        <option value="dcpa_ticket_wallet">DCPA Ticket Wallet, Colorado (directed share: the wallet only shares, it does not transfer)</option>
+      </select>
+      <div id="wallet-fields" hidden>
+        <p class="meta">A DCPA Ticket Wallet ticket cannot be transferred to us, and a share can be taken back until the ticket is used. So this listing works differently: you keep the tickets in your wallet. When a buyer purchases, we direct you to share them to that named buyer in the wallet. The buyer's acceptance is the delivery verification, and your payout is released after the performance. Read the seats off your wallet event screen when you fill in the seats above, and list only tickets on a fully paid order: will call tickets never appear in the wallet and cannot be listed here.</p>
+        <div>
+          <label for="f-wallet-email">Email on the DCPA account that holds the tickets</label>
+          <input id="f-wallet-email" type="email" placeholder="you@example.com" />
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:.92rem;margin-top:12px">
+          <input type="checkbox" id="f-payout-ack" style="width:auto" /> I understand my payout is held until after the performance, because a wallet share can be taken back until the ticket is used
+        </label>
+      </div>
+    </fieldset>
+    <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
       <legend style="font-weight:700;font-size:.9rem;padding:0 6px">If they haven't sold — your three numbers</legend>
       <p class="meta" style="margin-top:0">Changed Plans nets you 100% of the price (other channels net less). Settle these now, and price drops run themselves — no day-of phone tag. Your pocket floor is the least you need to actually pocket per ticket; your game-morning floor is the lower number you would accept on the day rather than not sell at all.</p>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:.92rem">
@@ -90,6 +108,12 @@ for (const st of US_STATES) {
   opt.value = st; opt.textContent = st;
   stateSel.appendChild(opt);
 }
+const deliverySel = el('f-delivery');
+function syncDelivery() {
+  el('wallet-fields').hidden = deliverySel.value !== 'dcpa_ticket_wallet';
+}
+deliverySel.addEventListener('change', syncDelivery);
+syncDelivery();
 const sellForm = el('sell-form');
 const createBtn = sellForm.querySelector('button[type="submit"]');
 sellForm.addEventListener('submit', async (e) => {
@@ -117,6 +141,11 @@ sellForm.addEventListener('submit', async (e) => {
         pocket_floor: el('f-pocket').value || undefined,
         endgame_floor: el('f-endgame').value || undefined,
         endgame_authorized: el('f-endgame-auth').checked,
+        delivery_method: deliverySel.value === 'dcpa_ticket_wallet' ? 'directed_share' : 'transfer_in',
+        wallet_delivery: deliverySel.value === 'dcpa_ticket_wallet' ? 'dcpa_ticket_wallet' : undefined,
+        wallet_account_email: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-wallet-email').value : undefined,
+        payout_hold_ack: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-payout-ack').checked : undefined,
+        utm: mpcUtm(),
       }),
     });
     out.innerHTML = `<p class="ok">Listing created — not live yet.</p><p>${data.next_step}</p><p class="micro">Listing ID: <code>${data.listing_id}</code></p>`;
