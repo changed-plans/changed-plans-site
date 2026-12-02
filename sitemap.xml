@@ -13,6 +13,24 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://myplanschanged.com/shows/a-christmas-carol.html</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://myplanschanged.com/shows/elf-the-musical.html</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://myplanschanged.com/shows/the-book-of-mormon.html</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://myplanschanged.com/app/terms.html</loc>
     <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
