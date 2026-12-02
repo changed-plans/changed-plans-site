@@ -248,6 +248,38 @@ const DDL = `
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS first_display_total_cents INTEGER;
   ALTER TABLE payouts ADD COLUMN IF NOT EXISTS recovery_due_cents INTEGER;
   ALTER TABLE payouts ADD COLUMN IF NOT EXISTS recovery_status TEXT;
+  -- DCPA consumer test (2026-12-01): directed share delivery for
+  -- Colorado wallet venues, channel measurement, and the interest
+  -- register from the per-show landing pages. Same idempotent pattern.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS delivery_method TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS wallet_name TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS wallet_account_email TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS utm_source TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS utm_medium TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS utm_campaign TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS utm_content TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_method TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS buyer_full_name TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS buyer_wallet_email TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS share_proof_ref TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS share_verified_at TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS utm_source TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS utm_medium TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS utm_campaign TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS utm_content TEXT;
+  ALTER TABLE payouts ADD COLUMN IF NOT EXISTS hold_until TEXT;
+  CREATE TABLE IF NOT EXISTS interests (
+    id TEXT PRIMARY KEY,
+    show_slug TEXT NOT NULL,
+    email TEXT NOT NULL,
+    name TEXT,
+    side TEXT NOT NULL DEFAULT 'buy',
+    utm_source TEXT,
+    utm_medium TEXT,
+    utm_campaign TEXT,
+    utm_content TEXT,
+    created_at TEXT NOT NULL
+  );
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
