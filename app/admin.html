@@ -147,6 +147,16 @@ async function load() {
       <td>order ${esc(d.order_status)}<br/><span class="meta">answer by ${new Date(d.answer_by).toLocaleString()}</span></td>
       <td><a class="btn secondary small" href="/app/order.html?id=${encodeURIComponent(d.order_id)}">View order</a></td></tr>`);
 
+  const refundRows = (q.refunds || []).map((r) => `<tr>
+      <td><strong>${esc(r.event_name)}</strong><br/><span class="meta">buyer ${esc(r.buyer_email)} · ${esc(r.reason || '')}</span></td>
+      <td>${esc(r.amount)}</td>
+      <td>Refund issued, waiting for Stripe to confirm</td></tr>`).join('');
+
+  const recoveryRows = (q.recoveries || []).map((r) => `<tr>
+      <td><strong>${esc(r.event_name)}</strong><br/><span class="meta">seller ${esc(r.seller_email)} · order ${esc(r.order_id)}</span></td>
+      <td>${esc(r.amount_due)}</td>
+      <td>Order was refunded after payout. Recover this from the seller; the buyer has already been made whole.</td></tr>`).join('');
+
   out.innerHTML = `
     <section class="desk-section"><h2>Active holds</h2>
       <p class="meta">Orders inside their 15-minute reservation window. A hold that outlives its window is stuck — clear it with “Release expired reservations” below.</p>
@@ -182,8 +192,44 @@ async function load() {
     <section class="desk-section"><h2>4 · Disputes</h2>
       <p class="meta">Soonest deadline first. A named human answers within two business days (Code #8). Refunds are decided against the published Code.</p>
       ${table(['Dispute', 'Clock', ''], disputeRows)}
+    </section>
+    <section class="desk-section"><h2>5 · Refunds and recoveries</h2>
+      <p class="meta">The statutory refund action. For a Colorado event, C.R.S. section 6-1-718(2) makes the refund our duty on four triggers, for the full amount the buyer paid, buyer fee included. Pick the order and the trigger; the refund issues through Stripe and the order closes when Stripe confirms. If the seller was already paid out, the refund still goes to the buyer at once, and the amount owed back by the seller appears under Recoveries.</p>
+      <div class="desk-actions" style="flex-wrap:wrap; gap:8px; align-items:flex-end">
+        <label>Order ID<br/><input id="rf-order" type="text" size="22" placeholder="ord_..." /></label>
+        <label>Trigger<br/><select id="rf-trigger">
+          <option value="event_cancelled">Event canceled, 6-1-718(2)(a)</option>
+          <option value="no_admission">Ticket did not grant admission, 6-1-718(2)(b)</option>
+          <option value="counterfeit">Counterfeit ticket, 6-1-718(2)(c)</option>
+          <option value="description_mismatch">Ticket did not match its description, 6-1-718(2)(d)</option>
+        </select></label>
+        <label><input id="rf-fault" type="checkbox" /> Turned away by the buyer's own act or omission (blocks the (b) refund, as the statute writes it)</label>
+        <label>Note<br/><input id="rf-note" type="text" size="28" placeholder="What happened, in a line" /></label>
+        <button class="primary small" onclick="issueStatutoryRefund()">Issue full refund</button>
+      </div>
+      <div id="rf-out"></div>
+      <h3 style="margin:16px 0 6px">Refunds in flight</h3>
+      ${table(['Order', 'Amount', 'State'], refundRows)}
+      <h3 style="margin:16px 0 6px">Recoveries owed by sellers</h3>
+      ${table(['Order', 'Amount due', 'Note'], recoveryRows)}
     </section>`;
 }
+
+window.issueStatutoryRefund = async function () {
+  const out = el('rf-out');
+  const orderId = el('rf-order').value.trim();
+  if (!orderId) { out.innerHTML = '<p class="err">Enter the order ID first.</p>'; return; }
+  try {
+    const r = await post('/api/admin/refund-order', {
+      order_id: orderId,
+      trigger: el('rf-trigger').value,
+      purchaser_fault: el('rf-fault').checked,
+      note: el('rf-note').value.trim() || undefined,
+    });
+    out.innerHTML = `<p class="ok">Refund of ${'$' + (r.refund_amount_cents / 100).toFixed(2)} issued for order ${esc(r.order_id)} (Stripe refund ${esc(r.refund_id)}).${r.seller_recovery ? ' The seller had already been paid: a recovery of ' + '$' + (r.seller_recovery.due_cents / 100).toFixed(2) + ' is recorded against them below.' : ''}</p>`;
+    await load();
+  } catch (err) { showError(out, err); }
+};
 
 el('btn-refresh').addEventListener('click', load);
 el('btn-sweep').addEventListener('click', async () => {
