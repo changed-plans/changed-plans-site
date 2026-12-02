@@ -5,7 +5,13 @@
  * Body: { event_name, event_date, venue, location, category, seats, qty,
  *         face_price, price, restrictions,
  *         pocket_floor?, endgame_floor?, endgame_authorized?,
- *         allow_price_drops? }   (prices as dollar strings)
+ *         allow_price_drops?,
+ *         delivery_method?, wallet_delivery?, wallet_account_email?,
+ *         payout_hold_ack?, utm? }   (prices as dollar strings)
+ *
+ * delivery_method 'directed_share' (or wallet_delivery
+ * 'dcpa_ticket_wallet') selects the Colorado wallet flow described
+ * below; everything else is the standard transfer-in flow.
  *
  * Enforces, server-side:
  *  - Code #1: price <= face value (money.validatePriceVsFace + DB CHECK).
@@ -25,7 +31,22 @@ const { created, badRequest, unauthorized, parseBody, serverError } = require('.
 const { dollarsToCents, validatePriceVsFace, formatCents } = require('./_lib/money');
 const auth = require('./_lib/auth');
 const { transitionListing } = require('./_lib/state');
-const { normalizeState } = require('./_lib/state-rules');
+const { normalizeState, rulesForState } = require('./_lib/state-rules');
+
+/** Channel measurement fields, read from the body or its utm object. */
+function utmFields(b) {
+  const src = b.utm && typeof b.utm === 'object' ? b.utm : b;
+  const pick = (k) => {
+    const v = src[k];
+    return typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : null;
+  };
+  return {
+    utm_source: pick('utm_source'), utm_medium: pick('utm_medium'),
+    utm_campaign: pick('utm_campaign'), utm_content: pick('utm_content'),
+  };
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Where sellers send tickets inside Ticketmaster. Env-overridable; the
 // default is the account Changed Plans already uses for concierge escrow.
@@ -85,6 +106,38 @@ exports.handler = async (event) => {
   // wins; otherwise it is read off the "City, ST" location.
   const eventState = normalizeState(b.event_state, b.location);
 
+  // --- Delivery method -------------------------------------------------
+  // Standard listings transfer the ticket IN to the exchange before they
+  // can be sold (Code #4). Colorado wallet venues (the DCPA Ticket
+  // Wallet) cannot transfer at all: the wallet only shares, and a share
+  // stays revocable, so those listings run as DIRECTED SHARES instead
+  // (see _lib/state-rules.js). A directed share listing captures the
+  // wallet delivery up front: the seller's wallet account email, and the
+  // seller's acknowledgment that their payout is held until after the
+  // performance. The desk still verifies the listing before it goes
+  // live; what it verifies is the seller's wallet holding, and the
+  // ticket movement itself is verified per order, at buyer acceptance.
+  const wantsDirected = b.delivery_method === 'directed_share' || b.wallet_delivery === 'dcpa_ticket_wallet';
+  let deliveryMethod = 'transfer_in';
+  let walletName = null;
+  let walletAccountEmail = null;
+  if (wantsDirected) {
+    const rules = rulesForState(eventState);
+    if (!rules || !rules.directedShare) {
+      return badRequest('Directed share delivery is available only for Colorado wallet events in this test.');
+    }
+    walletAccountEmail = String(b.wallet_account_email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(walletAccountEmail)) {
+      return badRequest('For a DCPA Ticket Wallet listing, we need the email address on the DCPA account that holds the tickets, so the desk can check the holding.');
+    }
+    if (!b.payout_hold_ack) {
+      return badRequest('Directed share listings need one acknowledgment: because a wallet share can be taken back until the ticket is used, your payout is held until after the performance. Tick the box so the term is agreed before the listing exists.');
+    }
+    deliveryMethod = 'directed_share';
+    walletName = rules.directedShare.walletName;
+  }
+  const utm = utmFields(b);
+
   try {
     const id = db.newId('lst');
     const ts = db.now();
@@ -92,20 +145,28 @@ exports.handler = async (event) => {
       `INSERT INTO listings (id, seller_id, event_name, event_date, venue, location, category,
          seats, qty, face_price_cents, price_cents, restrictions, status, transfer_status,
          initial_price_cents, pocket_floor_cents, endgame_floor_cents, endgame_authorized,
-         price_drops_enabled, event_state, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         price_drops_enabled, event_state, delivery_method, wallet_name, wallet_account_email,
+         utm_source, utm_medium, utm_campaign, utm_content, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       id, seller.id, b.event_name.trim(), b.event_date, b.venue.trim(), b.location.trim(),
       (b.category || 'Concerts').trim(), b.seats.trim(), qty, faceCents, priceCents,
       b.restrictions.trim(), 'draft', 'not_transferred',
       priceCents, pocketFloorCents, endgameFloorCents, endgameAuthorized ? 1 : 0,
-      dropsEnabled ? 1 : 0, eventState, ts, ts
+      dropsEnabled ? 1 : 0, eventState, deliveryMethod, walletName, walletAccountEmail,
+      utm.utm_source, utm.utm_medium, utm.utm_campaign, utm.utm_content, ts, ts
     );
     // The desk's inbound work item (Code #4: nothing is buyable yet).
+    // For a directed share this is the desk's wallet-holding check, not a
+    // transfer in: the note on the row says which flow the desk is on.
     const transferId = db.newId('trn');
     await db.run(
-      `INSERT INTO transfers (id, listing_id, order_id, direction, status, created_at, updated_at)
-       VALUES (?,?,NULL,'inbound','requested',?,?)`,
-      transferId, id, ts, ts
+      `INSERT INTO transfers (id, listing_id, order_id, direction, status, notes, created_at, updated_at)
+       VALUES (?,?,NULL,'inbound','requested',?,?,?)`,
+      transferId, id,
+      deliveryMethod === 'directed_share'
+        ? `Directed share (${walletName}): desk checks the seller's wallet holding at intake. No transfer in; delivery is verified per order at buyer acceptance.`
+        : null,
+      ts, ts
     );
     await transitionListing(id, 'awaiting_transfer', seller.id, 'Listing created; awaiting ticket transfer');
 
@@ -121,10 +182,17 @@ exports.handler = async (event) => {
         endgame_floor: endgameFloorCents === null ? null : formatCents(endgameFloorCents),
         endgame_authorized: endgameAuthorized,
       },
-      next_step:
-        `Transfer the ${qty} ticket(s) in the Ticketmaster app to ${TRANSFER_TO} ` +
-        `(the Changed Plans account). Once we've verified them in our account, your ` +
-        `listing goes live — nothing can be sold before that (that's our Code, #4).`,
+      delivery_method: deliveryMethod,
+      wallet_name: walletName,
+      next_step: deliveryMethod === 'directed_share'
+        ? `Nothing to transfer now. The desk checks the tickets in your ${walletName} ` +
+          `(the account on ${walletAccountEmail}) against this listing, and only then does it go live. ` +
+          `When a buyer purchases, we will direct you to share the ticket(s) to that named buyer in the wallet. ` +
+          `The buyer's acceptance is the delivery verification, and your payout is released after the performance, ` +
+          `as you acknowledged above.`
+        : `Transfer the ${qty} ticket(s) in the Ticketmaster app to ${TRANSFER_TO} ` +
+          `(the Changed Plans account). Once we've verified them in our account, your ` +
+          `listing goes live — nothing can be sold before that (that's our Code, #4).`,
     });
   } catch (err) { return serverError(err); }
 };
