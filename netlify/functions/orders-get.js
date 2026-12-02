@@ -36,11 +36,22 @@ exports.handler = async (event) => {
     const listing = await db.get('SELECT * FROM listings WHERE id = ?', order.listing_id);
     const transfer = await db.get(
       "SELECT * FROM transfers WHERE order_id = ? AND direction = 'outbound'", order.id);
+    const payout = await db.get('SELECT * FROM payouts WHERE order_id = ?', order.id);
+    const directed = (order.delivery_method || (listing && listing.delivery_method)) === 'directed_share';
+    // Directed share orders explain themselves in wallet terms: the
+    // ticket moves as a share to the buyer's own wallet account, and
+    // the seller is paid after the performance.
+    let explainer = STATUS_EXPLAINER[order.status] || '';
+    if (directed && order.status === 'transfer_pending') {
+      explainer = 'Paid and held. The seller is sharing the tickets to your DCPA Ticket Wallet account. Accept the share in your own wallet; your money stays held until that acceptance is verified, and the seller is paid after the performance.';
+    } else if (directed && (order.status === 'verified' || order.status === 'payout_ready')) {
+      explainer = 'Share accepted in your wallet and verified. The seller is paid after the performance, which is the term that keeps a wallet share honest.';
+    }
     return ok({
       order: {
         id: order.id,
         status: order.status,
-        status_explainer: STATUS_EXPLAINER[order.status] || '',
+        status_explainer: explainer,
         qty: order.qty,
         face_total: formatCents(order.face_total_cents),
         price_total: formatCents(order.price_total_cents),
@@ -57,6 +68,15 @@ exports.handler = async (event) => {
         restrictions: listing.restrictions,
       },
       transfer: transfer && { status: transfer.status, handled_by: transfer.handled_by },
+      delivery: {
+        method: order.delivery_method || (listing && listing.delivery_method) || 'transfer_in',
+        wallet_name: listing ? (listing.wallet_name || null) : null,
+        buyer_full_name: order.buyer_full_name || null,
+        buyer_wallet_email: order.buyer_wallet_email || null,
+        share_proof_verified: !!order.share_verified_at,
+        share_verified_at: order.share_verified_at || null,
+        payout_hold_until: payout ? (payout.hold_until || null) : null,
+      },
     });
   } catch (err) { return serverError(err); }
 };
