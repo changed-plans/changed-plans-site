@@ -76,6 +76,25 @@ exports.handler = async (event) => {
       return badRequest('For a DCPA Ticket Wallet share, we need the email address on your DCPA Ticket Wallet account. The share is accepted in that account.');
     }
   }
+
+  // CALIFORNIA transfer-in orders (SF/Oakland consumer test): the
+  // exchange holds the ticket and transfers it ON to the buyer after
+  // purchase, so checkout collects the name and email on the buyer's
+  // own ticket account (Ticketmaster, or the BroadwaySF account
+  // platform) for one purpose: aiming that onward transfer. The values
+  // ride the same order fields the directed share flow uses. No other
+  // state's standard flow collects them.
+  const collectIdentity = !directed && !!(rules && rules.buyerIdentity && rules.buyerIdentity.collect);
+  if (collectIdentity) {
+    buyerFullName = String(body.buyer_full_name || '').trim();
+    buyerWalletEmail = String(body.buyer_wallet_email || '').trim().toLowerCase();
+    if (buyerFullName.length < 3) {
+      return badRequest('For this California event, we need your full name exactly as it appears on the ticket account (Ticketmaster or BroadwaySF) the tickets will be transferred to.');
+    }
+    if (!EMAIL_RE.test(buyerWalletEmail)) {
+      return badRequest('For this California event, we need the email address on the ticket account (Ticketmaster or BroadwaySF) the tickets will be transferred to.');
+    }
+  }
   const utm = utmFields(body);
 
   try {
@@ -167,6 +186,19 @@ exports.handler = async (event) => {
           `The seller shares the ticket to ${buyerFullName} in the ${dsConfig ? dsConfig.walletName : 'venue wallet'}.`,
           'You accept the share in your own wallet account. That acceptance is the delivery verification.',
           'The seller is paid after the performance.',
+        ],
+      } : collectIdentity ? {
+        // California transfer-in delivery, stated before the buyer
+        // pays: the exchange already holds the ticket, and transfers
+        // it to the buyer's own platform account after payment.
+        method: 'transfer_in',
+        buyer_full_name: buyerFullName,
+        buyer_platform_email: buyerWalletEmail,
+        steps: [
+          'Your money is held by the exchange, not released to the seller.',
+          'The ticket is already in the exchange\u2019s account: the seller transferred it in and we verified it before this listing went live.',
+          `After payment, we transfer the ticket to ${buyerFullName} at the account email you gave, and you accept it in your own ticket account.`,
+          'The seller is paid once that transfer to you is verified.',
         ],
       } : { method: listing.delivery_method || 'transfer_in' },
     });
