@@ -4,13 +4,17 @@
  * Admin-gated (role='admin'; the acting admin's name goes in the audit
  * log). Body: { order_id, trigger, note?, purchaser_fault? }
  *
- * `trigger` is one of the four C.R.S. section 6-1-718(2) triggers (see
- * _lib/state-rules.js REFUND_TRIGGERS): event_cancelled, no_admission,
- * counterfeit, description_mismatch. The refund is the full amount the
- * buyer paid, buyer fee included, issued through Stripe; the webhook
- * completes the order to REFUNDED when Stripe confirms. If the seller
- * was already paid out, the exchange funds the refund and a recovery
- * against the seller is recorded on the payout (see _lib/refunds.js).
+ * `trigger` is resolved against the ORDER'S OWN state rules (see
+ * _lib/state-rules.js): for a Colorado order, one of the four C.R.S.
+ * section 6-1-718(2) triggers (event_cancelled, no_admission,
+ * counterfeit, description_mismatch); for a California order, one of
+ * the Cal. Bus. & Prof. Code section 22507 triggers (event_cancelled,
+ * with the 30-day clock, or event_postponed, on the purchaser's
+ * request). The refund is the full amount the buyer paid, buyer fee
+ * included, issued through Stripe; the webhook completes the order to
+ * REFUNDED when Stripe confirms. If the seller was already paid out,
+ * the exchange funds the refund and a recovery against the seller is
+ * recorded on the payout (see _lib/refunds.js).
  */
 const db = require('./_lib/db');
 const { ok, badRequest, forbidden, notFound, conflict, parseBody, serverError } = require('./_lib/http');
@@ -42,6 +46,8 @@ exports.handler = async (event) => {
       refund_amount_cents: result.amount_cents,
       trigger: result.trigger,
       seller_recovery: result.recovery,
+      refund_due_by: result.refund_due_by || null,
+      payout_finality: result.payout_finality || null,
     });
   } catch (err) {
     if (err.httpStatus === 400) return badRequest(err.message);
