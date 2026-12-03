@@ -89,7 +89,20 @@
       ${allIn
         ? `<p class="meta">That total is the whole price, buyer fee included, and it is locked: it cannot go up from the total first shown for these tickets. It can only come down, if the seller's price drops before you pay or the fee is waived on your first transaction. Your exact total is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`
         : `<p class="meta">Your exact total (with any first-transaction waiver applied) is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`}
-      ${l.refund_commitment ? `<div class="restrictions"><strong>Our refund commitment for this Colorado event:</strong> ${l.refund_commitment}</div>` : ''}
+      ${l.refund_commitment ? `<div class="restrictions"><strong>Our refund commitment for this ${l.state_rules && l.state_rules.state === 'CA' ? 'California' : 'Colorado'} event:</strong> ${l.refund_commitment}</div>` : ''}
+      ${l.buyer_identity && !l.directed_share ? `
+      <div class="restrictions"><strong>How delivery works for this listing: a transfer into your own ticket account.</strong>
+        The exchange already holds these tickets: the seller transferred them in and we verified them before this listing went live. After you pay, your money is held by the exchange, and we transfer the tickets to you on the platform that issued them (Ticketmaster, or the BroadwaySF account platform). Tell us the account to aim the transfer at:
+        <div style="margin-top:12px">
+          <label for="buyer-name">Your full name, exactly as it appears on that ticket account</label>
+          <input id="buyer-name" autocomplete="name" placeholder="Full name" />
+        </div>
+        <div style="margin-top:10px">
+          <label for="buyer-wallet-email">Email on that ticket account</label>
+          <input id="buyer-wallet-email" type="email" autocomplete="email" placeholder="you@example.com" />
+        </div>
+        <p class="meta" style="margin-top:10px">Accept the transfer inside that account when it arrives. The seller is paid once the transfer to you is verified.</p>
+      </div>` : ''}
       ${l.directed_share ? `
       <div class="restrictions"><strong>How delivery works for this listing: a wallet share, not a transfer.</strong>
         These tickets live in the seller's ${l.directed_share.wallet_name}. After you pay, your money is held by the exchange, and the seller shares the tickets to you in the wallet. You accept the share in your own wallet account, and that acceptance is the delivery verification. The seller is paid after the performance.
@@ -112,8 +125,8 @@
       try {
         const data = await api('/api/checkout', { method: 'POST', body: JSON.stringify({
           listing_id: l.id,
-          buyer_full_name: l.directed_share ? el('buyer-name').value : undefined,
-          buyer_wallet_email: l.directed_share ? el('buyer-wallet-email').value : undefined,
+          buyer_full_name: (l.directed_share || l.buyer_identity) ? el('buyer-name').value : undefined,
+          buyer_wallet_email: (l.directed_share || l.buyer_identity) ? el('buyer-wallet-email').value : undefined,
           utm: mpcUtm(),
         }) });
         out.innerHTML = `<p class="ok">Order <code>${data.order_id}</code>. Total charged at Stripe: <strong>${money(data.quote.total_cents)}</strong>${data.quote.fee_waived ? ' (buyer fee waived, first transaction)' : ''}. Redirecting…</p>`;
