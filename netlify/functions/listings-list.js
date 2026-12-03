@@ -64,6 +64,13 @@ exports.handler = async () => {
           out.state_rules = { ...(out.state_rules || {}), state };
           out.refund_commitment = rules.statutoryRefund.commitment;
         }
+        // California transfer-in listings: checkout collects the
+        // buyer's platform account name and email to aim the onward
+        // transfer (see _lib/state-rules.js CA buyerIdentity), so the
+        // checkout page needs to know to ask. The flag travels here.
+        if (rules && rules.buyerIdentity && rules.buyerIdentity.collect) {
+          out.buyer_identity = { purpose: rules.buyerIdentity.purpose };
+        }
         // Delivery method travels with the listing too. A directed
         // share listing (Colorado wallet venues) is delivered by the
         // seller sharing to the named buyer at sale time, verified at
