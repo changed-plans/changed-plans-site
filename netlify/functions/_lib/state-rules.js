@@ -19,6 +19,21 @@
  * included: the Code commitment (Code #6/#7, "made whole means whole")
  * is broader than the statute's "ticket price" wording, and Scott ruled
  * we proceed on the broader reading (counsel question deferred).
+ *
+ * CALIFORNIA (added 2026-12-03, Scott's build order; gate memo
+ * hidden_files/gate-california-2026-12-01.md, verdict WATCH proceed;
+ * scope memo hidden_files/consumer-test-sf-oakland-scope-2026-12-02.md):
+ * California has no resale price cap and no percentage cap on a resale
+ * buyer fee, so the standard 14% buyer fee applies in full. What
+ * California adds is conduct duties on a regulated ticket seller
+ * (Bus. & Prof. Code sections 22500 to 22511) and clock discipline in
+ * escrow: section 22507 requires a FULL refund within 30 days for a
+ * cancelled event, and a full refund ON THE PURCHASER'S REQUEST for a
+ * postponed event, which means a seller payout on a postponed event
+ * cannot be treated as final until the request window resolves. Civil
+ * Code section 1770(a)(29) (SB 478) requires the all-in total at first
+ * display, the same display discipline the Colorado build satisfies, so
+ * the all-in display and the total lock carry over unchanged.
  */
 const { quoteOrder } = require('./money');
 
@@ -96,7 +111,170 @@ const CO_REFUND_COMMITMENT =
   'itself writes: if you are turned away because of your own act or ' +
   'omission, the admission refund does not apply.';
 
+/**
+ * The refund triggers of Cal. Bus. & Prof. Code section 22507, verbatim
+ * in substance. The section writes two duties, and they are CLOCKS, not
+ * just triggers: a cancelled event's full refund is due within 30 days,
+ * and a postponed event's full refund is due on the purchaser's request.
+ * The postponed trigger therefore also carries the escrow rule the scope
+ * memo (section 3) draws from it: seller payout on a postponed event is
+ * not final until the refund-request window resolves, so the money to
+ * pay the refund is still there when a buyer asks.
+ */
+const CA_REFUND_TRIGGERS = {
+  event_cancelled: {
+    statute: 'section 22507',
+    label: 'Event canceled (Cal. Bus. & Prof. Code section 22507)',
+    buyerText: 'the event is canceled',
+    refundClockDays: 30,
+  },
+  event_postponed: {
+    statute: 'section 22507',
+    label: 'Event postponed, refund on purchaser request (Cal. Bus. & Prof. Code section 22507)',
+    buyerText: 'the event is postponed and you ask for a refund',
+    onPurchaserRequest: true,
+    payoutNotFinalUntilRequestWindowResolves: true,
+  },
+};
+
+/**
+ * The posted California commitment. Buyer-facing, stated before
+ * purchase, in the same plain-words discipline as the Colorado one. The
+ * refund is of EVERYTHING the buyer paid, ticket price and buyer fee
+ * alike, per the Code promise (Code #6/#7).
+ */
+const CA_REFUND_COMMITMENT =
+  'For this California event, our refund commitment is set by California law ' +
+  '(Business and Professions Code section 22507), and we state it here, before ' +
+  'you pay: if the event is canceled, you receive a full refund of everything ' +
+  'you paid, the ticket price and the buyer fee alike, within 30 days. If the ' +
+  'event is postponed, you receive the same full refund on request. On a ' +
+  'postponed event the seller is not paid finally until the time to request ' +
+  'a refund has passed, so the money to refund you is there when you ask.';
+
 const STATE_RULES = {
+  CA: {
+    state: 'CA',
+    // Civ. Code section 1770(a)(29) (SB 478): the total price, fees
+    // included, at first display; the fee may be itemized inside the
+    // total but not dripped in later.
+    allInFirstDisplay: true,
+    // The built total lock carries over unchanged (scope memo section
+    // 3): the total first shown for a California listing cannot go up.
+    totalLock: true,
+    statutoryRefund: {
+      statute: 'Cal. Bus. & Prof. Code section 22507',
+      triggers: CA_REFUND_TRIGGERS,
+      commitment: CA_REFUND_COMMITMENT,
+    },
+    // Section 22500: a ticket seller's permanent business address goes
+    // in every advertisement. This is the LLC's public address of
+    // record, the same address the site already uses. (The Westford
+    // home address is never public.)
+    businessAddress: {
+      statute: 'Cal. Bus. & Prof. Code section 22500',
+      address: '82 Wendell Ave, Ste 100, Pittsfield, MA 01201',
+      requiredInAds: true,
+      requiredOnPages: true,
+    },
+    // Section 22501: records of sales, deposits, and refunds. The order
+    // and listing records the system already keeps ARE those records;
+    // this entry confirms retention covers California transactions. A
+    // configuration fact and a desk note, per the scope memo: no new
+    // record system is built for California.
+    recordsRetention: {
+      statute: 'Cal. Bus. & Prof. Code section 22501',
+      records: ['sales', 'deposits', 'refunds'],
+      source: 'the order, payout, and audit records the system already keeps',
+      coversCaliforniaTransactions: true,
+    },
+    // Section 22502: seat location disclosure. Every listing already
+    // carries its section, row, and seat in the `seats` field, captured
+    // from the seller's platform account screens at intake and shown on
+    // the listing before anyone pays (Code #3).
+    seatDisclosure: {
+      statute: 'Cal. Bus. & Prof. Code section 22502',
+      sourceField: 'seats',
+    },
+    // Section 22508: the service charge is disclosed in advertisements
+    // and promotions. Ours is the 14% buyer fee, named inside the
+    // all-in total on California pages and in California ad copy.
+    serviceChargeDisclosure: {
+      statute: 'Cal. Bus. & Prof. Code section 22508',
+      buyerFeePercent: 14,
+      discloseInAds: true,
+      discloseOnPages: true,
+    },
+    // AB 1349 READINESS (Ch. 474, Stats. 2026; effective Jan 1, 2027).
+    // From Jan 1, 2027 a lawful California listing needs actual or
+    // constructive possession, or venue authorization, as its key, and
+    // a marketplace must not knowingly or recklessly facilitate
+    // speculative sales and must implement reasonable preventive
+    // measures. The transfer-in model holds ACTUAL possession before a
+    // listing activates, which satisfies the possession key without any
+    // venue's authorization, on both sides of the date line: current
+    // section 22502.1 is already satisfied by possession via transfer
+    // in, and AB 1349 requires the same conduct under the new statute.
+    // The preventive measure set is the intake verification flow
+    // itself (Code #4): a listing is created in awaiting_transfer, the
+    // desk verifies the ticket is present in the exchange's platform
+    // account with section, row, and seat matching the listing, and
+    // only then does the listing go active; checkout likewise refuses
+    // any listing that is not active with a verified transfer. The
+    // hard rule, a kill switch and not a guideline: no California
+    // listing activates without a COMPLETED transfer in, on either
+    // side of Jan 1, 2027. listingActivationAllowed() below states the
+    // rule as code for any activation path.
+    possessionKey: {
+      currentStatute: 'Cal. Bus. & Prof. Code section 22502.1',
+      statute: 'AB 1349 (Ch. 474, Stats. 2026)',
+      effectiveDate: '2027-01-01',
+      listingActivationRequires: 'completed_transfer_in',
+      preventiveMeasures: 'intake transfer-in verification (Code #4)',
+    },
+    // California shows run the STANDARD transfer-in model (scope memo
+    // section 2): Ticketmaster and the ATG / BroadwaySF account
+    // platform both move a ticket account to account as a true
+    // transfer, so the exchange receives, holds, and passes the ticket
+    // on, and no directed share machinery or post-performance payout
+    // hold applies. Checkout collects the buyer's platform account
+    // name and email for one purpose: aiming the onward transfer.
+    buyerIdentity: {
+      collect: true,
+      purpose: 'aiming the onward transfer to the buyer platform account',
+    },
+    // Transfer-in operations, per platform (scope memo section 4): the
+    // seller instructions and the desk verification checklist for each
+    // platform that carries a California test show. The desk verifies
+    // the same facts on both platforms before a listing verifies.
+    transferPlatforms: {
+      ticketmaster: {
+        name: 'Ticketmaster',
+        exchangeAccount: 'the exchange Ticketmaster account',
+        sellerInstructions:
+          'In your Ticketmaster account, select the event, tap Transfer, choose the seats, ' +
+          'and send them to the exchange account email the desk confirms with you.',
+        deskChecklist: [
+          'seats present in the exchange Ticketmaster account',
+          'section, row, and seat match the listing',
+          'the sender copy is invalidated (the ticket lives only in the exchange account)',
+        ],
+      },
+      atg_broadwaysf: {
+        name: 'BroadwaySF (ATG) account platform',
+        exchangeAccount: 'the exchange BroadwaySF account',
+        sellerInstructions:
+          'In your BroadwaySF account, select the event, tap TRANSFER, choose the seats, ' +
+          'and enter the exchange account name and email the desk confirms with you. ' +
+          'The exchange accepts the pending offer inside its own account.',
+        deskChecklist: [
+          'seats present in the exchange BroadwaySF account after acceptance',
+          'section, row, and seat match the listing',
+          'transfer was enabled for single tickets on this production (the live transfer test confirms it)',
+        ],
+      },
+    },
+  },
   CO: {
     state: 'CO',
     // HB24-1378: the total cost, buyer fee included, is the price shown
@@ -228,10 +406,58 @@ function payoutReleaseAt(listing) {
   return new Date(eventMs + cfg.payoutReleaseHoursAfterEventStart * 3600 * 1000).toISOString();
 }
 
+/**
+ * The date a statutory refund is due by, for a trigger that carries a
+ * clock (California's cancelled-event trigger: the full refund is due
+ * within 30 days, section 22507). `fromDate` is when the duty arose
+ * (in practice, when the desk issues the refund). Returns an ISO date
+ * string, or null when the trigger has no day-count clock (an
+ * on-request trigger is due when the purchaser asks, not on a count).
+ */
+function refundDueBy(listing, trigger, fromDate = new Date()) {
+  const rules = rulesForListing(listing);
+  const t = rules && rules.statutoryRefund ? rules.statutoryRefund.triggers[trigger] : null;
+  if (!t || !t.refundClockDays) return null;
+  const d = new Date(fromDate);
+  if (!Number.isFinite(d.getTime())) return null;
+  d.setUTCDate(d.getUTCDate() + t.refundClockDays);
+  return d.toISOString();
+}
+
+/**
+ * The possession-key activation rule (AB 1349 readiness; see the CA
+ * entry). In a state whose rules key lawful listings to possession, a
+ * listing may be active only on a COMPLETED transfer in: the ticket
+ * verified as held in the exchange's own platform account. The desk's
+ * verify step is where this bites today (a listing goes active in the
+ * same step that marks its transfer verified, and the public feed and
+ * checkout both refuse anything else); this helper states the rule as
+ * code so any future activation path checks the same fact. States
+ * without a possession key return allowed: their gates are the general
+ * Code #4 locks, unchanged.
+ */
+function listingActivationAllowed(listing) {
+  const rules = rulesForListing(listing);
+  if (rules && rules.possessionKey &&
+      rules.possessionKey.listingActivationRequires === 'completed_transfer_in') {
+    if (!listing || listing.transfer_status !== 'verified') {
+      return {
+        allowed: false,
+        reason: 'This state keys a lawful listing to possession: the listing cannot be ' +
+          'active until the ticket has been transferred in and verified in the ' +
+          'exchange\u2019s own account.',
+      };
+    }
+  }
+  return { allowed: true };
+}
+
 module.exports = {
   US_STATES,
   REFUND_TRIGGERS,
   CO_REFUND_COMMITMENT,
+  CA_REFUND_TRIGGERS,
+  CA_REFUND_COMMITMENT,
   STATE_RULES,
   parseStateFromLocation,
   normalizeState,
@@ -244,4 +470,6 @@ module.exports = {
   directedShareConfig,
   salesCutoffPassed,
   payoutReleaseAt,
+  refundDueBy,
+  listingActivationAllowed,
 };
