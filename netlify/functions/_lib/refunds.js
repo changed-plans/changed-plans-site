@@ -10,6 +10,15 @@
  * governs (Scott's ruling, 2026-12-01; the counsel question on the
  * statutory wording is deferred, never narrowed here).
  *
+ * The trigger set is resolved from the ORDER'S OWN state rules (added
+ * 2026-12-03 for California, Cal. Bus. & Prof. Code section 22507): a
+ * Colorado order answers to the four C.R.S. triggers, a California
+ * order to the section 22507 pair (cancelled, with its 30-day clock;
+ * postponed, on the purchaser's request, with the seller payout not
+ * final until the request window resolves). An order whose state has
+ * no statutory refund entry falls back to the Colorado trigger set,
+ * which is the Code-remedy vocabulary the desk already uses.
+ *
  * Mechanics, on the existing rails only:
  *   order -> REFUND_PENDING (trigger + amount recorded on the order)
  *   Stripe refund issued against the order's payment intent
@@ -28,7 +37,7 @@
 const db = require('./db');
 const { transitionOrder } = require('./state');
 const { formatCents } = require('./money');
-const { REFUND_TRIGGERS } = require('./state-rules');
+const { REFUND_TRIGGERS, rulesForListing, refundDueBy } = require('./state-rules');
 const stripe = require('./stripe');
 
 /** States from which money can still go back to the buyer. */
@@ -48,23 +57,34 @@ function refundError(message, httpStatus) {
  * OUT of the refund duty, so the statutory path refuses it (the desk
  * may still decide a Code remedy separately, on the record).
  *
- * Returns { refund_id, amount_cents, trigger, recovery } where recovery
- * is null unless the seller had already been paid out.
+ * Returns { refund_id, amount_cents, trigger, recovery, refund_due_by,
+ * payout_finality } where recovery is null unless the seller had
+ * already been paid out, refund_due_by is set only for a trigger with
+ * a day-count clock (California's cancelled event, 30 days), and
+ * payout_finality is set only for California's postponed trigger.
  */
 async function issueRefund({ order, trigger, actor, note, purchaserFault }) {
-  const t = REFUND_TRIGGERS[trigger];
+  // The order's own state rules name the trigger set. The listing is
+  // fetched for its state; an order with no resolvable state rules
+  // falls back to the Colorado set, as before.
+  const listing = order.listing_id
+    ? await db.get('SELECT * FROM listings WHERE id = ?', order.listing_id)
+    : null;
+  const rules = rulesForListing(listing);
+  const triggers = rules && rules.statutoryRefund ? rules.statutoryRefund.triggers : REFUND_TRIGGERS;
+  const t = triggers[trigger];
   if (!t) {
     throw refundError(
-      `Unknown refund trigger '${trigger}'. Valid triggers: ${Object.keys(REFUND_TRIGGERS).join(', ')}.`,
+      `Unknown refund trigger '${trigger}'. Valid triggers: ${Object.keys(triggers).join(', ')}.`,
       400
     );
   }
   if (!REFUNDABLE_STATES.includes(order.status)) {
     throw refundError(`Order is '${order.status}'; no refund can be issued from that state.`, 409);
   }
-  if (trigger === 'no_admission' && purchaserFault) {
+  if (t.purchaserFaultException && purchaserFault) {
     throw refundError(
-      'Section 6-1-718(2)(b) excepts non-admission due to the purchaser\u2019s own act or omission ' +
+      `${t.label} excepts non-admission due to the purchaser\u2019s own act or omission ` +
       'from the refund duty, so the statutory refund does not issue on that assertion. ' +
       'Record the facts on the dispute instead.',
       409
@@ -93,16 +113,45 @@ async function issueRefund({ order, trigger, actor, note, purchaserFault }) {
     }
   }
 
+  // California's postponed-event rule (section 22507): the seller
+  // payout is NOT final until the refund-request window resolves. When
+  // the seller has not been paid yet, the pending payout row carries
+  // that fact on the record, so the desk does not treat the payout as
+  // the seller's money while a buyer's request can still land. (When
+  // the seller WAS already paid, the recovery block above is the same
+  // rule from the other side: the exchange funds the refund and the
+  // recovery is due from the seller.)
+  let payoutFinality = null;
+  if (t.payoutNotFinalUntilRequestWindowResolves) {
+    payoutFinality = 'not_final_until_request_window_resolves';
+    if (order.status !== 'paid_out') {
+      const payout = await db.get('SELECT * FROM payouts WHERE order_id = ?', order.id);
+      if (payout && payout.status === 'pending') {
+        await db.audit('payout', payout.id, 'pending', 'pending', actor,
+          `Payout not final: order ${order.id} is on a postponed event (${t.label}). ` +
+          'The payout does not become final until the refund-request window resolves.');
+      }
+    }
+  }
+
+  // The statutory clock, when the trigger carries one (California's
+  // cancelled event: full refund due within 30 days). Recorded on the
+  // order's transition note so the deadline is on the record, and
+  // returned to the desk with the refund.
+  const dueBy = refundDueBy(listing, trigger);
+
   await db.run(
     'UPDATE orders SET refund_trigger = ?, refund_amount_cents = ?, refund_reason = ?, updated_at = ? WHERE id = ?',
     trigger, amountCents, t.label, db.now(), order.id
   );
   await transitionOrder(order.id, 'refund_pending', actor,
     `${t.label}. Full refund of ${formatCents(amountCents)} (ticket price and buyer fee) initiated.` +
+    (dueBy ? ` Statutory clock: the full refund is due by ${dueBy}.` : '') +
+    (payoutFinality ? ' Seller payout is not final until the refund-request window resolves.' : '') +
     (note ? ` ${note}` : ''));
 
   const refund = await stripe.createRefund(order.stripe_payment_intent_id);
-  return { refund_id: refund.id, amount_cents: amountCents, trigger, recovery };
+  return { refund_id: refund.id, amount_cents: amountCents, trigger, recovery, refund_due_by: dueBy, payout_finality: payoutFinality };
 }
 
 module.exports = { REFUNDABLE_STATES, issueRefund };
