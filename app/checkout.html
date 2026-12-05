@@ -77,6 +77,14 @@
     if (!l) { summary.innerHTML = '<p class="err">This listing is no longer available.</p>'; return; }
     const priceTotal = l.price_cents * l.qty;
     const allIn = !!(l.state_rules && l.state_rules.all_in_first_display);
+    // The fee split on this listing: one 14% fee, shared as the seller
+    // chose. The buyer's most-possible total uses the buyer's share
+    // only; the math mirrors the server's quote (fee rounded once on
+    // the whole price, then divided between the shares).
+    const split = l.fee_split || { buyer_bps: 1400, seller_bps: 0, buyer_percent: 14, seller_percent: 0 };
+    const totalFeeAtMost = Math.round(priceTotal * 0.14);
+    const buyerFeeAtMost = Math.round(totalFeeAtMost * (split.buyer_bps / 1400));
+    const capCents = l.state_rules && l.state_rules.buyer_total_cap_cents;
     summary.innerHTML = `
       <p class="micro">${l.category.toUpperCase()} · ${l.location}</p>
       <h3 style="margin:4px 0">${l.event_name}</h3>
@@ -84,8 +92,14 @@
       <div class="restrictions"><strong>Good to know before you buy:</strong> ${l.restrictions}</div>
       <div class="qty-row"><span>${l.qty} ticket(s) × ${l.price}</span><span>${money(priceTotal)}</span></div>
       <div class="fee-row"><span>Face value total</span><span>${money(l.face_value_cents * l.qty)}</span></div>
-      <div class="fee-row"><span>Buyer fee (14%)</span><span>calculated at payment, waived if this is your first transaction</span></div>
-      <div class="total-row"><span>${allIn ? 'Total, all in' : 'You pay at most'}</span><span>${money(priceTotal + Math.round(priceTotal * 0.14))}</span></div>
+      ${split.buyer_bps === 0
+        ? `<div class="fee-row"><span>Buyer fee</span><span>none: the seller covers the fee on this listing</span></div>`
+        : `<div class="fee-row"><span>Buyer fee (${split.buyer_percent}%: your share of the 14% fee)</span><span>calculated at payment, waived if this is your first transaction</span></div>`}
+      ${split.seller_bps > 0
+        ? `<div class="fee-row"><span>Seller fee (${split.seller_percent}%: the seller's share of the 14% fee)</span><span>paid by the seller out of the ticket price; never added to your total</span></div>`
+        : ''}
+      <div class="total-row"><span>${allIn ? 'Total, all in' : 'You pay at most'}</span><span>${money(priceTotal + buyerFeeAtMost)}</span></div>
+      ${capCents ? `<p class="meta">State law caps the total a buyer may be charged for these tickets at ${money(capCents)}, the fee counted inside the cap. Your total will not exceed it.</p>` : ''}
       ${allIn
         ? `<p class="meta">That total is the whole price, buyer fee included, and it is locked: it cannot go up from the total first shown for these tickets. It can only come down, if the seller's price drops before you pay or the fee is waived on your first transaction. Your exact total is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`
         : `<p class="meta">Your exact total (with any first-transaction waiver applied) is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`}
