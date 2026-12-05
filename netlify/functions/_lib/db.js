@@ -269,7 +269,7 @@ const DDL = `
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS utm_content TEXT;
   ALTER TABLE payouts ADD COLUMN IF NOT EXISTS hold_until TEXT;
   -- Fee split (2026-12-05, Scott's design): the total fee is always
-  -- 14%; who pays it is the seller's choice at listing time (standard
+  -- 14 percent, and who pays it is the seller's choice (standard
   -- 14/0, split 7/7, seller covers 0/14), starting from a partner
   -- group's default when the listing is created under one. The split
   -- is stored on the listing as key + both bps shares, and the
