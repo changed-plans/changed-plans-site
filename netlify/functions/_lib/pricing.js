@@ -17,9 +17,12 @@
  * Kat Vierzba SeatGeek lesson — a $300 listing-price floor was not a
  * pocket floor, and she netted ~$202.50/ticket elsewhere):
  *  1. pocket_floor_cents  — the least the seller must NET per ticket.
- *     Changed Plans pays sellers 100% of the listing price, so the price
- *     floor on this channel IS the pocket floor. This is the standard
- *     floor at all times.
+ *     Under the standard fee split Changed Plans pays sellers 100% of
+ *     the listing price, so the price floor on this channel IS the
+ *     pocket floor. Under a split where the seller carries part of the
+ *     fee (2026-12-05), the seller nets price minus their share, so
+ *     the engine binds on the price that NETS the floor (the gross-up
+ *     in computeTargetPrice). This is the standard floor at all times.
  *  2. endgame_floor_cents — the game-morning floor. Inside the endgame
  *     window (default: final 12 hours before the event) it REPLACES the
  *     pocket floor — floors decay as unsold risk rises.
@@ -43,7 +46,7 @@
  * production — the same cadence the concierge engine ran on).
  */
 const db = require('./db');
-const { formatCents } = require('./money');
+const { formatCents, feeSplitForListing, minPriceForNetCents } = require('./money');
 
 /** The default ladder: [hours before event, % off the initial ask].
  *  The final step (pctOff = null) means "go to the applicable floor". */
@@ -99,13 +102,23 @@ function computeTargetPrice(listing, nowMs = Date.now()) {
   }
   if (!step) return null;
 
+  // The floor is a NET floor (what the seller must pocket), and under
+  // a fee split where the seller carries a share of the fee, the
+  // seller nets the price MINUS that share. The binding PRICE floor
+  // is therefore the net floor grossed up by the share (money.js
+  // minPriceForNetCents): dropping to the bare net floor would pay
+  // the seller less than the floor they settled at intake. Under the
+  // standard split the share is zero and the two floors are the same
+  // number, exactly as before the split existed.
+  const priceFloorCents = minPriceForNetCents(floorCents, feeSplitForListing(listing));
+
   const rawTarget = step.pctOff === null
-    ? floorCents
+    ? priceFloorCents
     : Math.round(anchor * (100 - step.pctOff) / 100);
   // The floor binds from below; the face-value cap can never be crossed
   // by a drop, but clamp defensively anyway (Code #1 is absolute).
-  const target = Math.min(Math.max(rawTarget, floorCents), listing.face_price_cents);
-  return { targetCents: target, step, floorCents, floorKind: kind };
+  const target = Math.min(Math.max(rawTarget, priceFloorCents), listing.face_price_cents);
+  return { targetCents: target, step, floorCents, priceFloorCents, floorKind: kind };
 }
 
 /**
