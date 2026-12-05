@@ -239,6 +239,16 @@ const STATE_RULES = {
     // on, and no directed share machinery or post-performance payout
     // hold applies. Checkout collects the buyer's platform account
     // name and email for one purpose: aiming the onward transfer.
+    // Kodo at Cal Performances (added 2026-12-04, on the policy-first
+    // scan) runs the same model through that house's claim by name
+    // share instead of an account transfer: the seller shares the
+    // ticket to the exchange's name and contact, the exchange claims
+    // it, and a claimed ticket cannot be recalled by the sender, so
+    // the exchange holds the ticket the same way. Whether a claimed
+    // ticket can be shared onward to a buyer is UNVERIFIED until the
+    // friendly holder test runs; the cal_performances desk checklist
+    // below carries that gate, and no Kodo listing activates before
+    // the desk has verified a completed claim in.
     buyerIdentity: {
       collect: true,
       purpose: 'aiming the onward transfer to the buyer platform account',
@@ -246,7 +256,7 @@ const STATE_RULES = {
     // Transfer-in operations, per platform (scope memo section 4): the
     // seller instructions and the desk verification checklist for each
     // platform that carries a California test show. The desk verifies
-    // the same facts on both platforms before a listing verifies.
+    // the same facts on every platform before a listing verifies.
     transferPlatforms: {
       ticketmaster: {
         name: 'Ticketmaster',
@@ -271,6 +281,21 @@ const STATE_RULES = {
           'seats present in the exchange BroadwaySF account after acceptance',
           'section, row, and seat match the listing',
           'transfer was enabled for single tickets on this production (the live transfer test confirms it)',
+        ],
+      },
+      cal_performances: {
+        name: 'Cal Performances digital ticket system',
+        exchangeAccount: 'the exchange name and contact record',
+        sellerInstructions:
+          'Open the ticket in your Cal Performances account, tap the share button below ' +
+          'its code, and send the ticket to the exchange name and contact the desk confirms ' +
+          'with you. The exchange claims the shared ticket in its own name; under the ' +
+          'house rule the sender cannot recall a ticket once it has been claimed.',
+        deskChecklist: [
+          'claimed ticket present under the exchange name and contact record',
+          'section, row, and seat match the listing',
+          'the claim is final against the sender (house rule, calperformances.org digital tickets page)',
+          'onward sharing of a claimed ticket to a buyer is confirmed by the friendly holder test before the first Kodo listing activates (unverified until that test runs)',
         ],
       },
     },
