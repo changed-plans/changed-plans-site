@@ -49,6 +49,7 @@ async function lookup(id) {
         <div class="qty-row"><span>${order.qty} ticket(s)</span><span>${order.price_total}</span></div>
         <div class="fee-row"><span>Face value total</span><span>${order.face_total}</span></div>
         <div class="fee-row"><span>Buyer fee</span><span>${order.fee_waived ? 'waived (first transaction)' : order.buyer_fee}</span></div>
+        ${(!order.fee_waived && order.seller_fee && order.seller_fee !== '$0.00') ? `<div class="fee-row"><span>Seller fee</span><span>${order.seller_fee} (paid by the seller out of the ticket price; the seller receives ${order.seller_payout})</span></div>` : ''}
         <div class="total-row"><span>Total paid</span><span>${order.total_paid}</span></div>
         ${transfer ? `<p class="meta">Ticket transfer to you: ${transfer.status}</p>` : ''}
         ${delivery && delivery.method === 'directed_share' ? `<div class="restrictions"><strong>Delivery: ${delivery.wallet_name || 'venue wallet'} share.</strong><br/>
