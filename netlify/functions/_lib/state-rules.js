@@ -35,7 +35,7 @@
  * display, the same display discipline the Colorado build satisfies, so
  * the all-in display and the total lock carry over unchanged.
  */
-const { quoteOrder } = require('./money');
+const { quoteOrder, feeSplitForListing } = require('./money');
 
 const US_STATES = [
   'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA', 'HI',
@@ -337,6 +337,37 @@ const STATE_RULES = {
       payoutReleaseHoursAfterEventStart: 4,
     },
   },
+  VT: {
+    state: 'VT',
+    // Act 109 (gate memo hidden_files/gate-vermont, Scott's record):
+    // for venues of 3,000 seats or fewer, the TOTAL price of a resale
+    // may not exceed 110% of the ticket's face value, and the service
+    // fee counts INSIDE that cap, not on top of it. The data model
+    // carries no venue capacity, so the cap is applied to every
+    // Vermont listing: the conservative direction, since the cap can
+    // only lower a buyer's total, never raise one.
+    //
+    // The cap is computed on the buyer's ACTUAL total under the
+    // listing's fee split (added 2026-12-05 with the fee split build):
+    // price total plus the BUYER's share of the fee. Under the
+    // standard split a listing priced at face totals 114% of face and
+    // is over the cap; under the split or seller-covers choices the
+    // buyer's total falls to 107% or 100% of the price. Enforcement is
+    // at checkout (buyerTotalCapCheck below), on the same pattern as
+    // the Colorado total lock: the charge is refused if it would
+    // exceed the cap. NOTE: an automatic price-engine TRIM (lowering
+    // a Vermont listing's price so its standard-split total fits the
+    // cap) was named in the gate memo as a hard condition and has
+    // never been built; the checkout enforcement here is the control
+    // that exists, and the trim remains an open build item.
+    buyerTotalCap: {
+      statute: 'Vermont Act 109',
+      maxPercentOfFace: 110,
+      feeInsideCap: true,
+      venueSeatLimit: 3000,
+      appliedToAllListings: 'no venue capacity in the data model; the cap is applied to every Vermont listing',
+    },
+  },
   // Future state rules slot in here (a fee-cap tier, a licensing duty)
   // without touching the order flow.
 };
@@ -355,12 +386,15 @@ function rulesForListing(listing) {
 }
 
 /**
- * The most any buyer can be charged for this listing right now: the full
- * total at the standard, unwaived buyer fee. This is the first-display
- * figure the buy flow shows ("you pay at most"), and for total-lock
- * states it is recorded on the order as first_display_total_cents: the
- * charged total may never exceed it. By construction the actual quote
- * can only be lower (a first-transaction waiver, or a price drop, which
+ * The most any buyer can be charged for this listing right now: the
+ * full total at the listing's own fee split, unwaived. (Before the
+ * fee split, that was always the standard split's total; a listing
+ * whose seller covers some or all of the fee has a lower ceiling,
+ * down to the price alone.) This is the first-display figure the buy
+ * flow shows ("you pay at most"), and for total-lock states it is
+ * recorded on the order as first_display_total_cents: the charged
+ * total may never exceed it. By construction the actual quote can
+ * only be lower (a first-transaction waiver, or a price drop, which
  * the engine may only ever move downward).
  */
 function displayCeilingCents(listing) {
@@ -368,26 +402,57 @@ function displayCeilingCents(listing) {
     priceCentsPerTicket: listing.price_cents,
     qty: listing.qty,
     firstTransaction: false,
+    feeSplit: feeSplitForListing(listing),
   }).totalCents;
 }
 
-/** All-in per-ticket and whole-order figures at the standard fee, for
- *  first-display rendering in states with the all-in rule. */
+/** All-in per-ticket and whole-order figures at the listing's fee
+ *  split, unwaived, for first-display rendering in states with the
+ *  all-in rule. */
 function allInFigures(listing) {
+  const feeSplit = feeSplitForListing(listing);
   const perTicket = quoteOrder({
     priceCentsPerTicket: listing.price_cents,
     qty: 1,
     firstTransaction: false,
+    feeSplit,
   });
   const whole = quoteOrder({
     priceCentsPerTicket: listing.price_cents,
     qty: listing.qty,
     firstTransaction: false,
+    feeSplit,
   });
   return {
     perTicketTotalCents: perTicket.totalCents,
     orderTotalCents: whole.totalCents,
   };
+}
+
+/**
+ * The buyer-total cap for a listing whose state caps the total at a
+ * percentage of face (Vermont, above): the largest total a buyer may
+ * be charged for the whole order, in cents, or null when the
+ * listing's state has no such cap. Computed off FACE value (the
+ * statute's measure), not off the listing price.
+ */
+function buyerTotalCapCents(listing) {
+  const rules = rulesForListing(listing);
+  if (!rules || !rules.buyerTotalCap) return null;
+  const faceTotal = listing.face_price_cents * listing.qty;
+  return Math.floor((faceTotal * rules.buyerTotalCap.maxPercentOfFace) / 100);
+}
+
+/**
+ * Check a quoted buyer's total against the listing's state cap, on
+ * the buyer's ACTUAL total under the listing's fee split. Returns
+ * { ok: true } or { ok: false, capCents }: checkout refuses on !ok,
+ * the same enforcement pattern as the total lock.
+ */
+function buyerTotalCapCheck(listing, totalCents) {
+  const capCents = buyerTotalCapCents(listing);
+  if (capCents === null) return { ok: true, capCents: null };
+  return { ok: totalCents <= capCents, capCents };
 }
 
 /** True when this listing runs on the directed share model. */
@@ -491,6 +556,8 @@ module.exports = {
   rulesForListing,
   displayCeilingCents,
   allInFigures,
+  buyerTotalCapCents,
+  buyerTotalCapCheck,
   isDirectedShare,
   directedShareConfig,
   salesCutoffPassed,
