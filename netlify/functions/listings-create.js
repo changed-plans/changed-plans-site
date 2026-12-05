@@ -191,17 +191,19 @@ exports.handler = async (event) => {
           `The buyer's acceptance is the delivery verification, and your payout is released after the performance, ` +
           `as you acknowledged above.`
         : eventState === 'CA'
-          ? // California (SF/Oakland test): two platforms carry the
-            // shows, Ticketmaster and the BroadwaySF (ATG) account
-            // platform, and the transfer goes to the exchange's
-            // account on whichever platform issued the ticket. The
-            // desk confirms the exact recipient with the seller, then
-            // verifies the seats are present in the exchange's
-            // account, section, row, and seat matching the listing,
-            // before the listing goes live (Code #4; the possession
-            // rule is stated in _lib/state-rules.js).
+          ? // California (SF/Oakland test): three platforms carry the
+            // shows, Ticketmaster, the BroadwaySF (ATG) account
+            // platform, and the Cal Performances claim by name share
+            // (Kodo, added 2026-12-04), and the delivery goes to the
+            // exchange's account or name on whichever platform issued
+            // the ticket. The desk confirms the exact recipient with
+            // the seller, then verifies the seats are present in the
+            // exchange's account, section, row, and seat matching the
+            // listing, before the listing goes live (Code #4; the
+            // possession rule is stated in _lib/state-rules.js).
             `Transfer the ${qty} ticket(s) in to the exchange's account on the platform that issued them ` +
-            `(Ticketmaster, or the BroadwaySF account platform's TRANSFER flow), using the recipient name ` +
+            `(Ticketmaster, the BroadwaySF account platform's TRANSFER flow, or the Cal Performances claim ` +
+            `by name share), using the recipient name ` +
             `and email the desk confirms with you. Once the desk has verified the seats are present in our ` +
             `account, matching this listing, your listing goes live: nothing can be sold before that ` +
             `(that's our Code, #4).`
