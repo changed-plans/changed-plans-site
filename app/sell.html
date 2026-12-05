@@ -24,7 +24,7 @@
 
 <main class="wrap">
   <h1>Plans changed? Pass it on.</h1>
-  <p class="lead">List at face value or less — never above. You receive 100% of your price when your ticket sells; the buyer pays the only fee. First, sign in (top right) so the listing is yours.</p>
+  <p class="lead">List at face value or less — never above. By default you receive 100% of your price when your ticket sells; the buyer pays the only fee. First, sign in (top right) so the listing is yours.</p>
   <p class="pitchline">Your plans changed. Your ticket’s plans don’t have to.</p>
   <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.</div>
 
@@ -77,6 +77,23 @@
           <input type="checkbox" id="f-payout-ack" style="width:auto" /> I understand my payout is held until after the performance, because a wallet share can be taken back until the ticket is used
         </label>
       </div>
+    </fieldset>
+    <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
+      <legend style="font-weight:700;font-size:.9rem;padding:0 6px">Who pays the fee</legend>
+      <p class="meta" style="margin-top:0">There is one fee, 14% of your price, and it never changes size. Who pays it is your choice. Covering some or all of it lowers what the buyer pays on top of your price, which can help a ticket move; the standard choice leaves it with the buyer, and you receive your full price.</p>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:.92rem;margin-top:10px">
+        <input type="radio" name="fee-split" value="standard" checked style="width:auto;margin-top:3px" />
+        <span>Standard: the buyer pays the 14% fee<br /><span class="meta" style="font-weight:400">You receive 100% of your price. This is how most listings run.</span></span>
+      </label>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:.92rem;margin-top:10px">
+        <input type="radio" name="fee-split" value="split" style="width:auto;margin-top:3px" />
+        <span>Split it: 7% buyer, 7% seller<br /><span class="meta" style="font-weight:400">Half the fee comes out of your price; the buyer pays half on top of it.</span></span>
+      </label>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:.92rem;margin-top:10px">
+        <input type="radio" name="fee-split" value="seller_covers" style="width:auto;margin-top:3px" />
+        <span>I cover it: the buyer pays your price only<br /><span class="meta" style="font-weight:400">The whole fee comes out of your price, so the buyer's total is your price, nothing added.</span></span>
+      </label>
+      <p class="meta" style="margin-bottom:0">If you set price floors below, they are what you net: any share of the fee you carry comes out of the price first, and the floors are measured after it.</p>
     </fieldset>
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
       <legend style="font-weight:700;font-size:.9rem;padding:0 6px">If they haven't sold — your three numbers</legend>
@@ -137,6 +154,7 @@ sellForm.addEventListener('submit', async (e) => {
         face_price: el('f-face').value,
         price: el('f-price').value,
         restrictions: el('f-restrictions').value,
+        fee_split: (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard',
         allow_price_drops: el('f-drops').checked,
         pocket_floor: el('f-pocket').value || undefined,
         endgame_floor: el('f-endgame').value || undefined,
