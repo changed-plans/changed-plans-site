@@ -33,6 +33,17 @@
  * order. The desk queue surfaces open recoveries; collecting them is a
  * desk action against that record, the same manual-bank model as the
  * payout itself. The buyer's refund never waits on the seller.
+ *
+ * Fee split on a CANCELLATION (2026-12-05): no fee is kept on a
+ * cancelled event, on either side. The buyer is refunded everything
+ * they paid (price + their fee share), as always. The seller's share
+ * is returned to the seller as well: when the payout is still pending
+ * it is voided whole by the refund webhook, so the share is never
+ * withheld at all; when the seller was already paid, the recovery is
+ * the NET payout only (price minus the share), so the exchange keeps
+ * none of the fee and the seller is not out the share either. The
+ * returned share is named on the refund result and the order's
+ * transition note, so the desk sees the whole wash on the record.
  */
 const db = require('./db');
 const { transitionOrder } = require('./state');
@@ -58,10 +69,12 @@ function refundError(message, httpStatus) {
  * may still decide a Code remedy separately, on the record).
  *
  * Returns { refund_id, amount_cents, trigger, recovery, refund_due_by,
- * payout_finality } where recovery is null unless the seller had
- * already been paid out, refund_due_by is set only for a trigger with
- * a day-count clock (California's cancelled event, 30 days), and
- * payout_finality is set only for California's postponed trigger.
+ * payout_finality, seller_fee_returned_cents } where recovery is null
+ * unless the seller had already been paid out, refund_due_by is set
+ * only for a trigger with a day-count clock (California's cancelled
+ * event, 30 days), payout_finality is set only for California's
+ * postponed trigger, and seller_fee_returned_cents is set only on a
+ * cancellation where the seller carried a share of the fee.
  */
 async function issueRefund({ order, trigger, actor, note, purchaserFault }) {
   // The order's own state rules name the trigger set. The listing is
@@ -96,6 +109,15 @@ async function issueRefund({ order, trigger, actor, note, purchaserFault }) {
 
   const amountCents = order.total_cents;
 
+  // The seller's share of the fee on this order (zero under the
+  // standard split and on orders written before the split existed).
+  // On a cancellation it is returned to the seller (see the header):
+  // the exchange keeps no fee on a cancelled event.
+  const sellerFeeCents = order.seller_fee_cents || 0;
+  const sellerFeeReturnedCents = (trigger === 'event_cancelled' && sellerFeeCents > 0)
+    ? sellerFeeCents
+    : null;
+
   // Cancellation after payout: record the seller recovery FIRST, so the
   // ledger never shows the refund without its recovery beside it.
   let recovery = null;
@@ -108,7 +130,11 @@ async function issueRefund({ order, trigger, actor, note, purchaserFault }) {
       );
       await db.audit('payout', payout.id, 'sent', 'sent', actor,
         `Seller recovery due: order ${order.id} refunded after payout (${t.label}). ` +
-        `${formatCents(payout.amount_cents)} to be recovered from the seller; the exchange funds the buyer refund now.`);
+        `${formatCents(payout.amount_cents)} to be recovered from the seller; the exchange funds the buyer refund now.` +
+        (sellerFeeReturnedCents
+          ? ` The recovery is the net payout only: the seller's share of the fee (${formatCents(sellerFeeReturnedCents)}) ` +
+            'is returned to the seller, because no fee is kept on a cancelled event.'
+          : ''));
       recovery = { payout_id: payout.id, due_cents: payout.amount_cents };
     }
   }
@@ -146,12 +172,19 @@ async function issueRefund({ order, trigger, actor, note, purchaserFault }) {
   );
   await transitionOrder(order.id, 'refund_pending', actor,
     `${t.label}. Full refund of ${formatCents(amountCents)} (ticket price and buyer fee) initiated.` +
+    (sellerFeeReturnedCents
+      ? ` The seller's share of the fee (${formatCents(sellerFeeReturnedCents)}) is returned to the seller: no fee is kept on a cancelled event.`
+      : '') +
     (dueBy ? ` Statutory clock: the full refund is due by ${dueBy}.` : '') +
     (payoutFinality ? ' Seller payout is not final until the refund-request window resolves.' : '') +
     (note ? ` ${note}` : ''));
 
   const refund = await stripe.createRefund(order.stripe_payment_intent_id);
-  return { refund_id: refund.id, amount_cents: amountCents, trigger, recovery, refund_due_by: dueBy, payout_finality: payoutFinality };
+  return {
+    refund_id: refund.id, amount_cents: amountCents, trigger, recovery,
+    refund_due_by: dueBy, payout_finality: payoutFinality,
+    seller_fee_returned_cents: sellerFeeReturnedCents,
+  };
 }
 
 module.exports = { REFUNDABLE_STATES, issueRefund };
