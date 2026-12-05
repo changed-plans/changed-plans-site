@@ -268,6 +268,19 @@ const DDL = `
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS utm_campaign TEXT;
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS utm_content TEXT;
   ALTER TABLE payouts ADD COLUMN IF NOT EXISTS hold_until TEXT;
+  -- Fee split (2026-12-05, Scott's design): the total fee is always
+  -- 14%; who pays it is the seller's choice at listing time (standard
+  -- 14/0, split 7/7, seller covers 0/14), starting from a partner
+  -- group's default when the listing is created under one. The split
+  -- is stored on the listing as key + both bps shares, and the
+  -- seller's share lands on the order so the payout withholds exactly
+  -- it. Rows written before this build carry NULLs and read as the
+  -- standard split (see _lib/money.js feeSplitForListing).
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS fee_split_key TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS fee_buyer_bps INTEGER;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS fee_seller_bps INTEGER;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS partner_group TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS seller_fee_cents INTEGER;
   CREATE TABLE IF NOT EXISTS interests (
     id TEXT PRIMARY KEY,
     show_slug TEXT NOT NULL,
