@@ -56,6 +56,8 @@ exports.handler = async (event) => {
         face_total: formatCents(order.face_total_cents),
         price_total: formatCents(order.price_total_cents),
         buyer_fee: formatCents(order.buyer_fee_cents),
+        seller_fee: formatCents(order.seller_fee_cents || 0),
+        seller_payout: formatCents(order.price_total_cents - (order.seller_fee_cents || 0)),
         fee_waived: !!order.fee_waived,
         total_paid: formatCents(order.total_cents),
         held_since: order.held_since,
