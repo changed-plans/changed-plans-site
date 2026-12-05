@@ -40,7 +40,16 @@
       host.innerHTML = '<p class="meta">No verified tickets right now. When a fan lists, the tickets appear here only after we hold and verify them.</p>';
       return;
     }
-    host.innerHTML = listings.map((l) => `
+    host.innerHTML = listings.map((l) => {
+      // The all-in caption names the fee share the buyer actually
+      // carries on this listing (the seller may split or cover it).
+      const fs = l.fee_split || { buyer_bps: 1400, seller_bps: 0, buyer_percent: 14 };
+      const feeCaption = fs.buyer_bps === 0
+        ? `${l.price} per ticket, and the seller covers the fee, so the total above is the whole price`
+        : fs.seller_bps > 0
+          ? `${l.price} plus your ${fs.buyer_percent}% share of the fee, included above and waived on your first transaction; the seller covers the rest of the fee out of the price`
+          : `${l.price} before the buyer fee, which is included above and waived on your first transaction`;
+      return `
       <article class="card listing">
         <p class="micro">${l.category.toUpperCase()} · ${l.location}</p>
         <h3>${l.event_name}</h3>
@@ -52,11 +61,12 @@
             // All-in states (Colorado): the headline price IS the total,
             // buyer fee included, at least as prominent as any part of
             // it. The parts stay visible, smaller, beneath it.
-            ? `<div class="price"><strong>${l.all_in_price}</strong><small>per ticket, all in</small><small>Face value ${l.face_value} · ${l.price} before the buyer fee, which is included above and waived on your first transaction</small></div>`
+            ? `<div class="price"><strong>${l.all_in_price}</strong><small>per ticket, all in</small><small>Face value ${l.face_value} · ${feeCaption}</small></div>`
             : `<div class="price"><small>Face value ${l.face_value}</small><strong>${l.price}</strong><small>per ticket</small></div>`}
           <a class="btn" href="/app/checkout.html?id=${l.id}">Buy</a>
         </div>
-      </article>`).join('');
+      </article>`;
+    }).join('');
   } catch (err) { showError(host, err); }
 })();
 </script>
