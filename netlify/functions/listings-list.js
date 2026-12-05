@@ -12,8 +12,8 @@
  */
 const db = require('./_lib/db');
 const { ok, serverError } = require('./_lib/http');
-const { formatCents } = require('./_lib/money');
-const { stateOfListing, rulesForListing, allInFigures, isDirectedShare, directedShareConfig, salesCutoffPassed } = require('./_lib/state-rules');
+const { formatCents, feeSplitForListing } = require('./_lib/money');
+const { stateOfListing, rulesForListing, allInFigures, buyerTotalCapCents, isDirectedShare, directedShareConfig, salesCutoffPassed } = require('./_lib/state-rules');
 
 exports.handler = async () => {
   try {
@@ -43,7 +43,31 @@ exports.handler = async () => {
           restrictions: l.restrictions,
           // The locked line, verbatim, for the page to display (Code #2):
           fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.',
+          // The fee split this listing runs under (2026-12-05): the
+          // total fee is always 14% of the price; these are the shares
+          // of it each side carries. The checkout page renders the
+          // buyer's actual share from this block, so a listing whose
+          // seller splits or covers the fee shows its real (lower)
+          // buyer total, never the standard figure.
+          fee_split: (() => {
+            const s = feeSplitForListing(l);
+            return {
+              key: s.key,
+              buyer_bps: s.buyerBps,
+              seller_bps: s.sellerBps,
+              buyer_percent: s.buyerBps / 100,
+              seller_percent: s.sellerBps / 100,
+            };
+          })(),
+          partner_group: l.partner_group || null,
         };
+        // Buyer total cap states (Vermont): the cap travels with the
+        // listing so the checkout page can state the most a buyer may
+        // be charged before anyone pays. Enforcement is at checkout.
+        const capCents = buyerTotalCapCents(l);
+        if (capCents !== null) {
+          out.state_rules = { ...(out.state_rules || {}), state, buyer_total_cap_cents: capCents };
+        }
         // All-in states (Colorado, HB24-1378): the FIRST price a buyer
         // sees is the total, buyer fee included, so the feed carries the
         // all-in figures and the pages render them as the headline
