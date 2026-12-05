@@ -11,9 +11,9 @@
  */
 const db = require('./_lib/db');
 const { created, badRequest, unauthorized, forbidden, notFound, conflict, parseBody, serverError } = require('./_lib/http');
-const { quoteOrder } = require('./_lib/money');
+const { quoteOrder, feeSplitForListing, formatCents } = require('./_lib/money');
 const { transitionOrder, transitionListing } = require('./_lib/state');
-const { stateOfListing, rulesForListing, displayCeilingCents, isDirectedShare, directedShareConfig, salesCutoffPassed } = require('./_lib/state-rules');
+const { stateOfListing, rulesForListing, displayCeilingCents, buyerTotalCapCheck, isDirectedShare, directedShareConfig, salesCutoffPassed } = require('./_lib/state-rules');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -99,11 +99,30 @@ exports.handler = async (event) => {
   const utm = utmFields(body);
 
   try {
+    const feeSplit = feeSplitForListing(listing);
     const quote = quoteOrder({
       priceCentsPerTicket: listing.price_cents,
       qty: listing.qty,
       firstTransaction: !buyer.first_transaction_completed,
+      feeSplit,
     });
+
+    // BUYER TOTAL CAP (cap states, Vermont Act 109): the buyer's total
+    // may not exceed the cap percentage of face value, the fee inside
+    // the cap. Checked on the buyer's ACTUAL total under this
+    // listing's fee split, so a seller who splits or covers the fee
+    // brings an at-face listing under the cap where the standard
+    // split would not fit. Refused here, before any order exists, on
+    // the same pattern as the total lock below.
+    const capCheck = buyerTotalCapCheck(listing, quote.totalCents);
+    if (!capCheck.ok) {
+      return conflict(
+        `The total for this order, ${formatCents(quote.totalCents)}, would exceed the most a buyer may be ` +
+        `charged for these tickets under ${rules && rules.buyerTotalCap ? rules.buyerTotalCap.statute : 'state law'}: ` +
+        `${formatCents(capCheck.capCents)} (the cap is a percentage of face value, with the fee counted inside it). ` +
+        'This order was not created.'
+      );
+    }
 
     // TOTAL LOCK (total-lock states, Colorado HB24-1378): the total may
     // not increase after its first display. The first-display figure is
@@ -127,14 +146,14 @@ exports.handler = async (event) => {
     const reservedUntil = new Date(Date.now() + HOLD_MINUTES * 60 * 1000).toISOString();
     await db.run(
       `INSERT INTO orders (id, listing_id, buyer_id, seller_id, qty, face_total_cents,
-         price_total_cents, buyer_fee_cents, fee_waived, total_cents, status,
+         price_total_cents, buyer_fee_cents, seller_fee_cents, fee_waived, total_cents, status,
          reserved_until, first_display_total_cents, delivery_method, buyer_full_name,
          buyer_wallet_email, utm_source, utm_medium, utm_campaign, utm_content,
          created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?, 'reserved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?, 'reserved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       orderId, listing.id, buyer.id, listing.seller_id, listing.qty,
       listing.face_price_cents * listing.qty, quote.priceTotalCents,
-      quote.buyerFeeCents, quote.feeWaived ? 1 : 0, quote.totalCents,
+      quote.buyerFeeCents, quote.sellerFeeCents, quote.feeWaived ? 1 : 0, quote.totalCents,
       reservedUntil, firstDisplayTotalCents,
       directed ? 'directed_share' : (listing.delivery_method || 'transfer_in'),
       buyerFullName, buyerWalletEmail,
@@ -159,8 +178,18 @@ exports.handler = async (event) => {
         face_value_total_cents: listing.face_price_cents * listing.qty,
         price_total_cents: quote.priceTotalCents,
         buyer_fee_cents: quote.buyerFeeCents,
+        seller_fee_cents: quote.sellerFeeCents,
+        seller_payout_cents: quote.sellerPayoutCents,
         fee_waived: quote.feeWaived,
         total_cents: quote.totalCents,
+        // The fee split this listing runs under, stated plainly for
+        // the breakdown: the total fee is always 14% of the price;
+        // these are the shares of it each side carries.
+        fee_split: {
+          key: feeSplit.key,
+          buyer_percent: feeSplit.buyerBps / 100,
+          seller_percent: feeSplit.sellerBps / 100,
+        },
       },
       fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.',
       // Per-state buyer disclosures (see _lib/state-rules.js). For a
@@ -173,6 +202,7 @@ exports.handler = async (event) => {
         all_in_first_display: !!rules.allInFirstDisplay,
         total_locked_at_first_display: !!rules.totalLock,
         first_display_total_cents: firstDisplayTotalCents,
+        buyer_total_cap_cents: capCheck.capCents,
         refund_commitment: rules.statutoryRefund ? rules.statutoryRefund.commitment : null,
       } : null,
       // Directed share delivery, stated before the buyer pays: what
