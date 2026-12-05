@@ -28,7 +28,8 @@
  */
 const db = require('./_lib/db');
 const { created, badRequest, unauthorized, parseBody, serverError } = require('./_lib/http');
-const { dollarsToCents, validatePriceVsFace, formatCents } = require('./_lib/money');
+const { dollarsToCents, validatePriceVsFace, formatCents, normalizeFeeSplit, minPriceForNetCents, FEE_SPLITS } = require('./_lib/money');
+const { partnerGroup, feeSplitDefaultForGroup } = require('./_lib/partner-groups');
 const auth = require('./_lib/auth');
 const { transitionListing } = require('./_lib/state');
 const { normalizeState, rulesForState } = require('./_lib/state-rules');
@@ -101,6 +102,45 @@ exports.handler = async (event) => {
     return badRequest('Pre-authorizing the endgame needs your endgame floor: your real number on the morning of the event.');
   }
 
+  // --- Fee split (2026-12-05, Scott's design) -------------------------
+  // The total fee is always 14%; the seller chooses who pays it:
+  // 'standard' (buyer pays all), 'split' (7% each), or 'seller_covers'
+  // (seller pays all, the buyer pays the price alone). A listing
+  // created under a partner group (partner_group, see
+  // _lib/partner-groups.js) starts from the group's default split;
+  // the seller's own fee_split choice overrides the group default.
+  // An unknown group slug is refused rather than silently dropped:
+  // a group name on a listing is a fact, not a decoration.
+  let groupSlug = null;
+  if (b.partner_group != null && String(b.partner_group).trim() !== '') {
+    groupSlug = String(b.partner_group).trim();
+    if (!partnerGroup(groupSlug)) {
+      return badRequest(`Unknown partner group '${groupSlug}'. Group listings are created under a group pilot the desk has on file.`);
+    }
+  }
+  let feeSplit = feeSplitDefaultForGroup(groupSlug); // null without a group
+  if (b.fee_split != null && b.fee_split !== '') {
+    feeSplit = normalizeFeeSplit(b.fee_split);
+    if (!feeSplit) {
+      return badRequest(
+        'fee_split must be one of ' + Object.keys(FEE_SPLITS).join(', ') +
+        ', or shares that sum to the 14% total fee. The total fee itself does not change.'
+      );
+    }
+  }
+  if (!feeSplit) feeSplit = normalizeFeeSplit('standard');
+  // A net floor the seller can never reach under their own split
+  // (the price that nets the floor would exceed face value) is an
+  // intake contradiction: settle it now, not on game morning.
+  if (pocketFloorCents !== null && feeSplit.sellerBps > 0 &&
+      minPriceForNetCents(pocketFloorCents, feeSplit) > faceCents) {
+    return badRequest(
+      'With the fee split you chose, no price at or under face value nets your pocket floor: ' +
+      'your share of the fee comes out of the price before the floor is measured. ' +
+      'Lower the floor, or choose a split where the buyer carries more of the fee.'
+    );
+  }
+
   // The event's state keys the per-state rules (Colorado's refund duty
   // and all-in pricing today; see _lib/state-rules.js). Explicit field
   // wins; otherwise it is read off the "City, ST" location.
@@ -146,13 +186,15 @@ exports.handler = async (event) => {
          seats, qty, face_price_cents, price_cents, restrictions, status, transfer_status,
          initial_price_cents, pocket_floor_cents, endgame_floor_cents, endgame_authorized,
          price_drops_enabled, event_state, delivery_method, wallet_name, wallet_account_email,
+         fee_split_key, fee_buyer_bps, fee_seller_bps, partner_group,
          utm_source, utm_medium, utm_campaign, utm_content, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       id, seller.id, b.event_name.trim(), b.event_date, b.venue.trim(), b.location.trim(),
       (b.category || 'Concerts').trim(), b.seats.trim(), qty, faceCents, priceCents,
       b.restrictions.trim(), 'draft', 'not_transferred',
       priceCents, pocketFloorCents, endgameFloorCents, endgameAuthorized ? 1 : 0,
       dropsEnabled ? 1 : 0, eventState, deliveryMethod, walletName, walletAccountEmail,
+      feeSplit.key, feeSplit.buyerBps, feeSplit.sellerBps, groupSlug,
       utm.utm_source, utm.utm_medium, utm.utm_campaign, utm.utm_content, ts, ts
     );
     // The desk's inbound work item (Code #4: nothing is buyable yet).
@@ -184,6 +226,17 @@ exports.handler = async (event) => {
       },
       delivery_method: deliveryMethod,
       wallet_name: walletName,
+      partner_group: groupSlug,
+      fee_split: {
+        key: feeSplit.key,
+        buyer_percent: feeSplit.buyerBps / 100,
+        seller_percent: feeSplit.sellerBps / 100,
+        summary: feeSplit.sellerBps === 0
+          ? 'The buyer pays the 14% fee; you receive 100% of your price.'
+          : feeSplit.buyerBps === 0
+            ? 'You cover the 14% fee out of your price; the buyer pays your price alone.'
+            : `The 14% fee is split: the buyer pays ${feeSplit.buyerBps / 100}% and ${feeSplit.sellerBps / 100}% comes out of your price.`,
+      },
       next_step: deliveryMethod === 'directed_share'
         ? `Nothing to transfer now. The desk checks the tickets in your ${walletName} ` +
           `(the account on ${walletAccountEmail}) against this listing, and only then does it go live. ` +
