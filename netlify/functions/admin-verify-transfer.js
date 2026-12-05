@@ -124,17 +124,27 @@ exports.handler = async (event) => {
       // the performance is over (hold_until, enforced in
       // admin-mark-paid-out and shown in the desk queue).
       const holdUntil = directedOut ? payoutReleaseAt(listing) : null;
+      // The payout is the price total minus the seller's share of the
+      // fee (order.seller_fee_cents, set at checkout from the listing's
+      // fee split). Under the standard split the share is zero and the
+      // seller is paid 100% of the price, as before.
+      const sellerFeeCents = order.seller_fee_cents || 0;
+      const payoutCents = order.price_total_cents - sellerFeeCents;
       await db.run(
         `INSERT INTO payouts (id, order_id, seller_id, amount_cents, method, status, hold_until, created_at, updated_at)
          VALUES (?,?,?,?,'manual_bank','pending',?,?,?)`,
-        payoutId, order.id, order.seller_id, order.price_total_cents, holdUntil, ts, ts
+        payoutId, order.id, order.seller_id, payoutCents, holdUntil, ts, ts
       );
       await db.audit('payout', payoutId, null, 'pending', actor,
-        holdUntil
+        (holdUntil
           ? `Payable to seller for order ${order.id}, HELD until ${holdUntil} (directed share: payout releases after the performance)`
-          : `Payable to seller for order ${order.id}`);
+          : `Payable to seller for order ${order.id}`) +
+        (sellerFeeCents > 0
+          ? ` Amount is the price total minus the seller's share of the fee (${sellerFeeCents} cents), per the listing's fee split.`
+          : ''));
       result.order_status = 'payout_ready';
       result.payout_id = payoutId;
+      result.payout_cents = payoutCents;
       result.payout_hold_until = holdUntil;
     }
 
