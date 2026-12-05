@@ -4,13 +4,77 @@
  *
  * Non-negotiables (Scott, and the Changed Plans Code #1/#2):
  *  - A listing price may NEVER exceed face value.
- *  - Buyer fee is 14% of the listing price total.
- *  - The buyer's FIRST completed transaction has the fee waived.
- *  - The seller receives 100% of the listing price.
+ *  - The fee on an order is 14% of the listing price total. Always 14
+ *    in total: that number is the business's keep-the-lights-on figure
+ *    and it does not move. What CAN move is who pays it (the fee
+ *    split, added 2026-12-05 on Scott's design): the buyer, the
+ *    seller, or half each. The split always sums to the same 14%.
+ *  - The buyer's FIRST completed transaction has the fee waived:
+ *    both shares are zero, the buyer pays the price alone and the
+ *    seller receives the full price.
+ *  - By default the buyer pays the whole fee and the seller receives
+ *    100% of the listing price (the standard split, and the split the
+ *    locked public fee line describes).
  * All amounts are integer cents. No floats ever touch money here.
  */
 
 const BUYER_FEE_BPS = 1400; // 14.00% expressed in basis points
+const TOTAL_FEE_BPS = 1400; // the total fee never moves; only its split does
+
+/**
+ * The three splits a seller can choose at listing time (Scott's design,
+ * 2026-12-05). Keys are what the listing form sends; the seller's
+ * choice is stored on the listing as key + both bps figures, so an
+ * order's math never depends on this table staying unchanged.
+ */
+const FEE_SPLITS = {
+  standard:      { key: 'standard',      buyerBps: 1400, sellerBps: 0,    label: 'Standard: the buyer pays the 14% fee' },
+  split:         { key: 'split',         buyerBps: 700,  sellerBps: 700,  label: 'Split it: 7% buyer, 7% seller' },
+  seller_covers: { key: 'seller_covers', buyerBps: 0,    sellerBps: 1400, label: 'I cover it: the buyer pays face value only' },
+};
+const DEFAULT_FEE_SPLIT = FEE_SPLITS.standard;
+
+/**
+ * Normalize a fee split given as a FEE_SPLITS key ('split') or as an
+ * object ({ buyer_bps, seller_bps } / { buyerBps, sellerBps }). The
+ * two shares must be whole basis points, each between 0 and the total,
+ * and must sum to exactly the total fee: a split that changes the 14%
+ * itself is refused, never rounded into validity. Returns
+ * { key, buyerBps, sellerBps } (key null for a custom object split)
+ * or null when the input is not a valid split.
+ */
+function normalizeFeeSplit(input) {
+  if (input == null) return null;
+  if (typeof input === 'string') {
+    const s = FEE_SPLITS[input.trim()];
+    return s ? { key: s.key, buyerBps: s.buyerBps, sellerBps: s.sellerBps } : null;
+  }
+  if (typeof input === 'object') {
+    const buyerBps = input.buyerBps != null ? input.buyerBps
+      : (input.buyer_bps != null ? input.buyer_bps : null);
+    const sellerBps = input.sellerBps != null ? input.sellerBps
+      : (input.seller_bps != null ? input.seller_bps : null);
+    if (!Number.isInteger(buyerBps) || !Number.isInteger(sellerBps)) return null;
+    if (buyerBps < 0 || sellerBps < 0 || buyerBps + sellerBps !== TOTAL_FEE_BPS) return null;
+    const match = Object.values(FEE_SPLITS).find((s) => s.buyerBps === buyerBps && s.sellerBps === sellerBps);
+    return { key: match ? match.key : null, buyerBps, sellerBps };
+  }
+  return null;
+}
+
+/**
+ * The fee split a listing runs under, read off its stored columns.
+ * Rows written before the split existed carry no columns and read as
+ * the standard split, which is exactly what they sold under.
+ */
+function feeSplitForListing(listing) {
+  if (!listing) return { ...DEFAULT_FEE_SPLIT };
+  const stored = normalizeFeeSplit({
+    buyerBps: listing.fee_buyer_bps, sellerBps: listing.fee_seller_bps,
+  });
+  if (stored) return { key: listing.fee_split_key || stored.key, buyerBps: stored.buyerBps, sellerBps: stored.sellerBps };
+  return { ...DEFAULT_FEE_SPLIT };
+}
 
 /** Parse a user-entered dollar string ("355", "355.50") into integer cents. */
 function dollarsToCents(input) {
@@ -47,23 +111,74 @@ function validatePriceVsFace(priceCents, faceCents) {
 }
 
 /**
- * Quote an order. `firstTransaction` = buyer's first completed purchase,
- * which waives the fee entirely (the locked line: "your first transaction is free").
- * Returns the full breakdown so the buyer sees the whole price up front (Code #2).
+ * The seller's fee share on ONE ticket at a given per-ticket price,
+ * using the same rounding quoteOrder applies to a whole order: the
+ * total fee is rounded once, then divided between the shares in
+ * proportion, so the shares always sum to the total fee exactly.
  */
-function quoteOrder({ priceCentsPerTicket, qty, firstTransaction }) {
+function sellerFeeForPrice(priceCents, feeSplit) {
+  const split = feeSplit || DEFAULT_FEE_SPLIT;
+  if (!split.sellerBps) return 0;
+  const totalFee = Math.round((priceCents * TOTAL_FEE_BPS) / 10000);
+  const buyerFee = Math.round((totalFee * split.buyerBps) / TOTAL_FEE_BPS);
+  return totalFee - buyerFee;
+}
+
+/** What the seller nets on one ticket at a given per-ticket price. */
+function netForPrice(priceCents, feeSplit) {
+  return priceCents - sellerFeeForPrice(priceCents, feeSplit);
+}
+
+/**
+ * The smallest per-ticket price at which the seller still nets at
+ * least `netCents` under this split. The price engine's floors are
+ * NET floors (the three-number intake), so under a seller-paid share
+ * the price floor sits above the net floor by the share itself; this
+ * is that gross-up, exact against the quote rounding.
+ */
+function minPriceForNetCents(netCents, feeSplit) {
+  const split = feeSplit || DEFAULT_FEE_SPLIT;
+  if (!split.sellerBps) return netCents;
+  let p = Math.ceil((netCents * 10000) / (10000 - split.sellerBps));
+  while (netForPrice(p, split) < netCents) p += 1;
+  while (p > 0 && netForPrice(p - 1, split) >= netCents) p -= 1;
+  return p;
+}
+
+/**
+ * Quote an order. `firstTransaction` = buyer's first completed purchase,
+ * which waives the fee entirely (the locked line: "your first transaction
+ * is free"): both shares are zero. `feeSplit` = the listing's split
+ * (see feeSplitForListing); absent, the standard split applies.
+ * Returns the full breakdown so the buyer sees the whole price up front
+ * (Code #2), including what the seller nets: the price total minus the
+ * seller's share of the fee, which is withheld from the payout.
+ */
+function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit }) {
+  const split = normalizeFeeSplit(feeSplit) || { ...DEFAULT_FEE_SPLIT };
   const priceTotal = priceCentsPerTicket * qty;
-  const fee = firstTransaction ? 0 : Math.round((priceTotal * BUYER_FEE_BPS) / 10000);
+  const totalFee = firstTransaction ? 0 : Math.round((priceTotal * TOTAL_FEE_BPS) / 10000);
+  const buyerFee = firstTransaction ? 0 : Math.round((totalFee * split.buyerBps) / TOTAL_FEE_BPS);
+  const sellerFee = totalFee - buyerFee;
   return {
     qty,
     pricePerTicketCents: priceCentsPerTicket,
     priceTotalCents: priceTotal,
-    buyerFeeCents: fee,
+    feeSplit: { key: split.key, buyerBps: split.buyerBps, sellerBps: split.sellerBps },
+    totalFeeCents: totalFee,
+    buyerFeeCents: buyerFee,
+    sellerFeeCents: sellerFee,
     feeWaived: !!firstTransaction,
-    totalCents: priceTotal + fee,
-    // The seller's payout is always 100% of the listing price total.
-    sellerPayoutCents: priceTotal,
+    totalCents: priceTotal + buyerFee,
+    // The seller's payout: the listing price total minus the seller's
+    // share of the fee (zero under the standard split, so the seller
+    // receives 100% of the price, as before).
+    sellerPayoutCents: priceTotal - sellerFee,
   };
 }
 
-module.exports = { BUYER_FEE_BPS, dollarsToCents, formatCents, validatePriceVsFace, quoteOrder };
+module.exports = {
+  BUYER_FEE_BPS, TOTAL_FEE_BPS, FEE_SPLITS, DEFAULT_FEE_SPLIT,
+  normalizeFeeSplit, feeSplitForListing, sellerFeeForPrice, netForPrice,
+  minPriceForNetCents, dollarsToCents, formatCents, validatePriceVsFace, quoteOrder,
+};
