@@ -94,6 +94,37 @@ async function deliverMagicLink(email, token) {
   return IS_LOCAL ? link : null;
 }
 
+/**
+ * DESK ACCESS (2026-12-09, Scott's direction): Esum creates listings at
+ * the desk for sellers, so the desk needs a durable credential that does
+ * not depend on Scott signing in. `Authorization: Bearer <DESK_TOKEN>`
+ * maps to one designated desk user (role 'fan', created on first use).
+ * Scope is deliberately narrow: ONLY listings-create and auth-me consult
+ * this path. It is not a session, and adminUser() never looks at it, so
+ * the desk token cannot reach any /api/admin/* handler — and the desk
+ * user's fan role would fail the admin check anyway.
+ *
+ * The raw token lives only in the Netlify env (DESK_TOKEN, set by Scott,
+ * like every other production secret) and in Muse's secure connector
+ * storage. Comparison hashes both sides with SHA-256 and compares the
+ * digests in constant time, so a length or prefix leak tells an attacker
+ * nothing. Unset env = path disabled.
+ */
+const DESK_TOKEN = process.env.DESK_TOKEN || '';
+const DESK_USER_EMAIL = (process.env.DESK_USER_EMAIL || 'desk@myplanschanged.com').trim().toLowerCase();
+
+async function deskUserFromEvent(event) {
+  if (!DESK_TOKEN) return null;
+  const authz = header(event, 'authorization') || '';
+  if (!authz.startsWith('Bearer ')) return null;
+  const presented = authz.slice('Bearer '.length).trim();
+  if (!presented) return null;
+  const presentedDigest = crypto.createHash('sha256').update(presented).digest();
+  const expectedDigest = crypto.createHash('sha256').update(DESK_TOKEN).digest();
+  if (!crypto.timingSafeEqual(presentedDigest, expectedDigest)) return null;
+  return upsertUserByEmail(DESK_USER_EMAIL, 'Changed Plans Desk');
+}
+
 async function consumeMagicToken(token) {
   const row = await db.get('SELECT * FROM magic_tokens WHERE token_hash = ?', hashToken(token || ''));
   if (!row || row.used_at) return null;
@@ -166,5 +197,5 @@ function publicUser(user) {
 
 module.exports = {
   upsertUserByEmail, createMagicToken, deliverMagicLink, consumeMagicToken,
-  sessionCookie, userFromEvent, adminUser, isAdmin, publicUser, IS_LOCAL,
+  sessionCookie, userFromEvent, deskUserFromEvent, adminUser, isAdmin, publicUser, IS_LOCAL,
 };
