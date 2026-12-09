@@ -34,6 +34,21 @@
   from = "/api/checkout"
   to = "/.netlify/functions/checkout-create"
   status = 200
+
+# Barter window (2026-12-09): one function parses the token and the
+# action out of the path, the orders/:id pattern.
+[[redirects]]
+  from = "/api/barter"
+  to = "/.netlify/functions/barter"
+  status = 200
+[[redirects]]
+  from = "/api/barter/:token"
+  to = "/.netlify/functions/barter"
+  status = 200
+[[redirects]]
+  from = "/api/barter/:token/:action"
+  to = "/.netlify/functions/barter"
+  status = 200
 [[redirects]]
   from = "/api/stripe-webhook"
   to = "/.netlify/functions/stripe-webhook"
