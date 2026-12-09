@@ -128,10 +128,11 @@
           <label for="buyer-wallet-email">Email on your DCPA Ticket Wallet account</label>
           <input id="buyer-wallet-email" type="email" autocomplete="email" placeholder="you@example.com" />
         </div>
-        <p class="meta" style="margin-top:10px">Accept the share from the DCPA Ticket Wallet itself, not Apple or Google Wallet, and do it before show day: the entry code appears in the wallet three hours before the performance. Sales for wallet share listings close ${l.directed_share.sales_cutoff_hours} hours before showtime.</p>
+        <p class="meta" style="margin-top:10px">Accept the share from the DCPA Ticket Wallet itself, not Apple or Google Wallet: the entry code appears in the wallet three hours before the performance. Wallet share listings stay open right up to the show and into it, because a share and its acceptance take minutes.</p>
+        ${l.directed_share.performance_started && !l.directed_share.sales_closed ? '<p class="meta" style="margin-top:10px"><strong>This performance has already started.</strong> You can still buy, and the share can still reach your wallet in minutes, but late seating is the house\'s call: the venue decides if and when latecomers are seated. Your money stays held until you are in the theatre, so if you are not seated, you are refunded.</p>' : ''}
       </div>` : ''}
-      ${l.directed_share && l.directed_share.cutoff_passed
-        ? '<p class="err">Sales for this listing have closed: wallet share listings stop selling 24 hours before showtime, because the buyer still has to accept the share.</p>'
+      ${l.directed_share && l.directed_share.sales_closed
+        ? '<p class="err">Sales for this listing have closed: the performance has ended.</p>'
         : '<button class="primary" id="pay-btn">Continue to secure payment</button>'}`;
     const payBtn = el('pay-btn');
     if (payBtn) payBtn.addEventListener('click', async () => {
