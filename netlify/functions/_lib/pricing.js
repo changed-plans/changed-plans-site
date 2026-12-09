@@ -24,8 +24,9 @@
  *     the engine binds on the price that NETS the floor (the gross-up
  *     in computeTargetPrice). This is the standard floor at all times.
  *  2. endgame_floor_cents — the game-morning floor. Inside the endgame
- *     window (default: final 12 hours before the event) it REPLACES the
- *     pocket floor — floors decay as unsold risk rises.
+ *     window (default: opens 12 hours before the event and, since
+ *     Scott's 2026-12-09 ruling, runs to performance end) it REPLACES
+ *     the pocket floor — floors decay as unsold risk rises.
  *  3. endgame_authorized  — the seller's pre-authorization to use the
  *     endgame floor without a consult round-trip. Without it, the engine
  *     may NOT cross below the pocket floor even in the endgame window:
@@ -47,6 +48,22 @@
  */
 const db = require('./db');
 const { formatCents, feeSplitForListing, minPriceForNetCents } = require('./money');
+const { PERFORMANCE_END_HOURS_AFTER_EVENT_START } = require('./state-rules');
+
+/**
+ * The moment this listing's performance is over, in epoch ms: the
+ * event start plus the shared tail from state-rules.js. Drops run
+ * until this moment, NOT until the start: Scott ruled on 2026-12-09
+ * that the drops keep running into the show, matching the directed
+ * share sales close, which ends at the same performance end. Only the
+ * window's end moved; drop amounts, steps, and floors are unchanged,
+ * and a drop still never crosses the applicable floor.
+ */
+function performanceEndMs(listing) {
+  const eventMs = Date.parse(listing.event_date);
+  if (!Number.isFinite(eventMs)) return NaN;
+  return eventMs + PERFORMANCE_END_HOURS_AFTER_EVENT_START * 3600 * 1000;
+}
 
 /** The default ladder: [hours before event, % off the initial ask].
  *  The final step (pctOff = null) means "go to the applicable floor". */
@@ -56,12 +73,15 @@ const LADDER = [
   { hoursBefore: 6, pctOff: null },
 ];
 
-/** Is `now` inside this listing's endgame window? */
+/** Is `now` inside this listing's endgame window? The window opens
+ *  the configured hours before the start and, since Scott's
+ *  2026-12-09 ruling, closes at performance end rather than at the
+ *  start, so the endgame floor governs the into-the-show drops too. */
 function inEndgameWindow(listing, nowMs) {
   const eventMs = Date.parse(listing.event_date);
   if (!Number.isFinite(eventMs)) return false;
   const windowMs = (listing.endgame_window_hours || 12) * 3600 * 1000;
-  return nowMs >= eventMs - windowMs && nowMs < eventMs;
+  return nowMs >= eventMs - windowMs && nowMs < performanceEndMs(listing);
 }
 
 /**
@@ -83,13 +103,16 @@ function applicableFloor(listing, nowMs) {
  * Pure pricing decision for one listing at one moment.
  * Returns { targetCents, step, floorCents, floorKind } or null when the
  * engine has no business touching this listing (no authority, no floor,
- * event already started, or no drop due yet).
+ * performance already over, or no drop due yet). The performance runs
+ * to performanceEndMs, not to the start (Scott's ruling, 2026-12-09:
+ * drops keep running into the show); past the start every ladder step
+ * is due, so the deepest step, the applicable floor, is the target.
  */
 function computeTargetPrice(listing, nowMs = Date.now()) {
   if (!listing.price_drops_enabled) return null;
   if (listing.pocket_floor_cents == null) return null;
   const eventMs = Date.parse(listing.event_date);
-  if (!Number.isFinite(eventMs) || nowMs >= eventMs) return null;
+  if (!Number.isFinite(eventMs) || nowMs >= performanceEndMs(listing)) return null;
 
   const anchor = listing.initial_price_cents != null ? listing.initial_price_cents : listing.price_cents;
   const { floorCents, kind } = applicableFloor(listing, nowMs);
@@ -151,4 +174,4 @@ async function runPriceEngine(actor = 'price-engine') {
   return { checked: rows.length, changed };
 }
 
-module.exports = { LADDER, inEndgameWindow, applicableFloor, computeTargetPrice, runPriceEngine };
+module.exports = { LADDER, performanceEndMs, inEndgameWindow, applicableFloor, computeTargetPrice, runPriceEngine };
