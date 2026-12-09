@@ -293,6 +293,41 @@ const DDL = `
     utm_content TEXT,
     created_at TEXT NOT NULL
   );
+  -- Barter window (2026-12-09, Scott's design): a live per-listing
+  -- negotiation between the seller and one buyer, each holding a
+  -- private link. Prices are per ticket, whole dollars, never above
+  -- face (enforced in _lib/barter.js on every write). The two link
+  -- tokens are stored raw so notification emails can carry the other
+  -- side's link, and hashed for lookup, the magic-token pattern.
+  -- Status: open -> confirm_pending -> locked -> consumed (checkout
+  -- created the order), or closed when the performance has ended.
+  CREATE TABLE IF NOT EXISTS negotiations (
+    id TEXT PRIMARY KEY,
+    listing_id TEXT NOT NULL REFERENCES listings(id),
+    seller_id TEXT NOT NULL REFERENCES users(id),
+    buyer_id TEXT REFERENCES users(id),
+    buyer_email TEXT,
+    seller_token TEXT NOT NULL,
+    buyer_token TEXT NOT NULL,
+    seller_token_hash TEXT NOT NULL UNIQUE,
+    buyer_token_hash TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'open',
+    asking_price_cents INTEGER NOT NULL,
+    face_price_cents INTEGER NOT NULL,
+    qty INTEGER NOT NULL,
+    current_offer_cents INTEGER,
+    current_offer_by TEXT,
+    offer_expires_at TEXT,
+    turn_side TEXT NOT NULL DEFAULT 'buyer',
+    accepted_price_cents INTEGER,
+    accepted_by TEXT,
+    locked_price_cents INTEGER,
+    locked_at TEXT,
+    order_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_negotiations_listing ON negotiations (listing_id, status);
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
