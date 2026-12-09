@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Barter window · Changed Plans</title>
+<link rel="stylesheet" href="/app/assets/app.css" />
+<link rel="stylesheet" href="/app/assets/barter.css" />
+</head>
+<body>
+<header class="top"><nav class="nav">
+  <a class="brand" href="/app/index.html">Changed <em>Plans</em></a>
+  <a href="/">Home</a>
+  <a href="/app/index.html">Buy</a>
+  <a href="/app/sell.html">Sell tickets</a>
+  <a href="/app/order.html">My order</a>
+  <a href="/app/dispute.html">Help / dispute</a>
+  <form class="signin" id="signin-form">
+    <input id="signin-email" type="email" placeholder="Email for sign-in link" required />
+    <button class="primary" type="submit">Sign in</button>
+  </form>
+  <span id="signin-out" class="micro"></span>
+</nav></header>
+
+<main class="wrap">
+  <h1>Barter window</h1>
+  <p class="lead">One listing, two people, one fair price. Slide your mark to what works for you, make an offer, and meet in the middle. Nothing here can go above face value.</p>
+  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.</div>
+
+  <section class="card" id="bw-main" style="margin-top:22px"><p class="meta">Loading your window…</p></section>
+  <div id="bw-out"></div>
+</main>
+
+<div class="bw-modal-back" id="accept-modal" hidden>
+  <div class="bw-modal">
+    <p id="accept-text"></p>
+    <div class="bw-actions">
+      <button class="secondary" id="accept-cancel" type="button">Cancel</button>
+      <button class="bw-accept" id="accept-yes" type="button">Yes</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app/assets/app.js"></script>
+<script>
+(() => {
+  const token = qs('t');
+  const main = el('bw-main');
+  const out = el('bw-out');
+  let S = null;              // the server's view of the window
+  let myDollars = null;      // my slider position, whole dollars
+  let dragging = false;
+  let dirty = false;         // I have moved my slider since the last sync
+  let pollTimer = null;
+
+  const dollars = (cents) => Math.round(cents / 100);
+  const moneyD = (d) => '$' + d.toLocaleString('en-US');
+
+  // The fee math mirrors _lib/money.js quoteOrder exactly, so the
+  // number under a moving mark is the number checkout will charge:
+  // the fee is rounded once on the whole price, then split.
+  function figures(perTicketCents) {
+    const qty = S.listing.qty;
+    const priceTotal = perTicketCents * qty;
+    const waived = S.fees.first_transaction === true;
+    const totalFee = waived ? 0 : Math.round(priceTotal * S.fees.total_bps / 10000);
+    const buyerFee = waived ? 0 : Math.round(totalFee * S.fees.buyer_bps / S.fees.total_bps);
+    const sellerFee = totalFee - buyerFee;
+    return { priceTotal, buyerFee, allIn: priceTotal + buyerFee, sellerNet: priceTotal - sellerFee, waived };
+  }
+
+  function timeText() {
+    const ms = S.performance.ms_until_start;
+    if (ms === null) return '';
+    const abs = Math.abs(ms);
+    const mins = Math.floor(abs / 60000);
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    const span = h > 0 ? `${h}h ${m}m` : `${m}m`;
+    if (S.performance.ended) return 'This performance has ended.';
+    if (S.performance.started) return `The show started ${span} ago. The window stays open into the performance, and late seating is the house's call.`;
+    return `The show starts in ${span}. There is no early cutoff here: the window stays open right up to the show and into it.`;
+  }
+
+  function statusText() {
+    const so = S.standing_offer;
+    if (S.status === 'confirm_pending' && S.accepted) {
+      const p = moneyD(dollars(S.accepted.per_ticket_cents));
+      if (S.accepted.waiting_on_you) return `Your offer of ${p} per ticket was accepted. One more yes from you locks the price in.`;
+      return `You accepted the offer of ${p} per ticket. Waiting for the other side to confirm it, and then the price is locked.`;
+    }
+    if (!so) return 'No offer is on the table right now. The next move belongs to ' + (S.you.can_offer ? 'you.' : 'the other side.');
+    const p = moneyD(dollars(so.per_ticket_cents));
+    const left = so.seconds_left === null ? '' : ` It stands for ${Math.floor(so.seconds_left / 60)}:${String(so.seconds_left % 60).padStart(2, '0')} more.`;
+    if (so.by === S.role) return `Your offer of ${p} per ticket is on the table.${left}`;
+    return (so.by === 'seller'
+      ? `The seller is at ${p} per ticket.`
+      : `The buyer has offered ${p} per ticket.`) + left + ' You can accept it, or slide your mark and counter.';
+  }
+
+  function markPct(v, face) { return face > 0 ? (v / face) * 100 : 0; }
+
+  function column(side) {
+    const isMine = side === S.role;
+    const face = dollars(S.listing.face_per_ticket_cents);
+    const so = S.standing_offer;
+    let markDollars;
+    let markLabel;
+    if (isMine) {
+      markDollars = myDollars;
+      markLabel = moneyD(myDollars);
+    } else if (so && so.by === side) {
+      markDollars = dollars(so.per_ticket_cents);
+      markLabel = moneyD(markDollars);
+    } else if (side === 'seller') {
+      markDollars = dollars(S.listing.asking_per_ticket_cents);
+      markLabel = moneyD(markDollars) + ' ask';
+    } else {
+      markDollars = null;
+      markLabel = 'no offer yet';
+    }
+    const mid = Math.round(face / 2);
+    return `
+    <div class="bw-col">
+      <h3>${side === 'seller' ? 'Seller' : 'Buyer'}${isMine ? '<span class="you-tag">you</span>' : ''}</h3>
+      <p class="meta">${side === 'seller' ? 'Holds the tickets' : 'Wants the tickets'}</p>
+      <div class="bw-track ${isMine ? 'mine' : 'theirs'}" id="track-${side}">
+        <span class="bw-tick top">${moneyD(face)} face</span>
+        <span class="bw-tick mid">${moneyD(mid)}</span>
+        <span class="bw-tick bottom">$0</span>
+        ${markDollars === null
+          ? '<p class="meta" style="position:absolute;left:0;right:0;top:46%;text-align:center;color:#e9e2d0">no offer yet</p>'
+          : `<div class="bw-fill" style="height:${markPct(markDollars, face)}%"></div>
+             <div class="bw-mark" style="bottom:${markPct(markDollars, face)}%"><div class="band">${markLabel}</div></div>`}
+      </div>
+      ${isMine ? `
+      <div class="bw-inputrow">
+        <span class="dollars">$<input id="my-input" type="number" inputmode="numeric" min="0" max="${face}" step="1" value="${myDollars}" aria-label="Your price per ticket in dollars" /></span>
+        <span class="meta">per ticket</span>
+      </div>
+      <div class="bw-readout" id="my-readout"></div>` : `
+      <div class="bw-readout" id="their-readout"></div>`}
+    </div>`;
+  }
+
+  function readout() {
+    const mine = el('my-readout');
+    if (mine && myDollars !== null) {
+      const f = figures(myDollars * 100);
+      if (S.role === 'buyer') {
+        mine.innerHTML = `At ${moneyD(myDollars)} per ticket you pay <strong>${money(f.allIn)}</strong> all in for ${S.listing.qty} ticket(s)` +
+          (f.waived ? ', fee waived: this is your first transaction.' :
+            (S.fees.first_transaction === null
+              ? `. That includes the buyer fee. If this is your first purchase here, the fee is waived and you pay ${money(f.priceTotal)}.`
+              : `, buyer fee included.`));
+      } else {
+        mine.innerHTML = `At ${moneyD(myDollars)} per ticket you receive <strong>${money(f.sellerNet)}</strong> for ${S.listing.qty} ticket(s)` +
+          (S.fees.seller_bps > 0 ? ', after your share of the fee.' : '. Sellers pay no fee under the standard split.') +
+          (S.fees.first_transaction === null ? ' If this is the buyer\u2019s first purchase, the fee is waived and you receive the full price.' : '');
+      }
+    }
+    const theirs = el('their-readout');
+    if (theirs) {
+      const so = S.standing_offer;
+      if (so && so.by !== S.role) {
+        const f = figures(so.per_ticket_cents);
+        theirs.innerHTML = S.role === 'buyer'
+          ? `At this price you would pay <strong>${money(f.allIn)}</strong> all in.`
+          : `At this price you would receive <strong>${money(f.sellerNet)}</strong>.`;
+      } else if (so) {
+        theirs.innerHTML = 'Waiting on your answer.';
+      } else {
+        theirs.innerHTML = '';
+      }
+    }
+  }
+
+  function render() {
+    if (!S) return;
+    if (S.status === 'closed' || S.performance.ended) {
+      main.innerHTML = `<h3>${S.listing.event_name}</h3>
+        <p class="meta">${new Date(S.listing.event_date).toLocaleString()} · ${S.listing.venue} · ${S.listing.seats}</p>
+        <p><strong>This performance has ended</strong>, so this barter window has closed. If the seats never sold, they simply stay with the seller, exactly as they were.</p>`;
+      stopPoll();
+      return;
+    }
+    const L = S.listing;
+    let html = `
+      <p class="micro">${L.location} · ${L.qty} ticket(s) · ${L.seats}</p>
+      <h3 style="margin:4px 0">${L.event_name}</h3>
+      <p class="meta">${new Date(L.event_date).toLocaleString()} · ${L.venue}</p>
+      <p class="meta" id="bw-clock">${timeText()}</p>
+      <div class="restrictions"><strong>Good to know:</strong> ${L.restrictions}</div>
+      <div class="bw-status" id="bw-status">${statusText()}</div>`;
+    if (S.status === 'confirm_pending' && S.accepted && S.accepted.waiting_on_you) {
+      html += `<div class="bw-locked">
+        <p style="margin:0 0 8px"><strong>The other side accepted your offer of ${money(S.accepted.per_ticket_cents)} per ticket.</strong>
+        Say yes and the price locks in for both of you. Say no and the offer lapses, and the haggle goes on.</p>
+        <div class="bw-actions">
+          <button class="bw-accept" id="confirm-yes" type="button">Yes, lock it in</button>
+          <button class="secondary" id="confirm-no" type="button">No, let it lapse</button>
+        </div></div>`;
+    }
+    if (S.locked) {
+      const p = money(S.locked.per_ticket_cents);
+      html += `<div class="bw-locked"><p style="margin:0"><strong>Price locked at ${p} per ticket.</strong> ` +
+        (S.locked.consumed
+          ? 'The buyer has taken this price to checkout. From here it is the ordinary flow: money held, transfer verified, then the seller is paid.'
+          : (S.role === 'buyer'
+            ? 'Your move: pay through the site and the money is held until your tickets are verified.'
+            : 'The buyer pays through the site next. Your money is released once the transfer is verified, as always.')) +
+        '</p>' +
+        (S.locked.checkout_url ? `<div class="bw-actions"><a class="btn" href="${S.locked.checkout_url}">Continue to checkout</a></div>` : '') +
+        '</div>';
+    }
+    html += `<div class="bw-cols">${column('seller')}${column('buyer')}</div>`;
+    if (S.status === 'open') {
+      html += `<div class="bw-actions">
+        <button class="bw-offer" id="offer-btn" type="button" ${S.you.can_offer ? '' : 'disabled'}>Offer ${''}<span id="offer-btn-price"></span></button>
+        <button class="bw-accept" id="accept-btn" type="button" ${S.you.can_accept ? '' : 'disabled'}>Accept <span id="accept-btn-price"></span></button>
+      </div>
+      <p class="meta" id="bw-hint"></p>`;
+    }
+    if (S.role === 'buyer' && !S.you.email_on_file && S.status === 'open') {
+      html += `<form class="app" id="identify-form" style="max-width:440px">
+        <label for="buyer-email">Email me when the seller answers</label>
+        <div class="bw-inputrow" style="margin-top:0">
+          <input id="buyer-email" type="email" placeholder="you@example.com" required style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)" />
+          <button class="primary" type="submit">Save</button>
+        </div></form>`;
+    }
+    main.innerHTML = html;
+    wire();
+    readout();
+    updateActionLabels();
+  }
+
+  function updateActionLabels() {
+    const ob = el('offer-btn-price');
+    if (ob && myDollars !== null) ob.textContent = moneyD(myDollars);
+    const ab = el('accept-btn-price');
+    if (ab && S.standing_offer) ab.textContent = moneyD(dollars(S.standing_offer.per_ticket_cents));
+    const hint = el('bw-hint');
+    if (hint) {
+      if (!S.you.can_offer && !S.you.can_accept) {
+        hint.textContent = S.standing_offer && S.standing_offer.by === S.role
+          ? 'Your offer is on the table. It stands for five minutes, and then it lapses if the other side has not answered.'
+          : 'Waiting for the other side to move.';
+      } else if (S.you.can_offer && S.standing_offer && S.standing_offer.by !== S.role) {
+        hint.textContent = 'Slide your mark and click Offer to counter, or click Accept to take their price.';
+      } else {
+        hint.textContent = 'Slide your mark to the price per ticket that works for you, then click Offer.';
+      }
+    }
+  }
+
+  function setMyDollars(v, fromServer) {
+    const face = dollars(S.listing.face_per_ticket_cents);
+    myDollars = Math.max(0, Math.min(face, Math.round(v)));
+    if (!fromServer) dirty = true;
+    const track = el('track-' + S.role);
+    if (track) {
+      const fill = track.querySelector('.bw-fill');
+      const mark = track.querySelector('.bw-mark');
+      const band = track.querySelector('.bw-mark .band');
+      const pct = markPct(myDollars, face);
+      if (fill) fill.style.height = pct + '%';
+      if (mark) mark.style.bottom = pct + '%';
+      if (band) band.textContent = moneyD(myDollars);
+    }
+    const input = el('my-input');
+    if (input && document.activeElement !== input) input.value = myDollars;
+    readout();
+    updateActionLabels();
+  }
+
+  function wire() {
+    const track = el('track-' + S.role);
+    if (track) {
+      const move = (e) => {
+        const r = track.getBoundingClientRect();
+        const frac = 1 - ((e.clientY - r.top) / r.height);
+        setMyDollars(frac * dollars(S.listing.face_per_ticket_cents));
+      };
+      track.addEventListener('pointerdown', (e) => { dragging = true; track.setPointerCapture(e.pointerId); move(e); });
+      track.addEventListener('pointermove', (e) => { if (dragging) move(e); });
+      track.addEventListener('pointerup', () => { dragging = false; });
+      track.addEventListener('pointercancel', () => { dragging = false; });
+    }
+    const input = el('my-input');
+    if (input) input.addEventListener('input', () => { const v = parseInt(input.value, 10); if (Number.isFinite(v)) setMyDollars(v); });
+    const offerBtn = el('offer-btn');
+    if (offerBtn) offerBtn.addEventListener('click', async () => {
+      offerBtn.disabled = true;
+      try {
+        S = await api(`/api/barter/${token}/offer`, { method: 'POST', body: JSON.stringify({ price_cents: myDollars * 100 }) });
+        dirty = false;
+        render();
+      } catch (err) { showError(out, err); offerBtn.disabled = false; }
+    });
+    const acceptBtn = el('accept-btn');
+    if (acceptBtn) acceptBtn.addEventListener('click', () => {
+      const so = S.standing_offer;
+      if (!so) return;
+      const p = money(so.per_ticket_cents);
+      const total = money(figures(so.per_ticket_cents).priceTotal);
+      el('accept-text').textContent = S.role === 'seller'
+        ? `You are accepting the offer of ${p} for your tickets (${total} for all ${S.listing.qty}). Click Yes to accept that offer. Click Cancel to not accept the offer.`
+        : `You are accepting the price of ${p} per ticket for these tickets (${total} for all ${S.listing.qty}). Click Yes to accept that offer. Click Cancel to not accept the offer.`;
+      el('accept-modal').hidden = false;
+    });
+
+    const cy = el('confirm-yes');
+    if (cy) cy.addEventListener('click', async () => {
+      try { S = await api(`/api/barter/${token}/confirm`, { method: 'POST', body: JSON.stringify({ confirm: true }) }); render(); }
+      catch (err) { showError(out, err); }
+    });
+    const cn = el('confirm-no');
+    if (cn) cn.addEventListener('click', async () => {
+      try { S = await api(`/api/barter/${token}/confirm`, { method: 'POST', body: JSON.stringify({ confirm: false }) }); render(); }
+      catch (err) { showError(out, err); }
+    });
+    const idf = el('identify-form');
+    if (idf) idf.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        S = await api(`/api/barter/${token}/identify`, { method: 'POST', body: JSON.stringify({ email: el('buyer-email').value }) });
+        render();
+      } catch (err) { showError(out, err); }
+    });
+  }
+
+  function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+  async function load(first) {
+    try {
+      const fresh = await api(`/api/barter/${token}`);
+      const statusChanged = !S || fresh.status !== S.status ||
+        JSON.stringify(fresh.standing_offer) !== JSON.stringify(S.standing_offer) ||
+        JSON.stringify(fresh.accepted) !== JSON.stringify(S.accepted) ||
+        JSON.stringify(fresh.locked) !== JSON.stringify(S.locked);
+      S = fresh;
+      if (first) {
+        myDollars = (S.standing_offer && S.standing_offer.by === S.role)
+          ? dollars(S.standing_offer.per_ticket_cents)
+          : dollars(S.listing.asking_per_ticket_cents);
+        render();
+      } else if (statusChanged && !dragging) {
+        if (!dirty) {
+          myDollars = (S.standing_offer && S.standing_offer.by === S.role)
+            ? dollars(S.standing_offer.per_ticket_cents) : myDollars;
+        }
+        render();
+      } else {
+        // Quiet tick: refresh the clocks and the status line only.
+        const c = el('bw-clock'); if (c) c.textContent = timeText();
+        const st = el('bw-status'); if (st) st.textContent = statusText();
+      }
+      if (S.status === 'locked' || S.status === 'consumed' || S.status === 'closed') stopPoll();
+    } catch (err) {
+      if (first) showError(main, err);
+    }
+  }
+
+  // The accept popup lives outside the re-rendered card, so its
+  // buttons are wired exactly once, here.
+  el('accept-cancel').addEventListener('click', () => { el('accept-modal').hidden = true; });
+  el('accept-yes').addEventListener('click', async () => {
+    el('accept-modal').hidden = true;
+    try {
+      S = await api(`/api/barter/${token}/accept`, { method: 'POST', body: '{}' });
+      render();
+    } catch (err) { showError(out, err); }
+  });
+
+  if (!token) {
+    main.innerHTML = '<p class="err">This page needs the private link from your barter window invitation. The link is the key to the window.</p>';
+    return;
+  }
+  load(true);
+  pollTimer = setInterval(() => load(false), 4000);
+  setInterval(() => {
+    if (!S) return;
+    const c = el('bw-clock'); if (c) c.textContent = timeText();
+    const st = el('bw-status'); if (st && S.status === 'open') st.textContent = statusText();
+  }, 1000);
+})();
+</script>
+<script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
