@@ -13,7 +13,7 @@
 const db = require('./_lib/db');
 const { ok, serverError } = require('./_lib/http');
 const { formatCents, feeSplitForListing } = require('./_lib/money');
-const { stateOfListing, rulesForListing, allInFigures, buyerTotalCapCents, isDirectedShare, directedShareConfig, salesCutoffPassed } = require('./_lib/state-rules');
+const { stateOfListing, rulesForListing, allInFigures, buyerTotalCapCents, isDirectedShare, directedShareConfig, salesClosed, performanceStarted } = require('./_lib/state-rules');
 
 exports.handler = async () => {
   try {
@@ -100,15 +100,16 @@ exports.handler = async () => {
         // seller sharing to the named buyer at sale time, verified at
         // the buyer's acceptance, with the seller's payout held until
         // after the performance; the checkout page renders all of that
-        // from this block, and checkout itself enforces the cutoff.
+        // from this block, and checkout itself enforces the close at
+        // performance end (there is no pre-show sales cutoff).
         out.delivery_method = l.delivery_method || 'transfer_in';
         out.wallet_name = l.wallet_name || null;
         if (isDirectedShare(l)) {
           const cfg = directedShareConfig(l);
           out.directed_share = {
             wallet_name: cfg ? cfg.walletName : l.wallet_name,
-            sales_cutoff_hours: cfg ? cfg.salesCutoffHours : 24,
-            cutoff_passed: salesCutoffPassed(l),
+            sales_closed: salesClosed(l),
+            performance_started: performanceStarted(l),
             payout_hold: 'The seller is paid after the performance.',
           };
         }
