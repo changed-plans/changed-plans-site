@@ -1,0 +1,75 @@
+/* Barter window: the negotiation page (Scott's design, 2026-12-09).
+   Two columns like the Price is Right wheel that does not spin: $0 at
+   the bottom, face value at the top, a mark that slides in $1 steps.
+   Brand: accent yellow #f5cb5c on navy #17243a. */
+:root{
+  --bw-yellow:#f5cb5c;
+  --bw-navy:#17243a;
+}
+.bw-status{
+  border:1px solid color-mix(in srgb, var(--bw-yellow) 65%, var(--line));
+  background:color-mix(in srgb, var(--bw-yellow) 16%, var(--card));
+  padding:13px 15px;border-radius:10px;margin:16px 0;font-weight:600;
+}
+.bw-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+@media(max-width:560px){.bw-cols{gap:10px}}
+.bw-col{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.bw-col h3{margin:0 0 2px;font-size:1.05rem}
+.bw-col .you-tag{
+  display:inline-block;background:var(--bw-yellow);color:var(--bw-navy);
+  font-size:.7rem;font-weight:700;border-radius:20px;padding:2px 9px;margin-left:6px;vertical-align:2px;
+}
+.bw-track{
+  position:relative;height:340px;margin:14px 6px 6px;border-radius:12px;
+  background:
+    repeating-linear-gradient(to top, rgba(245,203,92,.14) 0 1px, transparent 1px 34px),
+    linear-gradient(to top, #101a2c, var(--bw-navy));
+  overflow:hidden;touch-action:none;
+}
+.bw-track.theirs{opacity:.92}
+.bw-fill{position:absolute;left:0;right:0;bottom:0;background:color-mix(in srgb, var(--bw-yellow) 26%, transparent)}
+.bw-mark{
+  position:absolute;left:0;right:0;height:0;
+}
+.bw-mark .band{
+  position:absolute;left:0;right:0;top:-17px;height:34px;
+  background:var(--bw-yellow);color:var(--bw-navy);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:1.05rem;border-radius:6px;
+  box-shadow:0 4px 14px rgba(0,0,0,.35);
+}
+.bw-track.mine{cursor:grab}
+.bw-track.mine:active{cursor:grabbing}
+.bw-tick{position:absolute;right:6px;font-size:.68rem;color:#e9e2d0;font-family:"IBM Plex Mono",monospace}
+.bw-tick.top{top:4px}.bw-tick.bottom{bottom:4px}.bw-tick.mid{top:calc(50% - .5em)}
+.bw-readout{min-height:3.2em;font-size:.92rem}
+.bw-readout strong{font-size:1.05rem}
+.bw-inputrow{display:flex;gap:8px;align-items:center;margin-top:8px}
+.bw-inputrow .dollars{
+  display:flex;align-items:center;gap:2px;background:var(--paper);
+  border:1px solid var(--line);border-radius:8px;padding:0 10px;flex:1;
+}
+.bw-inputrow input{border:0;background:transparent;color:var(--ink);font:inherit;width:100%;padding:10px 0}
+.bw-inputrow input:focus{outline:none}
+.bw-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button.bw-offer{background:var(--bw-navy);color:#fff}
+button.bw-offer:hover{background:#22344f}
+button.bw-accept{background:var(--bw-yellow);color:var(--bw-navy)}
+button.bw-accept:hover{background:#ffd97a}
+button.bw-offer:disabled,button.bw-accept:disabled{opacity:.45;cursor:not-allowed}
+.bw-countdown{font-family:"IBM Plex Mono",monospace;font-weight:600}
+.bw-modal-back{
+  position:fixed;inset:0;background:rgba(16,24,38,.55);display:flex;
+  align-items:center;justify-content:center;z-index:50;padding:18px;
+}
+.bw-modal{
+  background:var(--card);color:var(--ink);border-radius:14px;border:1px solid var(--line);
+  max-width:420px;width:100%;padding:22px;box-shadow:var(--shadow);
+}
+.bw-modal p{font-size:1.02rem}
+.bw-modal .bw-actions{justify-content:flex-end}
+.bw-locked{
+  border:1px solid color-mix(in srgb, var(--bw-yellow) 65%, var(--line));
+  background:color-mix(in srgb, var(--bw-yellow) 20%, var(--card));
+  padding:16px;border-radius:10px;margin:16px 0;
+}
