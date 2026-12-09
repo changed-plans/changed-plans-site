@@ -134,12 +134,29 @@
       ${l.directed_share && l.directed_share.sales_closed
         ? '<p class="err">Sales for this listing have closed: the performance has ended.</p>'
         : '<button class="primary" id="pay-btn">Continue to secure payment</button>'}`;
+    // Barter window arrival (2026-12-09): a locked barter price rides
+    // along to checkout, which prices the order at the locked price
+    // (enforced server-side in checkout-create.js). The note tells the
+    // buyer plainly that the locked price, not the listing price
+    // above, is what they will pay.
+    if (qs('negotiation') && qs('t')) {
+      try {
+        const bv = await api(`/api/barter/${qs('t')}`);
+        if (bv && bv.locked) {
+          const note = document.createElement('div');
+          note.className = 'notice';
+          note.innerHTML = `<strong>Barter window price locked at ${money(bv.locked.per_ticket_cents)} per ticket.</strong> Your total at payment uses the locked price, not the listing price shown above.`;
+          summary.appendChild(note);
+        }
+      } catch { /* display only: the server enforces the lock either way */ }
+    }
     const payBtn = el('pay-btn');
     if (payBtn) payBtn.addEventListener('click', async () => {
       out.textContent = 'Creating your order…';
       try {
         const data = await api('/api/checkout', { method: 'POST', body: JSON.stringify({
           listing_id: l.id,
+          negotiation_id: qs('negotiation') || undefined,
           buyer_full_name: (l.directed_share || l.buyer_identity) ? el('buyer-name').value : undefined,
           buyer_wallet_email: (l.directed_share || l.buyer_identity) ? el('buyer-wallet-email').value : undefined,
           utm: mpcUtm(),
