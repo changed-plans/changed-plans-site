@@ -73,3 +73,37 @@ button.bw-offer:disabled,button.bw-accept:disabled{opacity:.45;cursor:not-allowe
   background:color-mix(in srgb, var(--bw-yellow) 20%, var(--card));
   padding:16px;border-radius:10px;margin:16px 0;
 }
+/* The seller's floor stop on their own track: a dashed line across
+   the column at the floor, with its label. Seller's screen only; the
+   buyer's page never receives the floor, so it never draws this. */
+.bw-floorstop{
+  position:absolute;left:0;right:0;height:0;
+  border-top:2px dashed var(--bw-yellow);
+}
+.bw-floorstop span{
+  position:absolute;right:4px;top:-22px;
+  background:var(--bw-navy);color:var(--bw-yellow);
+  font-size:.68rem;font-weight:700;border:1px solid var(--bw-yellow);
+  border-radius:20px;padding:1px 8px;white-space:nowrap;
+}
+/* The seller's floor panel and the buyer's mandate panel share one
+   plain panel style. Each renders only on its own side's screen. */
+.bw-floorpanel{
+  border:1px solid var(--line);border-radius:10px;
+  background:var(--card);padding:14px 16px;margin:16px 0;
+}
+.bw-floorpanel .dollars{
+  display:flex;align-items:center;gap:2px;background:var(--paper);
+  border:1px solid var(--line);border-radius:8px;padding:0 10px;flex:1;
+}
+.bw-floorpanel select{
+  padding:10px;border:1px solid var(--line);border-radius:8px;
+  background:var(--paper);color:var(--ink);font:inherit;
+}
+/* Meet in the middle sits between the two columns. */
+.bw-middle{display:flex;justify-content:center;margin:14px 0 2px}
+button.bw-middle-btn{
+  background:var(--bw-yellow);color:var(--bw-navy);font-weight:700;
+  border-radius:24px;padding:10px 22px;
+}
+button.bw-middle-btn:hover{background:#ffd97a}
