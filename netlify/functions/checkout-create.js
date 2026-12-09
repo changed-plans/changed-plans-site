@@ -13,7 +13,7 @@ const db = require('./_lib/db');
 const { created, badRequest, unauthorized, forbidden, notFound, conflict, parseBody, serverError } = require('./_lib/http');
 const { quoteOrder, feeSplitForListing, formatCents } = require('./_lib/money');
 const { transitionOrder, transitionListing } = require('./_lib/state');
-const { stateOfListing, rulesForListing, displayCeilingCents, buyerTotalCapCheck, isDirectedShare, directedShareConfig, salesCutoffPassed } = require('./_lib/state-rules');
+const { stateOfListing, rulesForListing, displayCeilingCents, buyerTotalCapCheck, isDirectedShare, directedShareConfig, salesClosed } = require('./_lib/state-rules');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -54,17 +54,17 @@ exports.handler = async (event) => {
   // DIRECTED SHARE orders (Colorado wallet listings): the seller will
   // share the ticket to a NAMED buyer in the venue wallet, so checkout
   // must collect the buyer's full name and wallet account email exactly
-  // as they appear on the buyer's own wallet account, and sales close
-  // at the cutoff before showtime (the buyer still has to accept).
+  // as they appear on the buyer's own wallet account. There is NO
+  // sales cutoff before showtime (Scott's ruling, 2026-12-09): sales
+  // run into the performance and close only when it has ended.
   const directed = isDirectedShare(listing);
   const dsConfig = directedShareConfig(listing);
   let buyerFullName = null;
   let buyerWalletEmail = null;
   if (directed) {
-    if (salesCutoffPassed(listing)) {
+    if (salesClosed(listing)) {
       return conflict(
-        `Sales for this listing closed ${dsConfig ? dsConfig.salesCutoffHours : 24} hours before showtime, ` +
-        'because a wallet share still needs the buyer to accept it before the performance. This order was not created.'
+        'Sales for this listing have closed: the performance has ended. This order was not created.'
       );
     }
     buyerFullName = String(body.buyer_full_name || '').trim();
