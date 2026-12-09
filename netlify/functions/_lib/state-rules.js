@@ -328,9 +328,12 @@ const STATE_RULES = {
     directedShare: {
       walletName: 'DCPA Ticket Wallet',
       walletDeliveryKey: 'dcpa_ticket_wallet',
-      // Shares need the buyer to accept before showtime; sales close
-      // this many hours before the performance starts.
-      salesCutoffHours: 24,
+      // NO sales cutoff before the performance (Scott's ruling,
+      // 2026-12-09): a share and its acceptance take minutes, so sales
+      // run right up to the show and into it. Sales close when the
+      // performance ends; every title in this test runs under 3 hours,
+      // so the close is this many hours after the performance starts.
+      salesCloseHoursAfterEventStart: 3,
       // The payout hold releases this many hours after the performance
       // start time: long enough for the performance to be over, with
       // margin, on every title in the test (all run under 3 hours).
@@ -471,16 +474,33 @@ function directedShareConfig(listing) {
 }
 
 /**
- * Directed share sales close a fixed number of hours before showtime
- * (the buyer still has to accept the share, and the wallet QR only
- * activates 3 hours out). True once `now` is inside that cutoff.
+ * Directed share sales have NO cutoff before showtime (Scott's ruling,
+ * 2026-12-09): a share and its acceptance take minutes, so a listing
+ * sells right up to the performance and into it. Sales close when the
+ * performance ends, which the config expresses as a fixed number of
+ * hours after the start (every title in the test runs under 3 hours).
+ * True once the performance is over.
  */
-function salesCutoffPassed(listing, nowMs = Date.now()) {
+function salesClosed(listing, nowMs = Date.now()) {
   const cfg = directedShareConfig(listing);
   if (!cfg) return false;
   const eventMs = Date.parse(listing.event_date);
   if (!Number.isFinite(eventMs)) return false;
-  return nowMs >= eventMs - cfg.salesCutoffHours * 3600 * 1000;
+  return nowMs >= eventMs + cfg.salesCloseHoursAfterEventStart * 3600 * 1000;
+}
+
+/**
+ * True once a directed share listing's performance has started (and,
+ * until salesClosed, is still running): the window in which a purchase
+ * is a post-start purchase and the buyer must be shown the late
+ * seating disclosure, because late seating is the house's call.
+ */
+function performanceStarted(listing, nowMs = Date.now()) {
+  const cfg = directedShareConfig(listing);
+  if (!cfg) return false;
+  const eventMs = Date.parse(listing.event_date);
+  if (!Number.isFinite(eventMs)) return false;
+  return nowMs >= eventMs;
 }
 
 /**
@@ -560,7 +580,8 @@ module.exports = {
   buyerTotalCapCheck,
   isDirectedShare,
   directedShareConfig,
-  salesCutoffPassed,
+  salesClosed,
+  performanceStarted,
   payoutReleaseAt,
   refundDueBy,
   listingActivationAllowed,
