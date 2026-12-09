@@ -55,7 +55,10 @@ const TRANSFER_TO = process.env.TRANSFER_TO_EMAIL || 'seugeneb@comcast.net';
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return badRequest('POST only.');
-  const seller = await auth.userFromEvent(event);
+  // Signed-in sellers list their own tickets; the desk may also list on a
+  // seller's behalf with its scoped bearer credential (see _lib/auth.js
+  // deskUserFromEvent — fan role only, no admin reach).
+  const seller = (await auth.userFromEvent(event)) || (await auth.deskUserFromEvent(event));
   if (!seller) return unauthorized('Sign in to list tickets.');
   const b = parseBody(event);
   if (!b) return badRequest('Invalid JSON.');
