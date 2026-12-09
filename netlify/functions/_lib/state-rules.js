@@ -152,6 +152,17 @@ const CA_REFUND_COMMITMENT =
   'postponed event the seller is not paid finally until the time to request ' +
   'a refund has passed, so the money to refund you is there when you ask.';
 
+/**
+ * Hours after a performance's start time at which the performance is
+ * treated as over. Listings carry only a start time (no running time),
+ * and every title in the current tests runs under 3 hours. This is the
+ * single source for the performance end: the directed share sales
+ * close below uses it, and the price engine (_lib/pricing.js) runs its
+ * drops to the same moment, per Scott's ruling of 2026-12-09 that
+ * drops keep running into the show.
+ */
+const PERFORMANCE_END_HOURS_AFTER_EVENT_START = 3;
+
 const STATE_RULES = {
   CA: {
     state: 'CA',
@@ -333,7 +344,10 @@ const STATE_RULES = {
       // run right up to the show and into it. Sales close when the
       // performance ends; every title in this test runs under 3 hours,
       // so the close is this many hours after the performance starts.
-      salesCloseHoursAfterEventStart: 3,
+      // The value is the shared PERFORMANCE_END_HOURS_AFTER_EVENT_START
+      // constant above, so the sales close and the price engine's last
+      // drop land at the same moment.
+      salesCloseHoursAfterEventStart: PERFORMANCE_END_HOURS_AFTER_EVENT_START,
       // The payout hold releases this many hours after the performance
       // start time: long enough for the performance to be over, with
       // margin, on every title in the test (all run under 3 hours).
@@ -563,6 +577,7 @@ function listingActivationAllowed(listing) {
 }
 
 module.exports = {
+  PERFORMANCE_END_HOURS_AFTER_EVENT_START,
   US_STATES,
   REFUND_TRIGGERS,
   CO_REFUND_COMMITMENT,
