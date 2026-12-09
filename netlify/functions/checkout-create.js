@@ -48,6 +48,34 @@ exports.handler = async (event) => {
     return conflict('This listing is not available for purchase.');
   }
 
+  // BARTER WINDOW handoff (2026-12-09): when the buyer arrives from a
+  // barter window with a LOCKED price, the order is priced at the
+  // locked price instead of the listing's current price. Everything
+  // else about the order (the fee, the split, the caps, the hold, the
+  // transfer flow) is the ordinary flow below, unchanged. The lock is
+  // single-use: creating the order consumes the negotiation, and a
+  // negotiation bound to a different signed-in buyer cannot be spent
+  // by this one.
+  let negotiation = null;
+  if (body.negotiation_id) {
+    negotiation = await db.get('SELECT * FROM negotiations WHERE id = ?', body.negotiation_id);
+    if (!negotiation || negotiation.listing_id !== listing.id) {
+      return conflict('That barter window does not belong to this listing.');
+    }
+    if (negotiation.status !== 'locked' || negotiation.locked_price_cents == null) {
+      return conflict('The barter price is not locked in yet. Both sides have to confirm before checkout can use it.');
+    }
+    if (negotiation.buyer_id && negotiation.buyer_id !== buyer.id) {
+      return forbidden('That barter window was locked with a different buyer.');
+    }
+    if (negotiation.locked_price_cents <= 0) {
+      return conflict('The barter window locked at $0, a gift rather than a sale. The desk settles a free handover by hand, so no payment order was created.');
+    }
+    if (negotiation.locked_price_cents > listing.face_price_cents) {
+      return conflict('The locked barter price is above face value, which the exchange never allows. No order was created.');
+    }
+  }
+
   const eventState = stateOfListing(listing);
   const rules = rulesForListing(listing);
 
@@ -101,7 +129,7 @@ exports.handler = async (event) => {
   try {
     const feeSplit = feeSplitForListing(listing);
     const quote = quoteOrder({
-      priceCentsPerTicket: listing.price_cents,
+      priceCentsPerTicket: negotiation ? negotiation.locked_price_cents : listing.price_cents,
       qty: listing.qty,
       firstTransaction: !buyer.first_transaction_completed,
       feeSplit,
@@ -162,6 +190,17 @@ exports.handler = async (event) => {
     );
     await db.audit('order', orderId, null, 'reserved', buyer.id, 'Order created; listing held');
     await transitionListing(listing.id, 'reserved', buyer.id, `Held for order ${orderId}`);
+    if (negotiation) {
+      // The lock is spent: bind it to this buyer and this order so it
+      // can never price a second checkout.
+      await db.run(
+        `UPDATE negotiations SET status = 'consumed', buyer_id = ?, order_id = ?, updated_at = ?
+         WHERE id = ?`,
+        buyer.id, orderId, db.now(), negotiation.id
+      );
+      await db.audit('negotiation', negotiation.id, 'locked', 'consumed', buyer.id,
+        `Locked barter price ${formatCents(negotiation.locked_price_cents)} per ticket spent on order ${orderId}.`);
+    }
 
     const session = await stripe.createCheckoutSession({
       order: { id: orderId, total_cents: quote.totalCents, buyer_email: buyer.email },
@@ -192,6 +231,11 @@ exports.handler = async (event) => {
         },
       },
       fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.',
+      barter: negotiation ? {
+        negotiation_id: negotiation.id,
+        locked_price_cents: negotiation.locked_price_cents,
+        locked_price: formatCents(negotiation.locked_price_cents),
+      } : null,
       // Per-state buyer disclosures (see _lib/state-rules.js). For a
       // Colorado event the refund commitment is returned here AND
       // rendered on the checkout page from the listings feed, so the
