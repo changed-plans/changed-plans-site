@@ -324,10 +324,37 @@ const DDL = `
     locked_price_cents INTEGER,
     locked_at TEXT,
     order_id TEXT,
+    floor_price_cents INTEGER,
+    endgame_floor_price_cents INTEGER,
+    floor_log TEXT,
+    buyer_ceiling_allin_cents INTEGER,
+    buyer_step_cents INTEGER,
+    buyer_auto_armed INTEGER NOT NULL DEFAULT 0,
+    current_offer_mandate INTEGER NOT NULL DEFAULT 0,
+    buyer_mark_cents INTEGER,
+    seller_mark_cents INTEGER,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_negotiations_listing ON negotiations (listing_id, status);
+  -- Barter window seller floor (2026-12-09, Scott's ruling): the
+  -- seller's enforced per-ticket price floor for the negotiation,
+  -- its endgame (decayed) counterpart, plus a JSON log of their
+  -- changes kept on the record. Idempotent ALTERs for databases
+  -- whose negotiations table predates them.
+  ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS floor_price_cents INTEGER;
+  ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS endgame_floor_price_cents INTEGER;
+  ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS floor_log TEXT;
+  -- Barter window buyer mandate (2026-12-09, Scott's ruling): the
+  -- buyer's all-in ceiling, auto-counter step, and armed flag, the
+  -- mandate flag on the standing offer, and each side's last mark
+  -- (the midpoint computation reads the two marks).
+  ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS buyer_ceiling_allin_cents INTEGER;
+  ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS buyer_step_cents INTEGER;
+  ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS buyer_auto_armed INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS current_offer_mandate INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS buyer_mark_cents INTEGER;
+  ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS seller_mark_cents INTEGER;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
