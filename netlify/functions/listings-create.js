@@ -51,7 +51,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Where sellers send tickets inside Ticketmaster. Env-overridable; the
 // default is the account Changed Plans already uses for concierge escrow.
-const TRANSFER_TO = process.env.TRANSFER_TO_EMAIL || 'seugeneb@comcast.net';
+const TRANSFER_TO = process.env.TRANSFER_TO_EMAIL || 'scott@myplanschanged.com';
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return badRequest('POST only.');
