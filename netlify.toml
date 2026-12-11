@@ -90,6 +90,10 @@
   to = "/.netlify/functions/admin-discard-listing"
   status = 200
 [[redirects]]
+  from = "/api/admin/close-listing"
+  to = "/.netlify/functions/admin-close-listing"
+  status = 200
+[[redirects]]
   from = "/api/admin/refund-order"
   to = "/.netlify/functions/admin-refund-order"
   status = 200
