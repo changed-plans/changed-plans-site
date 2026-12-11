@@ -97,7 +97,16 @@ async function discardListing(listing_id) {
 window.verifyTransfer = verifyTransfer;
 window.confirmDirected = confirmDirected;
 window.markPaidOut = markPaidOut;
+async function closeListing(listing_id) {
+  if (!confirm('Take this listing down?\n\nIt comes off the Buy page at once and can no longer be bought. This is for a listing with no orders: a seller who pulled it, a show that has passed, or one verified by mistake.')) return;
+  try {
+    await post('/api/admin/close-listing', { listing_id });
+    toolOut.innerHTML = '<p class="ok">Listing taken down.</p>';
+    await load();
+  } catch (err) { showError(toolOut, err); }
+}
 window.discardListing = discardListing;
+window.closeListing = closeListing;
 
 function table(headers, rows) {
   const arr = Array.isArray(rows) ? rows : (rows ? [rows] : []);
@@ -171,7 +180,18 @@ async function load() {
       <td>${esc(r.amount_due)}</td>
       <td>Order was refunded after payout. Recover this from the seller; the buyer has already been made whole.</td></tr>`).join('');
 
+  const liveRows = (q.live || []).map((r) => `<tr>
+      <td><strong>${esc(r.event_name)}</strong><br/><span class="meta">${esc(r.seats)} · ${r.qty} ticket(s) · face ${esc(r.face_value)}</span></td>
+      <td>${esc(r.price)}</td>
+      <td><div class="desk-actions">
+        <button class="primary small secondary" onclick="closeListing('${r.listing_id}')">Take down</button>
+      </div></td></tr>`).join('');
+
   out.innerHTML = `
+    <section class="desk-section"><h2>Live listings</h2>
+      <p class="meta">Everything currently on the Buy page. Take a listing down when the seller pulls it, the show has passed, or it went live by mistake. A listing with orders cannot be taken down here.</p>
+      ${table(['Listing', 'Price', ''], liveRows)}
+    </section>
     <section class="desk-section"><h2>Active holds</h2>
       <p class="meta">Orders inside their 15-minute reservation window. A hold that outlives its window is stuck — clear it with “Release expired reservations” below.</p>
       ${table(['Listing', 'Total', 'Hold clock'], holdRows)}
