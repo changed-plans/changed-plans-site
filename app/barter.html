@@ -201,10 +201,14 @@
       <h3 style="margin:4px 0">${L.event_name}</h3>
       <p class="meta">${new Date(L.event_date).toLocaleString()} · ${L.venue}</p>
       <p class="meta" id="bw-clock">${timeText()}</p>
-      <div class="restrictions"><strong>Good to know:</strong> ${L.restrictions}</div>
-      <div class="bw-status" id="bw-status">${statusText()}</div>`;
+      <div class="restrictions"><strong>Good to know:</strong> ${L.restrictions}</div>`;
+    // Scott's layout (2026-12-11): the state-of-things text and the
+    // confirm/locked blocks live BELOW the columns and their buttons,
+    // so the communication and the mechanics share one viewing area.
+    let afterCols = '';
+    let stageHint = '';
     if (S.status === 'confirm_pending' && S.accepted && S.accepted.waiting_on_you) {
-      html += `<div class="bw-locked">
+      afterCols += `<div class="bw-locked">
         <p style="margin:0 0 8px"><strong>The other side accepted your offer of ${money(S.accepted.per_ticket_cents)} per ticket.</strong>
         Say yes and the price locks in for both of you. Say no and the offer lapses, and the haggle goes on.</p>
         <div class="bw-actions">
@@ -214,7 +218,7 @@
     }
     if (S.locked) {
       const p = money(S.locked.per_ticket_cents);
-      html += `<div class="bw-locked"><p style="margin:0"><strong>Price locked at ${p} per ticket.</strong> ` +
+      afterCols += `<div class="bw-locked"><p style="margin:0"><strong>Price locked at ${p} per ticket.</strong> ` +
         (S.locked.consumed
           ? 'The buyer has taken this price to checkout. From here it is the ordinary flow: money held, transfer verified, then the seller is paid.'
           : (S.role === 'buyer'
@@ -225,14 +229,29 @@
         '</div>';
     }
     html += `<div class="bw-cols">${column('seller')}${column('buyer')}</div>`;
+    let middleBtn = '';
     if (S.middle && S.status === 'open') {
       const label = S.role === 'seller'
         ? (S.middle.kind === 'floor'
           ? `Meet at your floor: ${moneyD(dollars(S.middle.per_ticket_cents))} per ticket`
           : `Meet in the middle: ${moneyD(dollars(S.middle.per_ticket_cents))} per ticket`)
         : `Meet in the middle: ${money(S.middle.all_in_cents)} all in`;
-      html += `<div class="bw-middle"><button class="bw-middle-btn" id="middle-btn" type="button">${label}</button></div>`;
+      middleBtn = `<button class="bw-middle-btn" id="middle-btn" type="button">${label}</button>`;
     }
+    if (S.status === 'open') {
+      // Offer and Accept sit directly under the viewer's own column,
+      // the pair spanning the column's width (Scott, 2026-12-11).
+      const pair = `<div class="bw-btnpair">
+        <button class="bw-offer" id="offer-btn" type="button" ${S.you.can_offer ? '' : 'disabled'}>Offer <span id="offer-btn-price"></span></button>
+        <button class="bw-accept" id="accept-btn" type="button" ${S.you.can_accept ? '' : 'disabled'}>Accept <span id="accept-btn-price"></span></button>
+      </div>`;
+      const sellerCell = S.role === 'seller' ? pair : middleBtn;
+      const buyerCell = S.role === 'seller' ? middleBtn : pair;
+      html += `<div class="bw-cols bw-under"><div>${sellerCell}</div><div>${buyerCell}</div></div>`;
+      stageHint = `<p class="meta" id="bw-stage">${S.offer_clock.text}.</p>
+      <p class="meta" id="bw-hint"></p>`;
+    }
+    html += afterCols + `<div class="bw-status" id="bw-status">${statusText()}</div>` + stageHint;
     if (S.role === 'buyer' && S.mandate && S.status === 'open') {
       const M = S.mandate;
       const ceilD = M.ceiling_allin_cents === null ? '' : (M.ceiling_allin_cents / 100);
@@ -283,14 +302,6 @@
         </div>
         <p class="meta" style="margin:8px 0 0">Leave a box empty to clear that floor. The endgame floor is the lower floor that takes over near the show, and it cannot sit above your floor.</p>
       </div>`;
-    }
-    if (S.status === 'open') {
-      html += `<div class="bw-actions">
-        <button class="bw-offer" id="offer-btn" type="button" ${S.you.can_offer ? '' : 'disabled'}>Offer ${''}<span id="offer-btn-price"></span></button>
-        <button class="bw-accept" id="accept-btn" type="button" ${S.you.can_accept ? '' : 'disabled'}>Accept <span id="accept-btn-price"></span></button>
-      </div>
-      <p class="meta" id="bw-stage">${S.offer_clock.text}.</p>
-      <p class="meta" id="bw-hint"></p>`;
     }
     if (S.role === 'buyer' && !S.you.email_on_file && S.status === 'open') {
       html += `<form class="app" id="identify-form" style="max-width:440px">
