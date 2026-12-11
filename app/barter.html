@@ -85,6 +85,9 @@
 
   function statusText() {
     const so = S.standing_offer;
+    if (S.status === 'locked' && S.locked) {
+      return `Price locked at ${money(S.locked.per_ticket_cents)} per ticket. The haggle is over.`;
+    }
     if (S.status === 'confirm_pending' && S.accepted) {
       const p = moneyD(dollars(S.accepted.per_ticket_cents));
       if (S.accepted.waiting_on_you) return `Your offer of ${p} per ticket was accepted. One more yes from you locks the price in.`;
@@ -123,6 +126,12 @@
       markDollars = null;
       markLabel = 'no offer yet';
     }
+    if (S.status === 'locked' && S.locked) {
+      // After the lock, both marks sit on the locked price; the
+      // haggle positions are history (Scott, 2026-12-11).
+      markDollars = dollars(S.locked.per_ticket_cents);
+      markLabel = moneyD(markDollars) + ' locked';
+    }
     const mid = Math.round(face / 2);
     // The seller's floor stop rides the seller's track, and only on
     // the seller's own screen: the buyer never receives the floor, so
@@ -134,7 +143,7 @@
     <div class="bw-col">
       <h3>${side === 'seller' ? 'Seller' : 'Buyer'}${isMine ? '<span class="you-tag">you</span>' : ''}</h3>
       <p class="meta">${side === 'seller' ? 'Holds the tickets' : 'Wants the tickets'}</p>
-      <div class="bw-track ${isMine ? 'mine' : 'theirs'}" id="track-${side}">
+      <div class="bw-track ${isMine && S.status === 'open' ? 'mine' : 'theirs'}" id="track-${side}">
         <span class="bw-tick top">${moneyD(face)} face</span>
         <span class="bw-tick mid">${moneyD(mid)}</span>
         <span class="bw-tick bottom">$0</span>
@@ -360,7 +369,7 @@
 
   function wire() {
     const track = el('track-' + S.role);
-    if (track) {
+    if (track && S.status === 'open') {
       const move = (e) => {
         const r = track.getBoundingClientRect();
         const frac = 1 - ((e.clientY - r.top) / r.height);
@@ -372,7 +381,7 @@
       track.addEventListener('pointercancel', () => { dragging = false; });
     }
     const input = el('my-input');
-    if (input) input.addEventListener('input', () => { const v = parseInt(input.value, 10); if (Number.isFinite(v)) setMyDollars(v); });
+    if (input && S.status === 'open') input.addEventListener('input', () => { const v = parseInt(input.value, 10); if (Number.isFinite(v)) setMyDollars(v); });
     const offerBtn = el('offer-btn');
     if (offerBtn) offerBtn.addEventListener('click', async () => {
       offerBtn.disabled = true;
@@ -486,9 +495,11 @@
         JSON.stringify(fresh.offer_clock || null) !== JSON.stringify(S.offer_clock || null);
       S = fresh;
       if (first) {
-        myDollars = (S.standing_offer && S.standing_offer.by === S.role)
-          ? dollars(S.standing_offer.per_ticket_cents)
-          : dollars(S.listing.asking_per_ticket_cents);
+        myDollars = (S.status === 'locked' && S.locked)
+          ? dollars(S.locked.per_ticket_cents)
+          : (S.standing_offer && S.standing_offer.by === S.role)
+            ? dollars(S.standing_offer.per_ticket_cents)
+            : dollars(S.listing.asking_per_ticket_cents);
         render();
       } else if (statusChanged && !dragging) {
         if (!dirty) {
