@@ -85,9 +85,6 @@
 
   function statusText() {
     const so = S.standing_offer;
-    if (S.status === 'locked' && S.locked) {
-      return `Price locked at ${money(S.locked.per_ticket_cents)} per ticket. The haggle is over.`;
-    }
     if (S.status === 'confirm_pending' && S.accepted) {
       const p = moneyD(dollars(S.accepted.per_ticket_cents));
       if (S.accepted.waiting_on_you) return `Your offer of ${p} per ticket was accepted. One more yes from you locks the price in.`;
@@ -260,7 +257,12 @@
       stageHint = `<p class="meta" id="bw-stage">${S.offer_clock.text}.</p>
       <p class="meta" id="bw-hint"></p>`;
     }
-    html += afterCols + `<div class="bw-status" id="bw-status">${statusText()}</div>` + stageHint;
+    // When a confirm or locked block is on the page it IS the statement
+    // of where things stand; the status box would only repeat it
+    // (Scott, 2026-12-11). It renders in every other state.
+    const statusHtml = (S.locked || (S.status === 'confirm_pending' && S.accepted && S.accepted.waiting_on_you))
+      ? '' : `<div class="bw-status" id="bw-status">${statusText()}</div>`;
+    html += afterCols + statusHtml + stageHint;
     if (S.role === 'buyer' && S.mandate && S.status === 'open') {
       const M = S.mandate;
       const ceilD = M.ceiling_allin_cents === null ? '' : (M.ceiling_allin_cents / 100);
