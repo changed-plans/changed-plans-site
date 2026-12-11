@@ -181,7 +181,7 @@ async function load() {
       <td>Order was refunded after payout. Recover this from the seller; the buyer has already been made whole.</td></tr>`).join('');
 
   const liveRows = (q.live || []).map((r) => `<tr>
-      <td><strong>${esc(r.event_name)}</strong><br/><span class="meta">${esc(r.seats)} · ${r.qty} ticket(s) · face ${esc(r.face_value)}</span></td>
+      <td><strong>${esc(r.event_name)}</strong><br/><span class="meta">${esc(new Date(r.event_date).toLocaleString())}${r.venue ? ' · ' + esc(r.venue) : ''}${r.location ? ' · ' + esc(r.location) : ''}</span><br/><span class="meta">${esc(r.seats)} · ${r.qty} ticket(s) · face ${esc(r.face_value)} each</span><br/><span class="meta">seller ${esc(r.seller_email)} · ${r.delivery_method === 'directed_share' ? 'directed share' + (r.wallet_name ? ' via ' + esc(r.wallet_name) : '') : 'transfer in'}</span></td>
       <td>${esc(r.price)}</td>
       <td><div class="desk-actions">
         <button class="primary small secondary" onclick="closeListing('${r.listing_id}')">Take down</button>
