@@ -165,6 +165,16 @@ async function userFromEvent(event) {
 async function adminUser(event) {
   const user = await userFromEvent(event);
   if (user && user.role === 'admin') return user;
+  // Bootstrap (added 2026-12-11): the address named in the ADMIN_EMAIL env
+  // var is the site owner's. No admin row was seeded at launch, so the desk
+  // had no possible admin; promote that address's row on its first admin
+  // check so the desk has a named human admin, then the row itself governs.
+  const adminEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  if (user && adminEmail && user.email === adminEmail) {
+    await db.run("UPDATE users SET role = 'admin' WHERE id = ?", user.id);
+    user.role = 'admin';
+    return user;
+  }
   // === LOCAL-DEV FALLBACK ONLY ==========================================
   // APP_ENV=local + the shared bearer token maps to a synthetic actor so
   // the desk APIs stay curl-able in development. `via_token` marks it: it
