@@ -141,6 +141,17 @@ exports.handler = async (event) => {
       };
     });
 
-    return ok({ admin: auth.publicUser(admin), inbound, outbound, payouts, disputes, holds, refunds, recoveries });
+    // Live listings: everything currently on the Buy page, so the desk can
+    // take one down (seller pulled it, show passed, verified by mistake).
+    // Added 2026-12-11 alongside /api/admin/close-listing.
+    const live = (await db.all(
+      `SELECT * FROM listings WHERE status = 'active' ORDER BY event_date ASC`
+    )).map((r) => ({
+      listing_id: r.id, event_name: r.event_name, event_date: r.event_date,
+      seats: r.seats, qty: r.qty, price: formatCents(r.price_cents),
+      face_value: formatCents(r.face_price_cents),
+    }));
+
+    return ok({ admin: auth.publicUser(admin), inbound, outbound, payouts, disputes, holds, refunds, recoveries, live });
   } catch (err) { return serverError(err); }
 };
