@@ -145,11 +145,17 @@ exports.handler = async (event) => {
     // take one down (seller pulled it, show passed, verified by mistake).
     // Added 2026-12-11 alongside /api/admin/close-listing.
     const live = (await db.all(
-      `SELECT * FROM listings WHERE status = 'active' ORDER BY event_date ASC`
+      `SELECT l.*, su.email AS seller_email FROM listings l
+         JOIN users su ON su.id = l.seller_id
+        WHERE l.status = 'active' ORDER BY l.event_date ASC`
     )).map((r) => ({
       listing_id: r.id, event_name: r.event_name, event_date: r.event_date,
+      venue: r.venue || null, location: r.location || null,
       seats: r.seats, qty: r.qty, price: formatCents(r.price_cents),
       face_value: formatCents(r.face_price_cents),
+      delivery_method: r.delivery_method || 'transfer_in',
+      wallet_name: r.wallet_name || null,
+      seller_email: r.seller_email,
     }));
 
     return ok({ admin: auth.publicUser(admin), inbound, outbound, payouts, disputes, holds, refunds, recoveries, live });
