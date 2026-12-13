@@ -113,3 +113,11 @@ button.bw-middle-btn{
   border-radius:24px;padding:10px 22px;
 }
 button.bw-middle-btn:hover{background:#ffd97a}
+/* Demo mode seat toggle (barter.html?demo=1): Buyer / Seller buttons
+   at the top swap the whole window between the two seats. */
+.demo-seats{display:flex;gap:10px;margin:0 0 18px}
+.demo-seats button{
+  flex:1;padding:13px;font:inherit;font-weight:700;border-radius:10px;cursor:pointer;
+  background:var(--card);color:var(--ink);border:1px solid var(--line);
+}
+.demo-seats button.on{background:var(--bw-navy);color:#fff;border-color:var(--bw-navy)}
