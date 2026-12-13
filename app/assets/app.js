@@ -69,3 +69,22 @@ function wireSignin() {
 }
 
 document.addEventListener('DOMContentLoaded', wireSignin);
+
+/**
+ * The Demo entry (the barter window demo, /app/barter.html?demo=1)
+ * sits hidden in the header of every app page, next to Desk, and is
+ * revealed only when /api/auth/me says a fan is signed in. Scott's
+ * ruling (2026-12-12): the demo stays behind the signed-in entry
+ * until the patent filing is done and he says to publish the public
+ * homepage button.
+ */
+async function revealDemoEntry() {
+  const links = document.querySelectorAll('.demo-entry');
+  if (!links.length) return;
+  try {
+    const { user } = await api('/api/auth/me');
+    if (user) links.forEach((a) => { a.hidden = false; });
+  } catch { /* signed out or offline: the entry stays hidden */ }
+}
+
+document.addEventListener('DOMContentLoaded', revealDemoEntry);
