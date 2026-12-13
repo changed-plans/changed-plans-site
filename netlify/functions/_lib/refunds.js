@@ -15,7 +15,10 @@
  * Colorado order answers to the four C.R.S. triggers, a California
  * order to the section 22507 pair (cancelled, with its 30-day clock;
  * postponed, on the purchaser's request, with the seller payout not
- * final until the request window resolves). An order whose state has
+ * final until the request window resolves). A Massachusetts order
+ * (added 2026-12-13) answers to the four M.G.L. c. 140, section
+ * 185D(b) triggers, where the purchaser-fault exception rides on
+ * non-delivery rather than non-admission. An order whose state has
  * no statutory refund entry falls back to the Colorado trigger set,
  * which is the Code-remedy vocabulary the desk already uses.
  *
