@@ -34,6 +34,19 @@
  * Code section 1770(a)(29) (SB 478) requires the all-in total at first
  * display, the same display discipline the Colorado build satisfies, so
  * the all-in display and the total lock carry over unchanged.
+ *
+ * MASSACHUSETTS (added 2026-12-13, Scott's build order; gate memo
+ * hidden_files/gate-massachusetts-2026-11-24.md, launch conditions 3
+ * to 5): M.G.L. c. 140, section 185D(b) makes the licensee responsible
+ * for a FULL refund of the amount paid, ALL service charges included,
+ * on four triggers, and section 185D(c) requires the total price, fees
+ * included, at the initial presentation of the price, with the fee
+ * portion stated in dollars and nothing shown more prominently than
+ * the total. The refund amount here is the FULL amount the buyer paid,
+ * ticket price and every fee alike, which is exactly what section
+ * 185D(b) writes ("including all service charges"), so statute and
+ * Code promise coincide. Section 185E records are addressed in the MA
+ * entry below, including the one gap found (seller postal addresses).
  */
 const { quoteOrder, feeSplitForListing } = require('./money');
 
@@ -151,6 +164,60 @@ const CA_REFUND_COMMITMENT =
   'event is postponed, you receive the same full refund on request. On a ' +
   'postponed event the seller is not paid finally until the time to request ' +
   'a refund has passed, so the money to refund you is there when you ask.';
+
+/**
+ * The four refund triggers of M.G.L. c. 140, section 185D(b), verbatim
+ * in substance, in the order the gate memo enumerates them. `label` is
+ * what lands on the order (refund_reason) and in the audit log. Note
+ * where the purchaser-fault exception sits: Massachusetts writes it
+ * into the NON-DELIVERY trigger (iii), not the admission trigger as
+ * Colorado does, so the flag rides on not_delivered here. The admin
+ * refund action takes that assertion explicitly, as in Colorado.
+ */
+const MA_REFUND_TRIGGERS = {
+  event_cancelled: {
+    clause: '(i)',
+    label: 'Event canceled (M.G.L. c. 140, section 185D(b))',
+    buyerText: 'the event is canceled',
+  },
+  no_admission: {
+    clause: '(ii)',
+    label: 'Ticket did not grant admission (M.G.L. c. 140, section 185D(b))',
+    buyerText: 'your ticket does not get you into the event described',
+  },
+  not_delivered: {
+    clause: '(iii)',
+    label: 'Ticket not delivered before the event (M.G.L. c. 140, section 185D(b))',
+    buyerText: 'your ticket is not delivered to you before the event',
+    purchaserFaultException: true,
+  },
+  description_mismatch: {
+    clause: '(iv)',
+    label: 'Ticket did not conform to its description (M.G.L. c. 140, section 185D(b))',
+    buyerText: 'the ticket is not what its listing described',
+  },
+};
+
+/**
+ * The posted Massachusetts commitment. Buyer-facing, stated before
+ * purchase. Plain words only, no em dashes, and never the word the
+ * copy rule bars. The refund is of EVERYTHING the buyer paid, the
+ * ticket price and every fee alike: section 185D(b) writes the duty
+ * as the amount paid including all service charges, so the statute
+ * and the Code promise (Code #6/#7) are the same figure here. Section
+ * 185D(b) also counts a comparable-location replacement ticket at no
+ * extra cost as a full refund; the commitment states that too.
+ */
+const MA_REFUND_COMMITMENT =
+  'For this Massachusetts event, our refund commitment is set by Massachusetts law ' +
+  '(M.G.L. c. 140, section 185D), and we state it here, before you pay: if the ' +
+  'event is canceled, if your ticket does not get you into the event described, ' +
+  'if your ticket is not delivered to you before the event, or if the ticket ' +
+  'is not what its listing described, you receive a full refund of everything ' +
+  'you paid, the ticket price and every fee alike. A replacement ticket in a ' +
+  'comparable location, at no extra cost to you, also meets this commitment. ' +
+  'The one exception the law itself writes: if the ticket was not delivered ' +
+  'because of your own act or omission, the delivery refund does not apply.';
 
 /**
  * Hours after a performance's start time at which the performance is
@@ -354,6 +421,50 @@ const STATE_RULES = {
       payoutReleaseHoursAfterEventStart: 4,
     },
   },
+  MA: {
+    state: 'MA',
+    // M.G.L. c. 140, section 185D(c): the total price inclusive of
+    // all fees (taxes excluded; we charge none) is disclosed at the
+    // initial presentation of the price, before selection for
+    // purchase, with the portion representing a fee stated clearly
+    // and conspicuously in dollars, and subtotals and fees never
+    // shown more prominently or larger than the total. The pages
+    // render this from the same all-in figures the Colorado build
+    // uses; the fee portion in dollars travels on the listing as
+    // all_in_buyer_fee (see listings-list.js), and a first
+    // transaction, whose fee is waived, shows the fee-less total
+    // from the first step of checkout.
+    allInFirstDisplay: true,
+    // The Colorado lock, adopted as the safe reading of 185D(c): the
+    // total first disclosed is the most a buyer can be charged, so a
+    // charge can never contradict the first disclosure. By
+    // construction the quote can only come in at or under it.
+    totalLock: true,
+    statutoryRefund: {
+      statute: 'M.G.L. c. 140, section 185D(b)',
+      triggers: MA_REFUND_TRIGGERS,
+      commitment: MA_REFUND_COMMITMENT,
+      // Section 185D(b): a comparable-location replacement ticket at
+      // no extra cost counts as a full refund. The desk elects it on
+      // the record; the commitment text states it to purchasers.
+      replacementCountsAsRefund: true,
+    },
+    // Section 185E: licensees keep full and accurate records of
+    // prices bought and sold and the names and addresses of sellers.
+    // Prices bought and sold ARE kept, on the listing, order, and
+    // payout records the system already keeps, and seller names ride
+    // the user record (email always; display name when the seller
+    // gives one). One GAP, recorded 2026-12-13 rather than papered
+    // over: seller POSTAL addresses are not collected anywhere in
+    // the system today. Closing it needs an intake field, a separate
+    // build; see hidden_files/ma-build-report-2026-12-13.md.
+    records: {
+      statute: 'M.G.L. c. 140, section 185E',
+      pricesKept: 'the listing, order, and payout records the system already keeps',
+      sellerNamesKept: 'the user record (email, and display name when given)',
+      sellerAddressesKept: false,
+    },
+  },
   VT: {
     state: 'VT',
     // Act 109 (gate memo hidden_files/gate-vermont, Scott's record):
@@ -425,7 +536,9 @@ function displayCeilingCents(listing) {
 
 /** All-in per-ticket and whole-order figures at the listing's fee
  *  split, unwaived, for first-display rendering in states with the
- *  all-in rule. */
+ *  all-in rule. The buyer-fee figures ride along (added 2026-12-13
+ *  for Massachusetts, whose section 185D(c) requires the fee portion
+ *  stated in dollars); existing consumers read only the totals. */
 function allInFigures(listing) {
   const feeSplit = feeSplitForListing(listing);
   const perTicket = quoteOrder({
@@ -442,7 +555,9 @@ function allInFigures(listing) {
   });
   return {
     perTicketTotalCents: perTicket.totalCents,
+    perTicketBuyerFeeCents: perTicket.buyerFeeCents,
     orderTotalCents: whole.totalCents,
+    orderBuyerFeeCents: whole.buyerFeeCents,
   };
 }
 
@@ -583,6 +698,8 @@ module.exports = {
   CO_REFUND_COMMITMENT,
   CA_REFUND_TRIGGERS,
   CA_REFUND_COMMITMENT,
+  MA_REFUND_TRIGGERS,
+  MA_REFUND_COMMITMENT,
   STATE_RULES,
   parseStateFromLocation,
   normalizeState,
