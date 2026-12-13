@@ -9,12 +9,16 @@
 </head>
 <body>
 <header class="top"><nav class="nav">
-  <a class="brand" href="/app/index.html">Changed <em>Plans</em></a>
+  <a class="brand" href="/app/index.html">myplanschanged<em>.com</em></a>
   <a href="/">Home</a>
+  <a href="/#browse">Browse</a>
+  <a href="/#venues">For Venues</a>
+  <a href="/#about">About</a>
   <a href="/app/index.html">Buy</a>
   <a href="/app/sell.html">Sell tickets</a>
   <a href="/app/order.html">My order</a>
   <a href="/app/dispute.html">Help / dispute</a>
+  <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
   <form class="signin" id="signin-form">
     <input id="signin-email" type="email" placeholder="Email for sign-in link" required />
     <button class="primary" type="submit">Sign in</button>
@@ -26,6 +30,15 @@
   <h1>Barter window</h1>
   <p class="lead">One listing, two people, one fair price. Slide your mark to what works for you, make an offer, and meet in the middle. Nothing here can go above face value.</p>
   <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.</div>
+
+  <div id="demo-bar" hidden>
+    <div class="notice"><strong>Demo mode.</strong> This is the barter window with a simulated other side, so you can try the haggle from either seat. Nothing here touches a real listing, an order, or a person.</div>
+    <p class="micro" style="margin:14px 0 6px">YOUR SEAT</p>
+    <div class="demo-seats">
+      <button id="seat-buyer" type="button">Buyer</button>
+      <button id="seat-seller" type="button">Seller</button>
+    </div>
+  </div>
 
   <section class="card" id="bw-main" style="margin-top:22px"><p class="meta">Loading your window…</p></section>
   <div id="bw-out"></div>
@@ -44,7 +57,8 @@
 <script src="/app/assets/app.js"></script>
 <script>
 (() => {
-  const token = qs('t');
+  const DEMO = qs('demo') === '1';
+  const token = DEMO ? 'demo' : qs('t');
   const main = el('bw-main');
   const out = el('bw-out');
   let S = null;              // the server's view of the window
@@ -56,6 +70,342 @@
 
   const dollars = (cents) => Math.round(cents / 100);
   const moneyD = (d) => '$' + d.toLocaleString('en-US');
+
+  /* ===============================================================
+     DEMO MODE (?demo=1). The whole window runs locally against a
+     simulated other side: startDemo() swaps the shared api() for
+     demoTransport, so no call leaves the page and nothing touches a
+     real listing, order, or person. The state handed to render() is
+     built by demoView() in exactly the server view's shape (see
+     netlify/functions/_lib/barter.js view()), including its privacy
+     rules: the buyer never receives the seller's floor, and the
+     seller never receives the buyer's mandate. The simulated seller
+     concedes toward a walk-away floor; the simulated buyer concedes
+     toward a walk-away ceiling; both accept when an offer lands
+     close enough, and the two-yes confirm rule applies to the bot's
+     acceptances just as it does to people's. Entry is the signed-in
+     Demo link in the app header; the public homepage button ships
+     only on Scott's word after the patent filing (2026-12-12).
+     =============================================================== */
+  const DEMO_FACE = 10000, DEMO_ASK = 9000, DEMO_QTY = 2;
+  const DEMO_BOT_FLOOR = 6000;   // the simulated seller's walk-away, per ticket
+  const DEMO_BOT_CEILING = 8000; // the simulated buyer's walk-away, per ticket
+  let sim = null;
+
+  function demoAllIn(perTicketCents) {
+    const total = perTicketCents * DEMO_QTY;
+    return total + Math.round(total * 1400 / 10000);
+  }
+
+  function newSim() {
+    return {
+      role: 'buyer',
+      status: 'open', // open | confirm_pending | locked
+      eventMs: Date.now() + 30 * 60 * 60 * 1000,
+      sellerMark: DEMO_ASK, buyerMark: null,
+      offer: { cents: DEMO_ASK, by: 'seller' }, // the ask stands at creation
+      turn: 'buyer',
+      accepted: null, // { cents, offerBy }
+      lockedCents: null,
+      sellerFloor: DEMO_BOT_FLOOR, sellerEndgame: null, floorTouched: true,
+      ceiling: null, stepCents: 500, armed: false,
+      buyerEmail: '',
+      botTimer: null,
+    };
+  }
+
+  function demoView() {
+    const role = sim.role;
+    const standing = (sim.status !== 'locked' && sim.offer) ? sim.offer : null;
+    const floor = sim.sellerFloor;
+    const belowFloor = role === 'seller' && floor != null && !!standing &&
+      standing.by === 'buyer' && standing.cents < floor;
+    // Meet in the middle, mirroring midpointFor in _lib/barter.js:
+    // whole-dollar midpoint of the two marks, the odd dollar resolved
+    // in the viewing side's favor, clamped at the seller's floor on
+    // the seller's screen only.
+    let middle = null;
+    if (sim.status === 'open') {
+      const sM = sim.sellerMark != null ? sim.sellerMark : DEMO_ASK;
+      const bM = sim.buyerMark;
+      const canMove = standing ? standing.by !== role : sim.turn === role;
+      if (bM != null && sM !== bM && canMove) {
+        const totalD = Math.round(sM / 100) + Math.round(bM / 100);
+        const midD = totalD % 2 === 0 ? totalD / 2
+          : (role === 'seller' ? (totalD - 1) / 2 : (totalD + 1) / 2);
+        let cents = midD * 100;
+        let kind = 'midpoint';
+        if (role === 'seller' && floor != null && cents < floor) { cents = floor; kind = 'floor'; }
+        middle = {
+          per_ticket_cents: cents,
+          all_in_cents: demoAllIn(cents),
+          ...(role === 'seller' ? { kind } : {
+            exceeds_ceiling: !!(sim.armed && sim.ceiling != null && demoAllIn(cents) > sim.ceiling),
+          }),
+        };
+      }
+    }
+    const mine = !!standing && standing.by === role;
+    const theirs = !!standing && standing.by !== role;
+    return {
+      id: 'demo',
+      role,
+      status: sim.status,
+      listing: {
+        id: 'demo',
+        event_name: "A Midsummer Night's Dream (demo)",
+        event_date: new Date(sim.eventMs).toISOString(),
+        venue: 'The Demo Playhouse',
+        location: 'Denver, CO',
+        seats: 'Orchestra, Row K, Seats 5 and 6',
+        qty: DEMO_QTY,
+        restrictions: 'Demo listing: no real tickets exist for this window. It is here so you can try the haggle from either seat.',
+        face_per_ticket_cents: DEMO_FACE,
+        asking_per_ticket_cents: DEMO_ASK,
+      },
+      performance: {
+        starts_at: new Date(sim.eventMs).toISOString(),
+        started: false,
+        ended: false,
+        ms_until_start: sim.eventMs - Date.now(),
+      },
+      offer_clock: { text: 'Offers last 5 minutes now', ttl_seconds: 300, stage: 'far' },
+      middle,
+      ...(role === 'buyer' ? {
+        mandate: {
+          ceiling_allin_cents: sim.ceiling,
+          step_cents: sim.stepCents,
+          armed: sim.armed,
+          face_allin_cents: demoAllIn(DEMO_FACE),
+        },
+      } : {}),
+      standing_offer: standing ? {
+        per_ticket_cents: standing.cents,
+        by: standing.by,
+        expires_at: null,
+        seconds_left: null,
+        ...(role === 'seller' ? { below_floor: belowFloor } : {}),
+      } : null,
+      ...(role === 'seller' && (floor != null || sim.sellerEndgame != null || sim.floorTouched) ? {
+        floor: {
+          per_ticket_cents: floor,
+          kind: 'pocket',
+          pocket_per_ticket_cents: floor,
+          endgame_per_ticket_cents: sim.sellerEndgame,
+          endgame_starts_at: null,
+          endgame_active: false,
+        },
+      } : {}),
+      accepted: sim.status === 'confirm_pending' && sim.accepted ? {
+        per_ticket_cents: sim.accepted.cents,
+        waiting_on_you: sim.accepted.offerBy === role,
+      } : null,
+      locked: sim.status === 'locked' ? {
+        per_ticket_cents: sim.lockedCents,
+        consumed: false,
+        checkout_url: null,
+      } : null,
+      you: {
+        can_offer: sim.status === 'open' && !mine && (standing != null || sim.turn === role),
+        can_accept: theirs && !belowFloor,
+        email_on_file: role === 'seller' ? true : !!sim.buyerEmail,
+      },
+      fees: { buyer_bps: 1400, seller_bps: 0, total_bps: 1400, first_transaction: false, standing_figures: null, ask_figures: null },
+      fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.',
+    };
+  }
+
+  function demoBotSide() { return sim.role === 'buyer' ? 'seller' : 'buyer'; }
+
+  function demoScheduleBot(ms) {
+    if (!sim) return;
+    if (sim.botTimer) clearTimeout(sim.botTimer);
+    sim.botTimer = setTimeout(() => { if (sim) { sim.botTimer = null; demoBotAct(); } }, ms || 2200);
+  }
+
+  function demoScheduleMandate() { setTimeout(demoMandateAct, 1600); }
+
+  function demoBotAccept() {
+    // The bot accepts the viewer's standing offer. The price is not
+    // locked yet: the two-yes rule means the viewer confirms next,
+    // and the page renders that confirm block from this state.
+    sim.accepted = { cents: sim.offer.cents, offerBy: sim.offer.by };
+    sim.status = 'confirm_pending';
+  }
+
+  function demoBotAct() {
+    if (!sim || sim.status !== 'open') return;
+    const bot = demoBotSide();
+    const standing = sim.offer;
+    if (standing && standing.by === bot) return; // waiting on the viewer
+    if (standing && standing.by !== bot) {
+      const x = standing.cents;
+      if (bot === 'seller') {
+        const floor = sim.sellerFloor != null ? sim.sellerFloor : DEMO_BOT_FLOOR;
+        const mark = sim.sellerMark != null ? sim.sellerMark : DEMO_ASK;
+        if (x >= floor && x >= mark - 1200) return demoBotAccept();
+        const counter = Math.max(floor, Math.ceil((mark + x) / 200) * 100);
+        if (counter <= x) return demoBotAccept();
+        sim.sellerMark = counter;
+        sim.offer = { cents: counter, by: 'seller' };
+        sim.turn = sim.role;
+        if (sim.armed) demoScheduleMandate();
+      } else {
+        const mark = sim.buyerMark != null ? sim.buyerMark : 5000;
+        if (x <= DEMO_BOT_CEILING && x <= mark + 1200) return demoBotAccept();
+        const counter = Math.min(DEMO_BOT_CEILING, Math.floor((mark + x) / 200) * 100);
+        if (counter >= x) return demoBotAccept();
+        sim.buyerMark = counter;
+        sim.offer = { cents: counter, by: 'buyer' };
+        sim.turn = sim.role;
+      }
+      return;
+    }
+    if (sim.turn !== bot) return;
+    // No standing offer and the move is the bot's: it re-offers at
+    // its current mark (its opening mark the first time).
+    if (bot === 'seller') {
+      const mark = sim.sellerMark != null ? sim.sellerMark : DEMO_ASK;
+      sim.offer = { cents: mark, by: 'seller' };
+      if (sim.armed) demoScheduleMandate();
+    } else {
+      const mark = sim.buyerMark != null ? sim.buyerMark : 5500;
+      sim.buyerMark = mark;
+      sim.offer = { cents: mark, by: 'buyer' };
+    }
+    sim.turn = sim.role;
+  }
+
+  // The buyer's mandate, demo edition: while the viewer sits in the
+  // buyer seat with automatic buying armed, a seller offer is
+  // answered the way the panel copy promises. An offer inside the
+  // ceiling locks at once; otherwise the window counters one step at
+  // a time, capped at the dearest whole-dollar price that fits.
+  function demoMandateAct() {
+    if (!sim || sim.status !== 'open' || sim.role !== 'buyer' || !sim.armed || sim.ceiling == null) return;
+    const standing = sim.offer;
+    if (!standing || standing.by !== 'seller') return;
+    if (demoAllIn(standing.cents) <= sim.ceiling) {
+      sim.lockedCents = standing.cents;
+      sim.status = 'locked';
+      return;
+    }
+    let candidate = (sim.buyerMark != null ? sim.buyerMark : 4000) + sim.stepCents;
+    while (candidate > 0 && demoAllIn(candidate) > sim.ceiling) candidate -= 100;
+    if (candidate <= (sim.buyerMark || 0)) return;
+    sim.buyerMark = candidate;
+    sim.offer = { cents: candidate, by: 'buyer' };
+    sim.turn = 'seller';
+    demoScheduleBot();
+  }
+
+  async function demoTransport(path, options = {}) {
+    const action = path.split('/').pop();
+    if (options.method === 'POST') {
+      const body = JSON.parse(options.body || '{}');
+      if (action === 'offer') {
+        if (sim.status === 'open') {
+          const cents = Math.max(0, Math.min(DEMO_FACE, body.price_cents || 0));
+          if (sim.role === 'seller') sim.sellerMark = cents; else sim.buyerMark = cents;
+          sim.offer = { cents, by: sim.role };
+          sim.turn = demoBotSide();
+          demoScheduleBot();
+        }
+      } else if (action === 'accept') {
+        if (sim.status === 'open' && sim.offer && sim.offer.by !== sim.role) {
+          sim.accepted = { cents: sim.offer.cents, offerBy: sim.offer.by };
+          sim.status = 'confirm_pending';
+          // The bot offered, so the bot's confirming yes lands shortly.
+          if (sim.botTimer) clearTimeout(sim.botTimer);
+          sim.botTimer = setTimeout(() => {
+            if (sim && sim.status === 'confirm_pending') {
+              sim.lockedCents = sim.accepted.cents;
+              sim.status = 'locked';
+            }
+          }, 2600);
+        }
+      } else if (action === 'confirm') {
+        if (sim.status === 'confirm_pending' && sim.accepted && sim.accepted.offerBy === sim.role) {
+          if (body.confirm) {
+            sim.lockedCents = sim.accepted.cents;
+            sim.status = 'locked';
+          } else {
+            // The accepted offer lapses; the haggle goes on and the
+            // move passes to the simulated side.
+            sim.status = 'open';
+            sim.accepted = null;
+            sim.offer = null;
+            sim.turn = demoBotSide();
+            demoScheduleBot(2400);
+          }
+        }
+      } else if (action === 'floor') {
+        sim.sellerFloor = body.floor_cents;
+        sim.sellerEndgame = body.endgame_floor_cents;
+        sim.floorTouched = true;
+      } else if (action === 'ceiling') {
+        sim.ceiling = body.ceiling_allin_cents;
+        sim.stepCents = body.step_cents || 500;
+        sim.armed = !!body.armed && body.ceiling_allin_cents != null;
+        if (sim.armed) demoScheduleMandate();
+      } else if (action === 'identify') {
+        sim.buyerEmail = body.email || '';
+      }
+    }
+    return demoView();
+  }
+
+  function demoSeatButtons() {
+    const b = el('seat-buyer');
+    const s = el('seat-seller');
+    if (!b || !s || !sim) return;
+    b.className = sim.role === 'buyer' ? 'on' : '';
+    s.className = sim.role === 'seller' ? 'on' : '';
+  }
+
+  function demoSetSeat(role) {
+    if (!sim) return;
+    sim.role = role;
+    dirty = false;
+    demoSeatButtons();
+    // Recompute the slider the way a first load does, then render
+    // from the new seat. If the move now belongs to the simulated
+    // side, it takes it.
+    S = demoView();
+    myDollars = (S.status === 'locked' && S.locked)
+      ? dollars(S.locked.per_ticket_cents)
+      : (S.standing_offer && S.standing_offer.by === S.role)
+        ? dollars(S.standing_offer.per_ticket_cents)
+        : dollars(S.listing.asking_per_ticket_cents);
+    render();
+    demoScheduleBot(1200);
+  }
+
+  async function startDemo() {
+    let user = null;
+    try {
+      const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      const d = await r.json();
+      user = d && d.user;
+    } catch { /* unreachable auth reads as signed out */ }
+    if (!user) {
+      main.innerHTML = '<h3>Barter demo</h3><p>The demo is for signed-in fans right now. Sign in with the form in the header, then open this page again, and you can haggle with a simulated buyer and seller from either seat.</p>';
+      return;
+    }
+    sim = newSim();
+    window.api = demoTransport;
+    el('demo-bar').hidden = false;
+    demoSeatButtons();
+    el('seat-buyer').addEventListener('click', () => demoSetSeat('buyer'));
+    el('seat-seller').addEventListener('click', () => demoSetSeat('seller'));
+    load(true);
+    pollTimer = setInterval(() => load(false), 1500);
+    setInterval(() => {
+      if (!S) return;
+      const c = el('bw-clock'); if (c) c.textContent = timeText();
+      const st = el('bw-status'); if (st && S.status === 'open') st.textContent = statusText();
+    }, 1000);
+  }
 
   // The fee math mirrors _lib/money.js quoteOrder exactly, so the
   // number under a moving mark is the number checkout will charge:
@@ -538,6 +888,10 @@
     } catch (err) { showError(out, err); }
   });
 
+  if (DEMO) {
+    startDemo();
+    return;
+  }
   if (!token) {
     main.innerHTML = '<p class="err">This page needs the private link from your barter window invitation. The link is the key to the window.</p>';
     return;
