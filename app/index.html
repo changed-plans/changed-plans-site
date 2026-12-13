@@ -48,11 +48,20 @@
       // The all-in caption names the fee share the buyer actually
       // carries on this listing (the seller may split or cover it).
       const fs = l.fee_split || { buyer_bps: 1400, seller_bps: 0, buyer_percent: 14 };
-      const feeCaption = fs.buyer_bps === 0
+      let feeCaption = fs.buyer_bps === 0
         ? `${l.price} per ticket, and the seller covers the fee, so the total above is the whole price`
         : fs.seller_bps > 0
           ? `${l.price} plus your ${fs.buyer_percent}% share of the fee, included above and waived on your first transaction; the seller covers the rest of the fee out of the price`
           : `${l.price} before the buyer fee, which is included above and waived on your first transaction`;
+      // Massachusetts (M.G.L. c. 140, section 185D(c)): the fee
+      // portion is stated in dollars, not only as a percentage. The
+      // dollar figure is the buyer's per-ticket fee share from the
+      // feed, inside the all-in total above.
+      if (l.event_state === 'MA' && l.all_in_buyer_fee && fs.buyer_bps > 0) {
+        feeCaption = fs.seller_bps > 0
+          ? `${l.price} plus your share of the buyer fee, ${l.all_in_buyer_fee} per ticket, included in the total above and waived on your first transaction; the seller covers the rest of the fee out of the price`
+          : `${l.price} plus the buyer fee of ${l.all_in_buyer_fee} per ticket, included in the total above and waived on your first transaction`;
+      }
       return `
       <article class="card listing">
         <p class="micro">${l.category.toUpperCase()} · ${l.location}</p>
