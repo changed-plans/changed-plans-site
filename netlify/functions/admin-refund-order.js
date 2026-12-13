@@ -10,7 +10,10 @@
  * counterfeit, description_mismatch); for a California order, one of
  * the Cal. Bus. & Prof. Code section 22507 triggers (event_cancelled,
  * with the 30-day clock, or event_postponed, on the purchaser's
- * request). The refund is the full amount the buyer paid, buyer fee
+ * request); for a Massachusetts order, one of the four M.G.L. c. 140,
+ * section 185D(b) triggers (event_cancelled, no_admission,
+ * not_delivered, description_mismatch), with the purchaser's-own-act
+ * exception riding on not_delivered. The refund is the full amount the buyer paid, buyer fee
  * included, issued through Stripe; the webhook completes the order to
  * REFUNDED when Stripe confirms. If the seller was already paid out,
  * the exchange funds the refund and a recovery against the seller is
