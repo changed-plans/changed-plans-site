@@ -73,6 +73,10 @@ exports.handler = async () => {
         // all-in figures and the pages render them as the headline
         // price. Figures are at the standard fee; a first-transaction
         // waiver can only lower the total a given buyer is charged.
+        // The buyer fee in dollars rides along (added 2026-12-13):
+        // Massachusetts section 185D(c) requires the fee portion
+        // stated in dollars, and the Massachusetts pages render it
+        // from these fields.
         if (rules && rules.allInFirstDisplay) {
           const figs = allInFigures(l);
           out.state_rules = { state, all_in_first_display: true };
@@ -80,6 +84,10 @@ exports.handler = async () => {
           out.all_in_price = formatCents(figs.perTicketTotalCents);
           out.all_in_total_cents = figs.orderTotalCents;
           out.all_in_total = formatCents(figs.orderTotalCents);
+          out.all_in_buyer_fee_cents = figs.perTicketBuyerFeeCents;
+          out.all_in_buyer_fee = formatCents(figs.perTicketBuyerFeeCents);
+          out.all_in_order_buyer_fee_cents = figs.orderBuyerFeeCents;
+          out.all_in_order_buyer_fee = formatCents(figs.orderBuyerFeeCents);
         }
         // The posted refund commitment travels with the listing so the
         // checkout page can state it BEFORE purchase, as the statute
