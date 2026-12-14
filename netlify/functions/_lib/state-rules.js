@@ -454,15 +454,17 @@ const STATE_RULES = {
     // Prices bought and sold ARE kept, on the listing, order, and
     // payout records the system already keeps, and seller names ride
     // the user record (email always; display name when the seller
-    // gives one). One GAP, recorded 2026-12-13 rather than papered
-    // over: seller POSTAL addresses are not collected anywhere in
-    // the system today. Closing it needs an intake field, a separate
-    // build; see hidden_files/ma-build-report-2026-12-13.md.
+    // gives one). Seller POSTAL addresses are kept too (build of
+    // 2026-12-13): collected at listing intake, required for a
+    // Massachusetts listing and optional elsewhere, stored on the
+    // listing as seller_postal_address and snapshotted onto the
+    // order at checkout; see
+    // hidden_files/ma-185e-address-build-2026-12-13.md.
     records: {
       statute: 'M.G.L. c. 140, section 185E',
       pricesKept: 'the listing, order, and payout records the system already keeps',
       sellerNamesKept: 'the user record (email, and display name when given)',
-      sellerAddressesKept: false,
+      sellerAddressesKept: 'the listing record (seller_postal_address, collected at intake and required for Massachusetts listings), snapshotted onto the order at checkout',
     },
   },
   VT: {
