@@ -7,7 +7,7 @@
  *         pocket_floor?, endgame_floor?, endgame_authorized?,
  *         allow_price_drops?,
  *         delivery_method?, wallet_delivery?, wallet_account_email?,
- *         payout_hold_ack?, utm? }   (prices as dollar strings)
+ *         payout_hold_ack?, seller_postal_address?, utm? }   (prices as dollar strings)
  *
  * delivery_method 'directed_share' (or wallet_delivery
  * 'dcpa_ticket_wallet') selects the Colorado wallet flow described
@@ -149,6 +149,24 @@ exports.handler = async (event) => {
   // wins; otherwise it is read off the "City, ST" location.
   const eventState = normalizeState(b.event_state, b.location);
 
+  // --- Seller postal address (section 185E records) -------------------
+  // Massachusetts licensees keep the names and addresses of sellers.
+  // The address is collected here at intake, stored on the listing,
+  // and snapshotted onto the order at checkout, so the record of the
+  // sale carries it. Required for a Massachusetts event; optional
+  // elsewhere (a seller elsewhere may still give it, and it is kept
+  // the same way).
+  let sellerPostalAddress = null;
+  if (b.seller_postal_address != null && String(b.seller_postal_address).trim() !== '') {
+    sellerPostalAddress = String(b.seller_postal_address).trim().replace(/\s+/g, ' ');
+    if (sellerPostalAddress.length > 500) {
+      return badRequest('That postal address is too long; give it the way it would appear on an envelope.');
+    }
+  }
+  if (eventState === 'MA' && (!sellerPostalAddress || sellerPostalAddress.length < 8)) {
+    return badRequest('For a Massachusetts event, we need your postal address: Massachusetts law (M.G.L. c. 140, section 185E) requires us to keep the names and addresses of sellers in our records.');
+  }
+
   // --- Delivery method -------------------------------------------------
   // Standard listings transfer the ticket IN to the exchange before they
   // can be sold (Code #4). Colorado wallet venues (the DCPA Ticket
@@ -189,14 +207,16 @@ exports.handler = async (event) => {
          seats, qty, face_price_cents, price_cents, restrictions, status, transfer_status,
          initial_price_cents, pocket_floor_cents, endgame_floor_cents, endgame_authorized,
          price_drops_enabled, event_state, delivery_method, wallet_name, wallet_account_email,
+         seller_postal_address,
          fee_split_key, fee_buyer_bps, fee_seller_bps, partner_group,
          utm_source, utm_medium, utm_campaign, utm_content, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       id, seller.id, b.event_name.trim(), b.event_date, b.venue.trim(), b.location.trim(),
       (b.category || 'Concerts').trim(), b.seats.trim(), qty, faceCents, priceCents,
       b.restrictions.trim(), 'draft', 'not_transferred',
       priceCents, pocketFloorCents, endgameFloorCents, endgameAuthorized ? 1 : 0,
       dropsEnabled ? 1 : 0, eventState, deliveryMethod, walletName, walletAccountEmail,
+      sellerPostalAddress,
       feeSplit.key, feeSplit.buyerBps, feeSplit.sellerBps, groupSlug,
       utm.utm_source, utm.utm_medium, utm.utm_campaign, utm.utm_content, ts, ts
     );
