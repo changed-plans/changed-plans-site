@@ -97,6 +97,10 @@
   from = "/api/admin/refund-order"
   to = "/.netlify/functions/admin-refund-order"
   status = 200
+[[redirects]]
+  from = "/api/admin/stats"
+  to = "/.netlify/functions/admin-stats"
+  status = 200
 
 # SCHEDULED FUNCTIONS — no redirects (Netlify invokes them on cron):
 #   scheduled-sweep.js    every 5 min   (exports.config.schedule)

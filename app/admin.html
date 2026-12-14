@@ -137,6 +137,24 @@ async function load() {
   }
   who.innerHTML = `Working the desk as <strong>${esc(q.admin.displayName || q.admin.email)}</strong>. Every action you take is recorded under this name.`;
 
+  // Site totals (counts only, from /api/admin/stats). A stats failure
+  // never closes the desk: the queues above already loaded, so the
+  // card is simply left off.
+  let stats = null;
+  try { stats = await api('/api/admin/stats'); } catch { stats = null; }
+  const statsSection = stats ? `
+    <section class="desk-section"><h2>Site totals</h2>
+      <p class="meta">The headline counts, read live from the site records. An account is created the first time an email asks for a sign-in link, whether or not the link is ever clicked. Counts only: no account details are shown here.</p>
+      ${table(['Measure', 'Count'], [
+        `<tr><td>Accounts (sign-ups), all time</td><td>${stats.users.total}</td></tr>`,
+        `<tr><td>Accounts created in November 2026</td><td>${stats.users.november_2026}</td></tr>`,
+        `<tr><td>Accounts created December 1 to 13, 2026</td><td>${stats.users.december_1_to_13_2026}</td></tr>`,
+        ...(stats.users.by_month || []).map((m) => `<tr><td>Accounts created in ${esc(m.month)} (whole month)</td><td>${m.count}</td></tr>`),
+        `<tr><td>Listings ever created</td><td>${stats.listings.total}</td></tr>`,
+        `<tr><td>Orders ever created</td><td>${stats.orders.total}</td></tr>`,
+      ])}
+    </section>` : '';
+
   const holdRows = (q.holds || []).map((h) => `<tr>
       <td><strong>${esc(h.event_name)}</strong><br/><span class="meta">${esc(h.seats)} · buyer ${esc(h.buyer_email)}</span></td>
       <td>${esc(h.total)}</td>
@@ -192,6 +210,7 @@ async function load() {
       </div></td></tr>`).join('');
 
   out.innerHTML = `
+    ${statsSection}
     <section class="desk-section"><h2>Live listings</h2>
       <p class="meta">Everything currently on the Buy page. Take a listing down when the seller pulls it, the show has passed, or it went live by mistake. A listing with orders cannot be taken down here.</p>
       ${table(['Listing', 'Price', ''], liveRows)}
