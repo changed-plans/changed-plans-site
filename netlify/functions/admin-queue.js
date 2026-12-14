@@ -35,6 +35,7 @@ exports.handler = async (event) => {
       delivery_method: r.delivery_method || 'transfer_in',
       wallet_name: r.wallet_name || null,
       wallet_account_email: r.wallet_account_email || null,
+      seller_postal_address: r.seller_postal_address || null,
     }));
 
     const outbound = (await db.all(
@@ -61,7 +62,7 @@ exports.handler = async (event) => {
     }));
 
     const payouts = (await db.all(
-      `SELECT p.*, o.id AS order_id, su.email AS seller_email, l.event_name
+      `SELECT p.*, o.id AS order_id, o.seller_postal_address, su.email AS seller_email, l.event_name
          FROM payouts p
          JOIN orders o ON o.id = p.order_id
          JOIN users su ON su.id = p.seller_id
@@ -70,6 +71,7 @@ exports.handler = async (event) => {
         ORDER BY p.created_at ASC`
     )).map((r) => ({
       payout_id: r.id, order_id: r.order_id, seller_email: r.seller_email,
+      seller_postal_address: r.seller_postal_address || null,
       event_name: r.event_name, amount: formatCents(r.amount_cents), method: r.method,
       // Directed share payouts are held until after the performance;
       // the desk sees the hold here, and mark-paid-out refuses early.
@@ -156,6 +158,7 @@ exports.handler = async (event) => {
       delivery_method: r.delivery_method || 'transfer_in',
       wallet_name: r.wallet_name || null,
       seller_email: r.seller_email,
+      seller_postal_address: r.seller_postal_address || null,
     }));
 
     return ok({ admin: auth.publicUser(admin), inbound, outbound, payouts, disputes, holds, refunds, recoveries, live });
