@@ -253,6 +253,13 @@ const DDL = `
     utm_content TEXT,
     created_at TEXT NOT NULL
   );
+  -- Section 185E seller records (2026-12-13): the seller's postal
+  -- address, collected at listing intake (required for a
+  -- Massachusetts event, optional elsewhere), stored on the listing
+  -- and snapshotted onto the order at checkout. Kept in step with
+  -- _lib/db.js, where the dated block sits.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS seller_postal_address TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS seller_postal_address TEXT;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
