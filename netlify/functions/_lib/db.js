@@ -364,6 +364,11 @@ const DDL = `
   -- edited or taken down. Same idempotent ALTER pattern.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS seller_postal_address TEXT;
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS seller_postal_address TEXT;
+  -- Seller source channel (2026-12-13): the Sell form asks how the
+  -- seller heard about us (optional, never required) and the answer
+  -- is stored on the listing so the desk can see which channel
+  -- brought each seller. Same idempotent ALTER pattern.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS source_channel TEXT;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */

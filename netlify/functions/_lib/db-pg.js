@@ -260,6 +260,11 @@ const DDL = `
   -- _lib/db.js, where the dated block sits.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS seller_postal_address TEXT;
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS seller_postal_address TEXT;
+  -- Seller source channel (2026-12-13): how the seller heard about
+  -- us, collected at listing intake (optional, never required) and
+  -- stored on the listing for the desk. Kept in step with
+  -- _lib/db.js, where the dated block sits.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS source_channel TEXT;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */

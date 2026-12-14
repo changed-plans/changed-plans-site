@@ -69,6 +69,21 @@
       <input id="f-address" placeholder="Street, city, state, ZIP" autocomplete="street-address" />
       <p class="meta" style="margin:4px 0 0">We keep your name and address with the record of the sale. For a Massachusetts event, Massachusetts law requires us to keep sellers' names and addresses (M.G.L. c. 140, section 185E), so the address is required there. For events elsewhere it is optional.</p>
     </div>
+    <div>
+      <label for="f-hear">How did you hear about us?</label>
+      <select id="f-hear">
+        <option value="">Choose one (optional)</option>
+        <option>Google search</option>
+        <option>Facebook</option>
+        <option>Instagram</option>
+        <option>Threads</option>
+        <option>Meetup</option>
+        <option>Craigslist</option>
+        <option>A friend told me</option>
+        <option>Other</option>
+      </select>
+      <p class="meta" style="margin:4px 0 0">Optional. It helps us see where sellers find us, so we can put our effort in the right places.</p>
+    </div>
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
       <legend style="font-weight:700;font-size:.9rem;padding:0 6px">How the tickets reach the buyer</legend>
       <label for="f-delivery">Delivery method</label>
@@ -173,6 +188,7 @@ sellForm.addEventListener('submit', async (e) => {
         price: el('f-price').value,
         restrictions: el('f-restrictions').value,
         seller_postal_address: el('f-address').value || undefined,
+        hear_about: el('f-hear').value || undefined,
         fee_split: (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard',
         allow_price_drops: el('f-drops').checked,
         pocket_floor: el('f-pocket').value || undefined,

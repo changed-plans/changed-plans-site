@@ -7,7 +7,7 @@
  *         pocket_floor?, endgame_floor?, endgame_authorized?,
  *         allow_price_drops?,
  *         delivery_method?, wallet_delivery?, wallet_account_email?,
- *         payout_hold_ack?, seller_postal_address?, utm? }   (prices as dollar strings)
+ *         payout_hold_ack?, seller_postal_address?, hear_about?, utm? }   (prices as dollar strings)
  *
  * delivery_method 'directed_share' (or wallet_delivery
  * 'dcpa_ticket_wallet') selects the Colorado wallet flow described
@@ -167,6 +167,18 @@ exports.handler = async (event) => {
     return badRequest('For a Massachusetts event, we need your postal address: Massachusetts law (M.G.L. c. 140, section 185E) requires us to keep the names and addresses of sellers in our records.');
   }
 
+  // --- Seller source channel (2026-12-13) ------------------------------
+  // The Sell form asks how the seller heard about us. The field is
+  // optional and never required: the seller door gains no friction.
+  // The answer is stored on the listing, where the desk reads it to
+  // see which channel brought each seller. A non-empty value is kept
+  // as given (trimmed, whitespace-collapsed, capped), so a channel
+  // name the form does not list yet never loses data.
+  let sourceChannel = null;
+  if (b.hear_about != null && String(b.hear_about).trim() !== '') {
+    sourceChannel = String(b.hear_about).trim().replace(/\s+/g, ' ').slice(0, 120) || null;
+  }
+
   // --- Delivery method -------------------------------------------------
   // Standard listings transfer the ticket IN to the exchange before they
   // can be sold (Code #4). Colorado wallet venues (the DCPA Ticket
@@ -207,16 +219,16 @@ exports.handler = async (event) => {
          seats, qty, face_price_cents, price_cents, restrictions, status, transfer_status,
          initial_price_cents, pocket_floor_cents, endgame_floor_cents, endgame_authorized,
          price_drops_enabled, event_state, delivery_method, wallet_name, wallet_account_email,
-         seller_postal_address,
+         seller_postal_address, source_channel,
          fee_split_key, fee_buyer_bps, fee_seller_bps, partner_group,
          utm_source, utm_medium, utm_campaign, utm_content, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       id, seller.id, b.event_name.trim(), b.event_date, b.venue.trim(), b.location.trim(),
       (b.category || 'Concerts').trim(), b.seats.trim(), qty, faceCents, priceCents,
       b.restrictions.trim(), 'draft', 'not_transferred',
       priceCents, pocketFloorCents, endgameFloorCents, endgameAuthorized ? 1 : 0,
       dropsEnabled ? 1 : 0, eventState, deliveryMethod, walletName, walletAccountEmail,
-      sellerPostalAddress,
+      sellerPostalAddress, sourceChannel,
       feeSplit.key, feeSplit.buyerBps, feeSplit.sellerBps, groupSlug,
       utm.utm_source, utm.utm_medium, utm.utm_campaign, utm.utm_content, ts, ts
     );
