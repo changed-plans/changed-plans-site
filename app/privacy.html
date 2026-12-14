@@ -9,24 +9,39 @@
 <body>
 <header class="top"><nav class="nav">
   <a class="brand" href="/app/index.html">myplanschanged<em>.com</em></a>
-  <a href="/">Home</a>
-  <a href="/#browse">Browse</a>
-  <a href="/#venues">For Venues</a>
-  <a href="/#about">About</a>
   <a href="/app/index.html">Buy</a>
   <a href="/app/sell.html">Sell tickets</a>
-  <a href="/app/order.html">My order</a>
-  <a href="/app/dispute.html">Help / dispute</a>
-  <a href="/app/admin.html">Desk</a>
-  <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
-  <form class="signin" id="signin-form">
-    <input id="signin-email" type="email" placeholder="Email for sign-in link" required />
-    <button class="primary" type="submit">Sign in</button>
-  </form>
-  <span id="signin-out" class="micro"></span>
+  <a class="join-jump" href="#join-card">Sign in or join</a>
+  <span class="nav-more">
+    <a href="/">Home</a>
+    <a href="/#browse">Browse</a>
+    <a href="/#venues">For Venues</a>
+    <a href="/#about">About</a>
+    <a href="/app/order.html">My order</a>
+    <a href="/app/dispute.html">Help / dispute</a>
+    <a href="/app/admin.html">Desk</a>
+    <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
+  </span>
+  <div class="signin-wrap">
+    <form class="signin join-form" id="signin-form">
+      <input id="signin-email" class="join-email" type="email" placeholder="Your email" required />
+      <button class="primary" type="submit">Sign in or join</button>
+    </form>
+    <span class="signin-note">New here? This box creates your free account.</span>
+    <span id="signin-out" class="micro join-out"></span>
+  </div>
 </nav></header>
 
 <main class="wrap">
+  <section class="card join-card" id="join-card">
+    <h2 class="join-title">Sign in or join</h2>
+    <p class="join-body">Enter your email and we will send you a sign-in link. New here? This box creates your free account. We email you a link, and that is the whole sign up. No password, and nothing to remember.</p>
+    <form class="join-form join-card-form">
+      <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
+      <button class="primary join-btn" type="submit">Sign in or join</button>
+    </form>
+    <p class="join-out micro" role="status" aria-live="polite"></p>
+  </section>
   <h1>Privacy</h1>
   <p class="lead">We collect the least we can run an honest exchange on: an email address, the tickets, and the transaction. No ad trackers, no selling data, no dark patterns.</p>
   <p class="micro">Last updated: November 3, 2026.</p>

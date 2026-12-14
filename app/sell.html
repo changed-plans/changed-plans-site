@@ -9,28 +9,45 @@
 <body>
 <header class="top"><nav class="nav">
   <a class="brand" href="/app/index.html">myplanschanged<em>.com</em></a>
-  <a href="/">Home</a>
-  <a href="/#browse">Browse</a>
-  <a href="/#venues">For Venues</a>
-  <a href="/#about">About</a>
   <a href="/app/index.html">Buy</a>
   <a href="/app/sell.html" class="active">Sell tickets</a>
-  <a href="/app/order.html">My order</a>
-  <a href="/app/dispute.html">Help / dispute</a>
-  <a href="/app/admin.html">Desk</a>
-  <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
-  <form class="signin" id="signin-form">
-    <input id="signin-email" type="email" placeholder="Email for sign-in link" required />
-    <button class="primary" type="submit">Sign in</button>
-  </form>
-  <span id="signin-out" class="micro"></span>
+  <a class="join-jump" href="#join-card">Sign in or join</a>
+  <span class="nav-more">
+    <a href="/">Home</a>
+    <a href="/#browse">Browse</a>
+    <a href="/#venues">For Venues</a>
+    <a href="/#about">About</a>
+    <a href="/app/order.html">My order</a>
+    <a href="/app/dispute.html">Help / dispute</a>
+    <a href="/app/admin.html">Desk</a>
+    <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
+  </span>
+  <div class="signin-wrap">
+    <form class="signin join-form" id="signin-form">
+      <input id="signin-email" class="join-email" type="email" placeholder="Your email" required />
+      <button class="primary" type="submit">Sign in or join</button>
+    </form>
+    <span class="signin-note">New here? This box creates your free account.</span>
+    <span id="signin-out" class="micro join-out"></span>
+  </div>
 </nav></header>
 
 <main class="wrap">
   <h1>Plans changed? Pass it on.</h1>
-  <p class="lead">List at face value or less — never above. By default you receive 100% of your price when your ticket sells; the buyer pays the only fee. First, sign in (top right) so the listing is yours.</p>
+  <p class="lead">List at face value or less, never above. By default you receive 100% of your price when your ticket sells; the buyer pays the only fee. First, sign in with the box at the top of this page so the listing is yours.</p>
   <p class="pitchline">Your plans changed. Your ticket’s plans don’t have to.</p>
   <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.</div>
+
+  <section class="card join-card" id="join-card">
+    <h2 class="join-title">Step 1 of 2: sign in so the listing is yours</h2>
+    <p class="join-body">Enter your email and we will send you a sign-in link. Your account is created by this step if you are new, and then the listing form below is yours to submit.</p>
+    <p class="join-alert err" role="alert" hidden></p>
+    <form class="join-form join-card-form">
+      <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
+      <button class="primary join-btn" type="submit">Sign in or join</button>
+    </form>
+    <p class="join-out micro" role="status" aria-live="polite"></p>
+  </section>
 
   <form class="app card" id="sell-form">
     <div class="two">
@@ -166,11 +183,65 @@ stateSel.addEventListener('change', syncAddress);
 syncAddress();
 const sellForm = el('sell-form');
 const createBtn = sellForm.querySelector('button[type="submit"]');
+// Draft persistence: save entries as the seller types and restore
+// them on load, so the email-link round trip never costs the seller
+// the form they already filled in. The draft lives in localStorage
+// on this device only and is cleared once a listing is created.
+function collectSellDraft() {
+  const values = {};
+  for (const f of SELL_DRAFT_FIELDS) { const n = el(f); if (n) values[f] = n.value; }
+  for (const f of SELL_DRAFT_BOOLS) { const n = el(f); if (n) values[f] = n.checked; }
+  const radio = document.querySelector('input[name="fee-split"]:checked');
+  if (radio) values['fee-split'] = radio.value;
+  return values;
+}
+function restoreSellDraft() {
+  let raw = null;
+  try { raw = localStorage.getItem(SELL_DRAFT_KEY); } catch { /* storage unavailable */ }
+  const draft = parseSellDraft(raw);
+  for (const f of SELL_DRAFT_FIELDS) {
+    if (draft[f] !== undefined && el(f)) el(f).value = draft[f];
+  }
+  for (const f of SELL_DRAFT_BOOLS) {
+    if (draft[f] !== undefined && el(f)) el(f).checked = draft[f];
+  }
+  if (draft['fee-split']) {
+    const radio = document.querySelector(`input[name="fee-split"][value="${draft['fee-split']}"]`);
+    if (radio) radio.checked = true;
+  }
+  syncDelivery();
+  syncAddress();
+}
+sellForm.addEventListener('input', () => {
+  try { localStorage.setItem(SELL_DRAFT_KEY, serializeSellDraft(collectSellDraft())); } catch { /* best effort */ }
+});
+sellForm.addEventListener('change', () => {
+  try { localStorage.setItem(SELL_DRAFT_KEY, serializeSellDraft(collectSellDraft())); } catch { /* best effort */ }
+});
+restoreSellDraft();
 sellForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (createBtn.disabled) return;
-  createBtn.disabled = true;
   const out = el('sell-out');
+  // The account step lives at the top of this page now: a signed out
+  // seller is sent to that card, with their entries saved, instead of
+  // meeting a refusal under this button after filling in the form.
+  let meUser = null;
+  try { meUser = (await api('/api/auth/me')).user; } catch { meUser = null; }
+  if (!meUser) {
+    const card = el('join-card');
+    const alert = card ? card.querySelector('.join-alert') : null;
+    if (alert) {
+      alert.hidden = false;
+      alert.textContent = 'Sign in first, with the box at the top of this page, so the listing is yours. Your entries on this form are saved on this device, so nothing you typed is lost.';
+    }
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const emailInput = card ? card.querySelector('.join-email') : null;
+    if (emailInput) emailInput.focus({ preventScroll: true });
+    out.textContent = '';
+    return;
+  }
+  createBtn.disabled = true;
   out.textContent = 'Creating…';
   try {
     const data = await api('/api/listings', {
@@ -202,6 +273,7 @@ sellForm.addEventListener('submit', async (e) => {
       }),
     });
     out.innerHTML = `<p class="ok">Listing created — not live yet.</p><p>${data.next_step}</p><p class="micro">Listing ID: <code>${data.listing_id}</code></p>`;
+    try { localStorage.removeItem(SELL_DRAFT_KEY); } catch { /* best effort */ }
     sellForm.addEventListener('input', () => { createBtn.disabled = false; }, { once: true });
   } catch (err) { createBtn.disabled = false; showError(out, err); }
 });

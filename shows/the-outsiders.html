@@ -170,8 +170,32 @@
       });
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok) throw new Error(data.error || 'Registration failed.');
-      out.innerHTML = '<span class="ok">Registered. We will write to you when The Outsiders moves on the exchange.</span>';
+      var regEmail = document.getElementById('int-email').value;
+      var regSide = document.getElementById('int-side').value;
+      out.innerHTML = '<span class="ok">Registered. We will write to you when The Outsiders moves on the exchange.</span>'
+        + '<p class="meta" style="margin-top:10px">' + (regSide === 'sell'
+          ? 'You hold tickets you may not use. Create your free account now and your listing form will be waiting.'
+          : 'Want to be ready the moment seats appear? Create your free account now and the Buy button will go straight to payment.') + '</p>'
+        + '<button class="primary" type="button" id="int-join">Create my account</button><span id="int-join-out" style="margin-left:10px"></span>';
       form.reset();
+      document.getElementById('int-join').addEventListener('click', function () {
+        var btn = this;
+        var jout = document.getElementById('int-join-out');
+        btn.disabled = true;
+        btn.textContent = 'Sending your link...';
+        fetch('/api/auth/request-link', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: regEmail }),
+        }).then(function (r) {
+          if (!r.ok) throw new Error('Request failed');
+          out.innerHTML = '<span class="ok">Check your email for a sign-in link. That link finishes creating your account.</span>';
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = 'Create my account';
+          jout.innerHTML = '<span class="err">We could not send the link just now. Try again in a moment.</span>';
+        });
+      });
     } catch (err) {
       out.innerHTML = '<span class="err">' + err.message + '</span>';
     }

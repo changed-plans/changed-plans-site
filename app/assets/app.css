@@ -51,5 +51,26 @@ form.app textarea{min-height:90px}
 .fee-line{margin-top:22px;padding:13px 15px;background:var(--ink);color:var(--paper);border-radius:10px;font-weight:600}
 .signin{display:flex;gap:8px;align-items:center}
 .signin input{padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.signin-wrap{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.signin-note{font-size:.74rem;color:var(--muted)}
+.join-jump{display:none}
+.nav-more{display:contents}
+.join-card{margin-top:22px;background:color-mix(in srgb,var(--yellow) 16%,var(--card));border:1px solid color-mix(in srgb,var(--yellow) 65%,var(--line));border-radius:var(--radius);padding:22px}
+.join-card .join-title{margin:0 0 6px;font-size:1.25rem;letter-spacing:-.02em}
+.join-card .join-body{margin:0 0 12px;max-width:640px}
+.join-card-form{display:flex;gap:8px;flex-wrap:wrap}
+.join-card-form input{flex:1 1 220px;padding:11px;background:var(--paper);border:1px solid var(--line);color:var(--ink);border-radius:8px;font:inherit;min-height:44px}
+.join-btn{background:var(--yellow);color:#17243a;min-height:44px}
+.join-btn:hover{background:var(--yellow);filter:brightness(.95)}
+.buyer-strip{background:var(--yellow);color:#17243a;border:2px solid #17243a;box-shadow:6px 6px 0 var(--ink)}
+.buyer-strip .join-out{color:#17243a}
+@media(max-width:760px){
+  .nav{flex-wrap:wrap;gap:4px}
+  .nav a{display:inline-flex;align-items:center;min-height:44px;padding:10px 12px}
+  .nav .signin-wrap{display:none}
+  .join-jump{display:inline-flex;align-items:center;min-height:44px;background:var(--yellow);color:#17243a;padding:10px 14px;border-radius:9px;font-weight:700}
+  .nav-more{display:flex;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:2px}
+  .join-card-form button{min-height:44px}
+}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:22px;max-width:440px}
 code{font-family:"IBM Plex Mono",monospace;font-size:.85em}

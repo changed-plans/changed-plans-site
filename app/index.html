@@ -9,21 +9,27 @@
 <body>
 <header class="top"><nav class="nav">
   <a class="brand" href="/app/index.html">myplanschanged<em>.com</em></a>
-  <a href="/">Home</a>
-  <a href="/#browse">Browse</a>
-  <a href="/#venues">For Venues</a>
-  <a href="/#about">About</a>
   <a href="/app/index.html" class="active">Buy</a>
   <a href="/app/sell.html">Sell tickets</a>
-  <a href="/app/order.html">My order</a>
-  <a href="/app/dispute.html">Help / dispute</a>
-  <a href="/app/admin.html">Desk</a>
-  <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
-  <form class="signin" id="signin-form">
-    <input id="signin-email" type="email" placeholder="Email for sign-in link" required />
-    <button class="primary" type="submit">Sign in</button>
-  </form>
-  <span id="signin-out" class="micro"></span>
+  <a class="join-jump" href="#join-card">Sign in or join</a>
+  <span class="nav-more">
+    <a href="/">Home</a>
+    <a href="/#browse">Browse</a>
+    <a href="/#venues">For Venues</a>
+    <a href="/#about">About</a>
+    <a href="/app/order.html">My order</a>
+    <a href="/app/dispute.html">Help / dispute</a>
+    <a href="/app/admin.html">Desk</a>
+    <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
+  </span>
+  <div class="signin-wrap">
+    <form class="signin join-form" id="signin-form">
+      <input id="signin-email" class="join-email" type="email" placeholder="Your email" required />
+      <button class="primary" type="submit">Sign in or join</button>
+    </form>
+    <span class="signin-note">New here? This box creates your free account.</span>
+    <span id="signin-out" class="micro join-out"></span>
+  </div>
 </nav></header>
 
 <main class="wrap">
@@ -31,6 +37,15 @@
   <p class="lead">Every ticket here has already been transferred to Changed Plans and verified in our account — no speculative listings, nobody selling a ticket they don't have. That's commitment #4 of the Changed Plans Code.</p>
   <p class="pitchline">On Changed Plans, last-minute isn’t a penalty. It’s the whole point.</p>
   <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.</div>
+  <section class="join-card buyer-strip" id="join-card">
+    <p class="join-body"><strong>Buying takes an account, and the account is free.</strong> Enter your email and we will send you a sign-in link. New here? This box creates your free account. It takes under a minute, and after that the Buy button goes straight to payment.</p>
+    <form class="join-form join-card-form">
+      <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
+      <button class="primary join-btn" type="submit">Sign in or join</button>
+    </form>
+    <p class="join-out micro" role="status" aria-live="polite"></p>
+  </section>
+
   <div id="listings" class="grid"><p class="meta">Loading tickets…</p></div>
 </main>
 

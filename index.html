@@ -29,6 +29,7 @@
     *{box-sizing:border-box} html{scroll-behavior:smooth} body{margin:0;background:var(--paper);color:var(--ink);font-family:"DM Sans",sans-serif;line-height:1.5} button,input,select{font:inherit} button,a{touch-action:manipulation} a{color:inherit}
     .topbar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--paper) 92%,transparent);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
     .nav{max-width:1180px;margin:auto;padding:12px 22px;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.nav::-webkit-scrollbar{display:none}.nav>*{flex:0 0 auto}.nav>*:first-child{margin-left:auto}.nav button{border:0;background:transparent;color:var(--muted);padding:10px 13px;border-radius:9px;font-weight:600;cursor:pointer}.nav button:hover,.nav button.active{background:var(--card);color:var(--ink)}.nav .sell-nav{background:var(--ink);color:var(--paper);margin-left:8px}.nav .sell-nav:hover{background:var(--red);color:white}.nav a{color:var(--muted);padding:10px 13px;border-radius:9px;font-weight:600;text-decoration:none}.nav a:hover{background:var(--card);color:var(--ink)}
+    .nav-join{display:flex;gap:6px;align-items:center}.nav-join input{padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:150px;min-width:0}.nav-join button{background:var(--yellow);color:#17243a;border:0;font-weight:700;padding:10px 13px;border-radius:9px;cursor:pointer;min-height:40px;white-space:nowrap}
     main{overflow:hidden}.page{display:none}.page.active{display:block}.wrap{max-width:1180px;margin:auto;padding:0 24px}
     .hero{position:relative;padding:78px 0 64px}.hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:64px;align-items:center}.hero h1{font-size:clamp(3.3rem,7vw,6.8rem);line-height:.91;letter-spacing:-.065em;margin:0 0 28px;max-width:760px}.hero h1 em{font-style:normal;color:var(--red)}.lead{font-size:1.18rem;max-width:600px;color:var(--muted);margin:0 0 30px}.searchbar{background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);padding:9px;display:grid;grid-template-columns:1fr auto;gap:8px;border-radius:15px}.searchbar input{border:0;background:transparent;color:var(--ink);min-width:0;padding:11px 14px;outline:none}.primary{border:0;background:var(--red);color:white;font-weight:700;padding:13px 20px;border-radius:10px;cursor:pointer}.primary:hover{background:var(--red-dark)}.secondary{border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;padding:12px 18px;border-radius:10px;cursor:pointer}.app-doors{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}.app-doors a{text-decoration:none;display:inline-block}
     .micro{font-family:"IBM Plex Mono",monospace;font-size:.75rem;letter-spacing:.02em;color:var(--muted)}
@@ -70,6 +71,11 @@
       <button data-go="sell" class="sell-nav">Sell tickets</button>
       <a href="/app/">Buy tickets</a>
       <a href="https://www.facebook.com/61595669126024" target="_blank" rel="noopener">Facebook</a>
+      <form class="join-form nav-join">
+        <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
+        <button type="submit">Sign in or join</button>
+      </form>
+      <span class="join-out micro" role="status" aria-live="polite"></span>
     </nav>
   </header>
   <main>
@@ -109,7 +115,7 @@
             <input type="hidden" name="form-name" value="founding-list" />
             <label class="hp" aria-hidden="true">Leave this field empty<input type="text" name="_honey" tabindex="-1" autocomplete="off" /></label>
             <h3>Join the founding list. First sale free.</h3>
-            <p>Be first to hear when real listings open, and get personal help when it’s your turn to sell.</p>
+            <p>The marketplace is open now. Join for first word of new listings, and get personal help when it is your turn to sell.</p>
             <div class="founding-fields"><label class="hp" for="foundingEmail">Email</label><input id="foundingEmail" name="email" type="email" autocomplete="email" required aria-label="Email address" placeholder="you@example.com" /><button class="primary" type="submit">Join the list</button></div>
             <p id="foundingStatus" class="inline-status" role="status" aria-live="polite" hidden></p>
           </form>
@@ -140,7 +146,6 @@
         <div class="wrap">
           <div class="section-head"><h2>Someone else can still go.</h2><button class="secondary" data-go="browse">Browse all listings</button></div>
           <div id="liveFeature"></div>
-          <div class="notice"><strong>Preview marketplace:</strong> the listings below are fictional samples that show how the public marketplace could feel.</div>
           <div id="featuredGrid" class="listing-grid"></div>
         </div>
       </section>
@@ -148,7 +153,7 @@
         <div class="wrap"><div class="section-head"><h2>Change the plan,<br>not the experience.</h2><p>Turn an unused ticket into someone else’s good night out!</p></div><div class="steps">
           <div class="step"><span class="num">01</span><h3>List it</h3><p>Add the event, seats and your price. Face-value venue? We’ll make that clear.</p></div>
           <div class="step"><span class="num">02</span><h3>Sell it</h3><p>A nearby fan finds your listing and checks out with a clear fee breakdown.</p></div>
-          <div class="step"><span class="num">03</span><h3>Get paid</h3><p>In the future marketplace, payment would release after a verified ticket transfer.</p></div>
+          <div class="step"><span class="num">03</span><h3>Get paid</h3><p>Payment releases after a verified ticket transfer.</p></div>
         </div></div>
       </section>
       <section class="concierge">
@@ -249,7 +254,7 @@
     </div>
 
     <div id="browse" class="page">
-      <div class="wrap browse-head"><p class="micro">MARKETPLACE</p><h2>Find your next plan.</h2><p class="lead">Start with the clearly marked live listing, followed by fictional samples that demonstrate the marketplace experience.</p></div>
+      <div class="wrap browse-head"><p class="micro">MARKETPLACE</p><h2>Find your next plan.</h2><p class="lead">Every listing here is real: the tickets are held and verified before they can be bought.</p></div>
       <div class="wrap">
         <div class="filter-panel">
           <div class="field search-field"><label for="filterSearch">Event, venue or location</label><input id="filterSearch" type="search" placeholder="Try ‘opera house’" /></div>
@@ -259,10 +264,10 @@
           <div class="field toggle-wrap"><button id="faceToggle" class="toggle-btn" aria-pressed="false">Face-value only</button></div>
           <div class="field"><label for="maxPrice">Max price per ticket</label><select id="maxPrice"><option value="999">Any price</option><option value="50">$50</option><option value="100">$100</option><option value="150">$150</option></select></div>
         </div>
-        <div class="results-row"><strong id="resultCount">13 listings</strong><span class="micro">PRICES PER TICKET</span></div>
+        <div class="results-row"><strong id="resultCount">0 listings</strong><span class="micro">PRICES PER TICKET</span></div>
         <div id="browseGrid" class="listing-grid"></div>
       </div>
-      <section class="founding" style="margin-top:44px"><div class="wrap founding-layout"><div><p class="micro" style="color:var(--yellow)">NEVER MISS A SEAT</p><h2 style="font-size:clamp(2rem,4vw,3.4rem)">New seats go fast. Get first word.</h2><p class="founding-copy">Last-minute listings can be gone in hours. Join the founding list and we’ll email you when new real listings open. Or follow along on <a href="https://www.facebook.com/61595669126024" target="_blank" rel="noopener" style="color:var(--yellow);font-weight:700">Facebook</a> for the latest seats as they post.</p></div><div><button class="primary" data-go="home" data-home-scroll="founding" style="font-size:1.05rem;padding:16px 22px">Join the founding list</button><p style="color:color-mix(in srgb,var(--paper) 72%,transparent);margin:14px 0 0">First to hear about new listings, and your first transaction is free when it’s your turn to sell.</p></div></div></section>
+      <section class="founding" style="margin-top:44px"><div class="wrap founding-layout"><div><p class="micro" style="color:var(--yellow)">NEVER MISS A SEAT</p><h2 style="font-size:clamp(2rem,4vw,3.4rem)">New seats go fast. Get first word.</h2><p class="founding-copy">Last-minute listings can be gone in hours. Join the founding list and we’ll email you as new listings open. Or follow along on <a href="https://www.facebook.com/61595669126024" target="_blank" rel="noopener" style="color:var(--yellow);font-weight:700">Facebook</a> for the latest seats as they post.</p></div><div><button class="primary" data-go="home" data-home-scroll="founding" style="font-size:1.05rem;padding:16px 22px">Join the founding list</button><p style="color:color-mix(in srgb,var(--paper) 72%,transparent);margin:14px 0 0">First to hear about new listings, and your first transaction is free when it’s your turn to sell.</p></div></div></section>
       <section id="venuesBrowse" class="venue wrap"><div><p class="micro" style="color:#5c4110">FOR VENUES</p><h2>Your official fan exchange.</h2><p>Help patrons find a new fan when life intervenes, without compromising your no-upsell policy.</p></div><div class="venue-card"><strong>Built for the long tail</strong><p>Historic theaters, community arts centers, local music rooms and festivals deserve resale tools too.</p><button class="secondary" data-go="home" data-home-scroll="venues">Explore the model</button></div></section>
     </div>
 
@@ -287,7 +292,7 @@
           <div class="wide"><button class="primary full" type="submit">Ask the founder to help sell these</button></div>
           <p id="sellStatus" class="inline-status wide" role="status" aria-live="polite" hidden></p>
         </div></form>
-        <aside class="form-note"><h3>Selling here comes with a person.</h3><p>Scott, the founder, helps you price it, list it, find the fans, and complete the handoff, and you’re paid once the transfer is confirmed, in full under the standard split.</p><h3>Founding-member benefit</h3><p><strong>Your first transaction is free.</strong> The usual 14% service fee is waived while we help our earliest users get started.</p><h3>Still an early marketplace</h3><p>Browsing remains a public concept preview. Tickets are not automatically published and no payment is taken on this page.</p></aside>
+        <aside class="form-note"><h3>Selling here comes with a person.</h3><p>Scott, the founder, helps you price it, list it, find the fans, and complete the handoff, and you’re paid once the transfer is confirmed, in full under the standard split.</p><h3>Founding-member benefit</h3><p><strong>Your first transaction is free.</strong> The usual 14% service fee is waived while we help our earliest users get started.</p><h3>The marketplace is live</h3><p>Tickets are not automatically published and no payment is taken on this page. The desk verifies every ticket before a listing opens.</p></aside>
       </div></div>
     </div>
 
@@ -319,32 +324,20 @@
   </main>
 
   <dialog id="demoDialog"><div class="modal" id="modalContent"></div></dialog>
-  <footer><div class="wrap footer-row"><span>Plans changed? Pass it on.</span><span>Live listings are clearly marked · Sample listings are fictional</span><a href="https://www.facebook.com/61595669126024" target="_blank" rel="noopener">Follow on Facebook</a><a href="#venues" data-go="home" data-home-scroll="venues">For venues</a><a href="#code" data-go="home" data-home-scroll="code">Our Code</a><a href="#about" data-go="about">About</a></div></footer>
+  <footer><div class="wrap footer-row"><span>Plans changed? Pass it on.</span><span>Every listing is held and verified before it can be bought</span><a href="https://www.facebook.com/61595669126024" target="_blank" rel="noopener">Follow on Facebook</a><a href="#venues" data-go="home" data-home-scroll="venues">For venues</a><a href="#code" data-go="home" data-home-scroll="code">Our Code</a><a href="#about" data-go="about">About</a></div></footer>
 <script>
 (function(){
   var listings=[
     {id:1001,title:'Mannheim Steamroller',category:'Concerts',venue:'Buell Theatre',location:'Denver, CO',date:'Fri, Dec 18 · Time TBD',dateGroup:'weekend',price:75,qty:2,seats:'Orchestra C, Row J, Seats 8-9',facePrice:100,real:true,note:'Tickets are held in the seller\'s DCPA Ticket Wallet and delivered by wallet share to the buyer after purchase; the buyer accepts the share in their own DCPA Ticket Wallet account. The seller\'s payout is held until after the performance, because a wallet share can be taken back until the ticket is used. Entry is by mobile ticket in the DCPA Ticket Wallet only.'},
-    {id:1,title:'Harbor Folk: The Pine & River Duo',category:'Theater & Arts',venue:'Harbor Light Opera House',location:'Clayton, NY',date:'Today · 7:30 PM',dateGroup:'today',price:42,qty:2,seats:'Orchestra, Row F · Seats 8 and 9',face:true,seller:'Mara K.',rating:'5.0 · 8 exchanges',note:'A warm acoustic set inside a restored waterfront opera house.'},
-    {id:2,title:'Seaside Hockey Club vs. Harbor Wolves',category:'Sports',venue:'North Shore Ice Center',location:'Boston, MA',date:'Today · 7:00 PM',dateGroup:'today',price:68,qty:2,seats:'Section 118 · Row 12',face:false,seller:'Jamie R.',rating:'4.9 · 14 exchanges',note:'Great view of the attacking end for two periods.'},
-    {id:3,title:'Maya Reed & The Night Lines',category:'Concerts',venue:'The Lantern Room',location:'San Diego, CA',date:'Tomorrow · 8:00 PM',dateGroup:'weekend',price:54,qty:2,seats:'General admission',face:true,seller:'Theo P.',rating:'New seller',note:'Indie soul in a small room. Mobile transfer.'},
-    {id:4,title:'Twelfth Night',category:'Theater & Arts',venue:'Civic Repertory Stage',location:'Chicago, IL',date:'Sat · 7:30 PM',dateGroup:'weekend',price:75,qty:2,seats:'Mezzanine · Row C',face:true,seller:'Nina S.',rating:'4.8 · 6 exchanges',note:'A lively new staging with an original score.'},
-    {id:5,title:'Sunset Food & Sound Festival',category:'Festivals',venue:'Waterfront Commons',location:'Austin, TX',date:'Sat · 12:00 PM',dateGroup:'weekend',price:95,qty:2,seats:'Saturday day passes',face:false,seller:'Eli M.',rating:'5.0 · 3 exchanges',note:'Single-day entry with all music stages included.'},
-    {id:6,title:'City FC vs. Union Athletic',category:'Sports',venue:'Crescent Stadium',location:'Portland, OR',date:'Sun · 4:30 PM',dateGroup:'weekend',price:61,qty:4,seats:'Section 208 · Row G',face:false,seller:'Cal D.',rating:'4.9 · 11 exchanges',note:'Four seats together near midfield.'},
-    {id:7,title:'The Satellites: Late Show',category:'Concerts',venue:'Atlas Hall',location:'Denver, CO',date:'Sun · 9:00 PM',dateGroup:'weekend',price:88,qty:2,seats:'Floor · GA',face:false,seller:'Kira A.',rating:'4.7 · 5 exchanges',note:'Doors at 8. Digital tickets ready to transfer.'},
-    {id:8,title:'Laugh Lines Comedy Showcase',category:'Theater & Arts',venue:'Juniper Arts House',location:'Santa Fe, NM',date:'Tue · 8:00 PM',dateGroup:'later',price:36,qty:2,seats:'Table 14 · Seats 1 and 2',face:true,seller:'Rosa V.',rating:'5.0 · 4 exchanges',note:'Six comics, one intimate room.'},
-    {id:9,title:'Autumn Makers Festival',category:'Festivals',venue:'Old Mill Yard',location:'Burlington, VT',date:'Next Fri · 3:00 PM',dateGroup:'later',price:28,qty:3,seats:'Friday entry',face:true,seller:'Sam L.',rating:'4.9 · 9 exchanges',note:'Craft, food and live music; rain or shine.'},
-    {id:10,title:'Women’s Pro Basketball: Waves vs. Comets',category:'Sports',venue:'Bayfront Arena',location:'San Francisco, CA',date:'Next Fri · 7:30 PM',dateGroup:'later',price:112,qty:2,seats:'Lower bowl · Row H',face:false,seller:'Alex B.',rating:'5.0 · 17 exchanges',note:'Center-court sightline, aisle seats.'},
-    {id:11,title:'Brass on the Green',category:'Concerts',venue:'Riverside Pavilion',location:'New Orleans, LA',date:'Next Sat · 6:00 PM',dateGroup:'later',price:47,qty:2,seats:'Lawn · GA',face:true,seller:'Drew C.',rating:'4.8 · 12 exchanges',note:'Outdoor brass showcase; gates open at 5.'},
-    {id:12,title:'Mountain Light Weekend',category:'Festivals',venue:'Summit Meadow',location:'Boise, ID',date:'Next Sat · 10:00 AM',dateGroup:'later',price:145,qty:2,seats:'Two-day passes',face:false,seller:'Avery T.',rating:'New seller',note:'Music, outdoor film and food for the full weekend.'}
   ];
   var activeListing=null,faceOnly=false,returnPage='browse',serviceFeeRate=.14;
   function slugCat(c){return c==='Sports'?'sports':c==='Concerts'?'concerts':c==='Festivals'?'festivals':'theater'}
   function listingCard(x){return '<article class="listing'+(x.real?' live-card':'')+'" role="button" tabindex="0" data-id="'+x.id+'" aria-label="View '+x.title+'"><div class="listing-art '+slugCat(x.category)+'">'+(x.real?'<span class="live-badge">LIVE LISTING</span>':'')+'<span class="category-label">'+x.category+'</span></div><div class="listing-body">'+(x.real?'<p class="micro" style="color:var(--red-dark);margin:0 0 8px">REAL TICKETS AVAILABLE NOW</p>':x.face?'<span class="badge">Face value</span>':'')+'<h3>'+x.title+'</h3><p class="meta">'+x.date+'</p><p class="meta">'+x.venue+' · '+x.location+'</p><div class="listing-foot"><span class="meta">'+x.qty+' ticket'+(x.qty>1?'s':'')+'</span><span class="price"><strong>$'+x.price+'</strong><small>each'+(x.real&&x.facePrice?' · $'+x.facePrice+' face':'')+'</small></span></div></div></article>'}
   function bindCards(root){root.querySelectorAll('.listing').forEach(function(el){var open=function(){showDetail(Number(el.dataset.id))};el.addEventListener('click',open);el.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}})})}
   function liveFeatureCard(x){return '<article class="live-feature"><div class="live-art"><span class="live-badge">LIVE LISTING</span><p class="micro" style="color:white;margin-top:16px">REAL TICKETS AVAILABLE NOW</p><h3>'+x.title+'</h3><p>'+x.date+' · '+x.venue+', '+x.location+'</p></div><div class="live-body"><div class="live-details"><strong>'+x.qty+' tickets · '+x.seats+'</strong><span>'+x.note+'</span>'+(x.parking?'<span>'+x.parking+'</span>':'')+'</div><div><p class="live-price"><strong>$'+x.price+'</strong> each'+(x.facePrice?' <s>$'+x.facePrice+' face value</s>':'')+'</p><a class=\"primary live-contact full\" href=\"/app/\">Buy these tickets on the marketplace</a></div></div></article>'}
-  function renderLiveFeature(){var feats=listings.filter(function(item){return item.real}),el=document.getElementById('liveFeature');el.innerHTML=feats.map(liveFeatureCard).join('')}
-  function renderFeatured(){var el=document.getElementById('featuredGrid'),samples=listings.filter(function(x){return !x.real}).slice(0,6);el.innerHTML=samples.map(listingCard).join('');bindCards(el)}
-  function renderBrowse(){var q=document.getElementById('filterSearch').value.toLowerCase(),cat=document.getElementById('filterCategory').value,loc=document.getElementById('filterLocation').value,dg=document.getElementById('filterDate').value,max=Number(document.getElementById('maxPrice').value);var results=listings.filter(function(x){return(!q||(x.title+' '+x.venue+' '+x.location).toLowerCase().includes(q))&&(cat==='All categories'||x.category===cat)&&(loc==='All locations'||x.location===loc)&&(dg==='all'||x.dateGroup===dg)&&x.price<=max&&(!faceOnly||x.face)});var grid=document.getElementById('browseGrid');grid.innerHTML=results.length?results.map(listingCard).join(''):'<div class="empty"><strong>No sample listings match those filters.</strong><br>Try widening your search.</div>';document.getElementById('resultCount').textContent=results.length+' listing'+(results.length===1?'':'s');bindCards(grid)}
+  function renderLiveFeature(){var feats=listings.filter(function(item){return item.real}),el=document.getElementById('liveFeature');el.innerHTML=feats.slice(0,1).map(liveFeatureCard).join('')}
+  function renderFeatured(){var el=document.getElementById('featuredGrid'),rest=listings.filter(function(x){return x.real}).slice(1);el.innerHTML=rest.length?rest.map(listingCard).join(''):(listings.some(function(x){return x.real})?'':'<div class="empty"><strong>No verified tickets right now.</strong><br>When a fan lists, the tickets appear here only after we hold and verify them.</div>');bindCards(el)}
+  function renderBrowse(){var q=document.getElementById('filterSearch').value.toLowerCase(),cat=document.getElementById('filterCategory').value,loc=document.getElementById('filterLocation').value,dg=document.getElementById('filterDate').value,max=Number(document.getElementById('maxPrice').value);var results=listings.filter(function(x){return(!q||(x.title+' '+x.venue+' '+x.location).toLowerCase().includes(q))&&(cat==='All categories'||x.category===cat)&&(loc==='All locations'||x.location===loc)&&(dg==='all'||x.dateGroup===dg)&&x.price<=max&&(!faceOnly||x.face)});var grid=document.getElementById('browseGrid');grid.innerHTML=results.length?results.map(listingCard).join(''):'<div class="empty"><strong>No listings match those filters.</strong><br>Try widening your search.</div>';document.getElementById('resultCount').textContent=results.length+' listing'+(results.length===1?'':'s');bindCards(grid)}
   function go(id){document.querySelectorAll('.page').forEach(function(p){p.classList.toggle('active',p.id===id)});document.querySelectorAll('.nav button[data-go]').forEach(function(b){b.classList.toggle('active',b.dataset.go===id)});window.scrollTo(0,0);if(id==='browse')renderBrowse()}
   document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(e){e.preventDefault();go(b.dataset.go);if(b.dataset.homeScroll)setTimeout(function(){document.getElementById(b.dataset.homeScroll).scrollIntoView({behavior:'smooth'})},20)})});
   document.querySelectorAll('[data-scroll]').forEach(function(b){b.addEventListener('click',function(){go('home');setTimeout(function(){document.getElementById(b.dataset.scroll).scrollIntoView({behavior:'smooth'})},20)})});
@@ -352,22 +345,30 @@
   function searchFromHero(){document.getElementById('filterSearch').value=document.getElementById('heroSearch').value;go('browse')}
   document.getElementById('heroSearchBtn').addEventListener('click',searchFromHero);document.getElementById('heroSearch').addEventListener('keydown',function(e){if(e.key==='Enter')searchFromHero()});
   ['filterSearch','filterCategory','filterLocation','filterDate','maxPrice'].forEach(function(id){document.getElementById(id).addEventListener(id==='filterSearch'?'input':'change',renderBrowse)});document.getElementById('faceToggle').addEventListener('click',function(){faceOnly=!faceOnly;this.classList.toggle('on',faceOnly);this.setAttribute('aria-pressed',faceOnly);renderBrowse()});
-  function showDetail(id){activeListing=listings.find(function(x){return x.id===id});if(!activeListing)return;var x=activeListing,fee=(x.price*serviceFeeRate).toFixed(2),total=(x.price*(1+serviceFeeRate)*x.qty).toFixed(2),checkout=x.real?'<aside><div class="checkout-card"><span class="live-badge">LIVE LISTING</span><h3 style="margin-top:16px">Real tickets available now</h3><div class="qty-row"><span>$'+x.price+' × '+x.qty+' tickets</span><strong>$'+(x.price*x.qty).toFixed(2)+'</strong></div>'+(x.facePrice?'<div class="fee-row"><span>Face value</span><span><s>$'+x.facePrice+' each</s></span></div>':'')+(x.parking?'<div class="fee-row"><span>Parking</span><span>'+x.parking+'</span></div>':'')+'<a class=\"primary live-contact full\" href=\"/app/\">Buy these tickets on the marketplace</a><p class="demo-flag">Held and verified under the myplanschanged.com Code. Your money is not released until the transfer is confirmed.</p></div></aside>':'<aside><div class="checkout-card"><h3>'+x.qty+' tickets</h3><div class="qty-row"><span>$'+x.price+' × '+x.qty+'</span><strong>$'+(x.price*x.qty).toFixed(2)+'</strong></div><div class="fee-row"><span>14% service fee <small>(site-owner configurable · includes secure payment processing)</small></span><span>$'+(fee*x.qty).toFixed(2)+'</span></div><div class="total-row"><span>Demo total</span><span>$'+total+'</span></div><button class="primary full" id="checkoutBtn">Continue to demo checkout</button><p class="demo-flag">Preview only · no payment will be taken</p><div class="seller"><span class="micro">SELLER</span><strong>'+x.seller+'</strong><span class="meta">'+x.rating+'</span></div></div></aside>';document.getElementById('detailContent').innerHTML='<div class="detail-grid"><div class="detail-main"><div class="detail-art listing-art '+slugCat(x.category)+'">'+(x.real?'<span class="live-badge">LIVE LISTING</span>':'')+'<span class="category-label">'+x.category+'</span></div>'+(x.real?'<p class="micro" style="color:var(--red-dark)">REAL TICKETS AVAILABLE NOW</p>':x.face?'<p><span class="badge">Face-value listing</span></p>':'')+'<h2>'+x.title+'</h2><p class="lead">'+x.note+'</p><div class="info-lines"><div class="info-line"><span>When</span><strong>'+x.date+'</strong></div><div class="info-line"><span>Where</span><strong>'+x.venue+' · '+x.location+'</strong></div><div class="info-line"><span>Tickets</span><strong>'+x.qty+' · '+x.seats+'</strong></div>'+(x.real&&x.parking?'<div class="info-line"><span>Parking</span><strong>'+x.parking+'</strong></div>':'')+'</div></div>'+checkout+'</div>';returnPage=document.getElementById('browse').classList.contains('active')?'browse':'home';go('detail');if(!x.real)document.getElementById('checkoutBtn').addEventListener('click',openCheckout)}
+  function showDetail(id){activeListing=listings.find(function(x){return x.id===id});if(!activeListing)return;var x=activeListing,checkout='<aside><div class="checkout-card"><span class="live-badge">LIVE LISTING</span><h3 style="margin-top:16px">Real tickets available now</h3><div class="qty-row"><span>$'+x.price+' × '+x.qty+' tickets</span><strong>$'+(x.price*x.qty).toFixed(2)+'</strong></div>'+(x.facePrice?'<div class="fee-row"><span>Face value</span><span><s>$'+x.facePrice+' each</s></span></div>':'')+(x.parking?'<div class="fee-row"><span>Parking</span><span>'+x.parking+'</span></div>':'')+'<a class=\"primary live-contact full\" href=\"/app/\">Buy these tickets on the marketplace</a><p class="demo-flag">Held and verified under the myplanschanged.com Code. Your money is not released until the transfer is confirmed.</p></div></aside>';document.getElementById('detailContent').innerHTML='<div class="detail-grid"><div class="detail-main"><div class="detail-art listing-art '+slugCat(x.category)+'"><span class="live-badge">LIVE LISTING</span><span class="category-label">'+x.category+'</span></div><p class="micro" style="color:var(--red-dark)">REAL TICKETS AVAILABLE NOW</p><h2>'+x.title+'</h2><p class="lead">'+x.note+'</p><div class="info-lines"><div class="info-line"><span>When</span><strong>'+x.date+'</strong></div><div class="info-line"><span>Where</span><strong>'+x.venue+' · '+x.location+'</strong></div><div class="info-line"><span>Tickets</span><strong>'+x.qty+' · '+x.seats+'</strong></div>'+(x.parking?'<div class="info-line"><span>Parking</span><strong>'+x.parking+'</strong></div>':'')+'</div></div>'+checkout+'</div>';returnPage=document.getElementById('browse').classList.contains('active')?'browse':'home';go('detail')}
   document.getElementById('backBrowse').addEventListener('click',function(){go(returnPage)});
   var dialog=document.getElementById('demoDialog'),modal=document.getElementById('modalContent');
-  function openCheckout(){var x=activeListing,total=(x.price*(1+serviceFeeRate)*x.qty).toFixed(2);modal.innerHTML='<button class="close-x" aria-label="Close">×</button><p class="micro">DEMO CHECKOUT</p><h2>Review your order</h2><p><strong>'+x.title+'</strong><br><span class="meta">'+x.date+' · '+x.venue+'</span></p><div class="qty-row"><span>Tickets</span><span>$'+(x.price*x.qty).toFixed(2)+'</span></div><div class="fee-row"><span>14% service fee <small>(site-owner configurable · includes secure payment processing)</small></span><span>$'+(x.price*serviceFeeRate*x.qty).toFixed(2)+'</span></div><div class="total-row"><span>Total</span><span>$'+total+'</span></div><div class="notice"><strong>Demo only:</strong> no ticket will transfer and no money will move.</div><button class="primary full" id="confirmDemo">Complete demo checkout</button>';dialog.showModal();modal.querySelector('.close-x').onclick=function(){dialog.close()};document.getElementById('confirmDemo').onclick=showConfirmation}
-  function showConfirmation(){modal.innerHTML='<div class="confirmation"><div class="mark">✓</div><p class="micro">DEMO COMPLETE</p><h2>That’s how a second chance would begin.</h2><p>No order was placed, no ticket was transferred and no payment was made.</p><button class="primary full" id="doneDemo">Back to listings</button></div>';document.getElementById('doneDemo').onclick=function(){dialog.close();go('browse')}}
   dialog.addEventListener('click',function(e){if(e.target===dialog)dialog.close()});
-  function submitRelay(form,status,successMessage){
+  function submitRelay(form,status,onSuccess){
     form.addEventListener('submit',function(e){
       e.preventDefault();
+      var emailInput=form.querySelector('input[type="email"]'),email=emailInput?emailInput.value:'';
       var button=form.querySelector('button[type="submit"]'),original=button.textContent;
       button.disabled=true;button.textContent='Sending…';status.hidden=false;status.textContent='Sending your details…';
-      fetch(form.action,{method:'POST',body:new URLSearchParams(new FormData(form)),headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'}}).then(function(response){if(!response.ok)throw new Error('Relay request failed');form.reset();status.textContent=successMessage}).catch(function(){status.innerHTML='We couldn’t send this automatically. <a class="relay-fallback" href="mailto:scott@myplanschanged.com">Email the founder directly</a> and we’ll take it from there.'}).finally(function(){button.disabled=false;button.textContent=original});
+      fetch(form.action,{method:'POST',body:new URLSearchParams(new FormData(form)),headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'application/json'}}).then(function(response){if(!response.ok)throw new Error('Relay request failed');form.reset();onSuccess(status,email)}).catch(function(){status.innerHTML='We couldn’t send this automatically. <a class="relay-fallback" href="mailto:scott@myplanschanged.com">Email the founder directly</a> and we’ll take it from there.'}).finally(function(){button.disabled=false;button.textContent=original});
     });
   }
-  submitRelay(document.getElementById('foundingForm'),document.getElementById('foundingStatus'),'You’re on the founding list. We’ll be in touch as the first real listings open.');
-  submitRelay(document.getElementById('sellForm'),document.getElementById('sellStatus'),'Thanks. We’ll personally be in touch shortly to help with your sale.');
+  submitRelay(document.getElementById('foundingForm'),document.getElementById('foundingStatus'),function(status,email){
+    status.innerHTML='You’re on the founding list, and the marketplace is open now. Create your free account today and you are ready the moment you have tickets to pass on. <button class="primary" type="button" id="foundingJoin" style="margin-left:8px">Create my account</button>';
+    document.getElementById('foundingJoin').addEventListener('click',function(){
+      var btn=this;btn.disabled=true;btn.textContent='Sending your link…';
+      fetch('/api/auth/request-link',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:email})}).then(function(r){if(!r.ok)throw new Error('Request failed');status.innerHTML='Check your email for a sign-in link. That link finishes creating your account.'}).catch(function(){btn.disabled=false;btn.textContent='Create my account';status.innerHTML='We could not send the link just now. Use the sign in or join box at the top of this page and we will email it from there.'});
+    });
+  });
+  submitRelay(document.getElementById('sellForm'),document.getElementById('sellStatus'),function(status,email){
+    try{localStorage.setItem('mpc_prefill_email',email)}catch(err){}
+    status.innerHTML='Thanks. We will personally be in touch shortly to help with your sale. Want it moving today? Create your free account and list the tickets now, and we will pick it up from there. <a class="primary" href="/app/sell.html" style="display:inline-block;text-decoration:none;margin-left:8px">List my tickets now</a>';
+  });
   document.getElementById('venueInterest').addEventListener('click',function(){modal.innerHTML='<button class="close-x" aria-label="Close">×</button><p class="micro">VENUE PARTNERSHIP CONCEPT</p><h2>Start with a fair exchange.</h2><p>A participating venue could direct patrons here when plans change, set face-value resale rules, and let verified fans handle the exchange.</p><p class="notice">This preview does not collect inquiries yet. The next public version can add a real venue contact path.</p><button class="secondary full" id="closeVenue">Got it</button>';dialog.showModal();modal.querySelector('.close-x').onclick=function(){dialog.close()};document.getElementById('closeVenue').onclick=function(){dialog.close()}});
   var locations=Array.from(new Set(listings.map(function(x){return x.location}))).sort();document.getElementById('filterLocation').innerHTML='<option>All locations</option>'+locations.map(function(x){return '<option>'+x+'</option>'}).join('');renderLiveFeature();renderFeatured();renderBrowse();
   // Deep links from the app header: the app pages send visitors here
@@ -377,6 +378,38 @@
   var startHash=location.hash.replace('#','');
   if(startHash==='browse'||startHash==='about'||startHash==='sell')go(startHash);
   else if(startHash==='venues'||startHash==='code'||startHash==='founding')setTimeout(function(){var t=document.getElementById(startHash);if(t)t.scrollIntoView({behavior:'smooth'})},30);
+})();
+</script>
+
+<script>
+(function () {
+  // The shared sign in or join component: every .join-form on this
+  // page posts to /api/auth/request-link, which creates the account
+  // for a new visitor and signs in a returning one.
+  document.querySelectorAll('form.join-form').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var out = form.parentElement.querySelector('.join-out');
+      var email = form.querySelector('.join-email').value;
+      if (out) out.textContent = 'Sending your link...';
+      fetch('/api/auth/request-link', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: email }),
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (!r.ok) throw new Error(d.error || 'Request failed');
+          return d;
+        });
+      }).then(function (d) {
+        if (out) out.innerHTML = d.dev_link
+          ? 'Local dev link (in production this is emailed): <a href="' + d.dev_link + '">sign in</a>'
+          : 'Check your email for a sign-in link.';
+      }).catch(function (err) {
+        if (out) out.textContent = err.message;
+      });
+    });
+  });
 })();
 </script>
   <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
