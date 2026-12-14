@@ -121,3 +121,63 @@ button.bw-middle-btn:hover{background:#ffd97a}
   background:var(--card);color:var(--ink);border:1px solid var(--line);
 }
 .demo-seats button.on{background:var(--bw-navy);color:#fff;border-color:var(--bw-navy)}
+
+/* The demo's move history: the last few moves of the haggle in
+   plain words, under the status line, so no counter is invisible. */
+.bw-moves{
+  border:1px solid var(--line);border-radius:10px;
+  background:color-mix(in srgb, var(--bw-yellow) 8%, var(--card));
+  padding:10px 14px;margin:12px 0;
+}
+.bw-moves p{margin:0 0 4px;font-weight:700}
+.bw-moves ul{margin:0;padding-left:18px}
+.bw-moves li{margin:2px 0;font-size:.92rem}
+
+/* Demo compact mode (audit finding 20, 2026-12-14): these rules
+   apply only while the demo is active (startDemo puts demo-mode on
+   the body), so no other page and no live window changes. The demo
+   is shown on Zoom calls: the header shrinks to one short row, the
+   sign-up card and intro copy step aside, and the tracks shorten,
+   so both haggle columns plus the status and move messages fit a
+   laptop screen without scrolling. */
+body.demo-mode .nav{flex-wrap:nowrap;padding:6px 22px;gap:2px;overflow:hidden}
+body.demo-mode .nav a{padding:5px 9px;white-space:nowrap}
+body.demo-mode .nav .nav-more{display:none}
+body.demo-mode .nav .signin-wrap{display:none}
+body.demo-mode .join-card{display:none}
+body.demo-mode .wrap{padding-top:8px}
+/* The demo bar already titles the page in demo mode; the big
+   heading and intro copy step aside so the window owns the screen. */
+body.demo-mode h1{display:none}
+body.demo-mode .lead{display:none}
+body.demo-mode .fee-line{margin-top:6px;padding:6px 10px;font-size:.88rem}
+body.demo-mode #demo-bar .notice{margin:6px 0;padding:7px 10px;font-size:.8rem;line-height:1.25}
+body.demo-mode #demo-bar .micro{display:none}
+body.demo-mode .demo-seats{margin:0 0 6px}
+body.demo-mode .demo-seats button{padding:5px}
+body.demo-mode #bw-main{margin-top:6px !important;padding:10px 14px}
+body.demo-mode #bw-main h3{font-size:1.05rem;margin:4px 0}
+body.demo-mode #bw-main>p.meta,body.demo-mode #bw-main .meta{font-size:.82rem}
+body.demo-mode #bw-main .restrictions{font-size:.8rem;margin:6px 0;padding:7px 10px}
+body.demo-mode .bw-demo-row{display:flex;gap:12px;align-items:flex-start}
+body.demo-mode .bw-demo-main{flex:1.4}
+body.demo-mode .bw-demo-main .bw-status{margin-top:8px}
+body.demo-mode .bw-demo-row .bw-moves{flex:1}
+body.demo-mode .bw-listing-line{font-size:.85rem}
+body.demo-mode .bw-cols{margin-top:8px;gap:12px}
+body.demo-mode .bw-col{padding:8px 10px}
+body.demo-mode .bw-col .who{font-size:.95rem}
+body.demo-mode .bw-col .price{font-size:1.2rem;margin:1px 0}
+body.demo-mode .bw-col .sub{font-size:.78rem;margin-top:2px}
+body.demo-mode .bw-track{height:80px;margin:6px 4px 2px}
+body.demo-mode .bw-readout{font-size:.9rem;min-height:2.2em;margin-top:2px}
+body.demo-mode .bw-btnpair{margin-top:6px}
+body.demo-mode .bw-btnpair button{min-height:40px;padding:8px 4px}
+body.demo-mode .bw-under{margin-top:8px}
+body.demo-mode .bw-under .bw-middle-btn{min-height:40px;padding:8px 18px}
+body.demo-mode .bw-status{margin:8px 0;padding:8px 11px;font-size:.92rem}
+body.demo-mode .bw-moves{margin:8px 0;padding:8px 12px}
+body.demo-mode .bw-moves li{font-size:.88rem}
+body.demo-mode .bw-locked{margin:8px 0;padding:10px}
+body.demo-mode .bw-floorpanel{margin:10px 0;padding:10px 12px}
+body.demo-mode .bw-floorpanel .meta{font-size:.85rem}
