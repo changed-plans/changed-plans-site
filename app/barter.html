@@ -82,6 +82,8 @@
   let dirty = false;         // I have moved my slider since the last sync
   let pollTimer = null;
   let modalAction = null;    // when set, the popup's Yes runs this instead of the accept flow
+  let fieldDrafts = {};      // demo: unsaved text in the panel inputs, kept across re-renders
+  const sliderBySeat = { buyer: null, seller: null }; // demo: each seat's own slider position
 
   const dollars = (cents) => Math.round(cents / 100);
   const moneyD = (d) => '$' + d.toLocaleString('en-US');
@@ -105,40 +107,136 @@
   const DEMO_FACE = 10000, DEMO_ASK = 9000, DEMO_QTY = 2;
   const DEMO_BOT_FLOOR = 6000;   // the simulated seller's walk-away, per ticket
   const DEMO_BOT_CEILING = 8000; // the simulated buyer's walk-away, per ticket
+  // Demo endgame fuse: an endgame floor the viewer sets takes effect
+  // this long after they set it, so the step-down can actually be seen
+  // working inside a demo. The panel states the moment it lands.
+  const DEMO_ENDGAME_DELAY_MS = 10 * 60 * 1000;
   let sim = null;
 
   function demoAllIn(perTicketCents) {
-    const total = perTicketCents * DEMO_QTY;
-    return total + Math.round(total * 1400 / 10000);
+    // The demo is the viewer's first transaction, so the buyer fee is
+    // waived in every all-in figure the demo shows or compares
+    // (audit finding 14).
+    return perTicketCents * DEMO_QTY;
   }
 
-  function newSim() {
+  // The offer clock, mirroring offerClock/offerTtlMs in
+  // _lib/barter.js: five minutes far out, two inside the last hour,
+  // one after the start. The TTL is fixed when an offer is made.
+  function demoOfferTtlMs(nowMs) {
+    const msLeft = sim.eventMs - nowMs;
+    if (msLeft > 60 * 60 * 1000) return 5 * 60 * 1000;
+    if (msLeft > 0) return 2 * 60 * 1000;
+    return 60 * 1000;
+  }
+  function demoOfferClock() {
+    const ttl = demoOfferTtlMs(Date.now());
+    const minutes = Math.round(ttl / 60000);
     return {
-      role: 'buyer',
-      status: 'open', // open | confirm_pending | locked
-      eventMs: Date.now() + 30 * 60 * 60 * 1000,
-      sellerMark: DEMO_ASK, buyerMark: null,
-      offer: { cents: DEMO_ASK, by: 'seller' }, // the ask stands at creation
-      turn: 'buyer',
-      accepted: null, // { cents, offerBy }
-      lockedCents: null,
-      sellerFloor: DEMO_BOT_FLOOR, sellerEndgame: null, floorTouched: true,
-      ceiling: null, stepCents: 500, armed: false,
-      buyerEmail: '',
-      botTimer: null,
+      ttl_seconds: ttl / 1000,
+      stage: ttl === 5 * 60 * 1000 ? 'far' : (ttl === 2 * 60 * 1000 ? 'near' : 'live'),
+      text: `Offers last ${minutes} minute${minutes === 1 ? '' : 's'} now`,
     };
   }
 
+  function recordMove(text) {
+    sim.moves.push(text);
+    if (sim.moves.length > 12) sim.moves = sim.moves.slice(-12);
+  }
+
+  function newSim() {
+    const now = Date.now();
+    const s = {
+      role: 'buyer',
+      status: 'open', // open | confirm_pending | locked
+      eventMs: now + 30 * 60 * 60 * 1000,
+      sellerMark: DEMO_ASK, buyerMark: null,
+      offer: { cents: DEMO_ASK, by: 'seller', byViewer: false }, // the ask stands at creation
+      offerExpiresAt: null, // stamped just below, once sim exists
+      turn: 'buyer',
+      accepted: null, // { cents, offerBy, acceptedBy }
+      lockedCents: null,
+      // The simulated seller's walk-away and the viewer's own floor
+      // are separate numbers (audit finding 6): the bot's floor
+      // governs the bot alone and is never shown as the viewer's.
+      botFloor: DEMO_BOT_FLOOR,
+      viewerFloor: null, viewerEndgame: null, viewerEndgameStartsAt: null,
+      endgameAnnounced: false,
+      ceiling: null, stepCents: 500, armed: false,
+      buyerEmail: '', buyerPhone: '',
+      botTimer: null, lockTimer: null,
+      moves: [],
+    };
+    sim = s;
+    s.offerExpiresAt = now + demoOfferTtlMs(now);
+    recordMove(`The seller is asking ${moneyD(DEMO_ASK / 100)} per ticket.`);
+    return s;
+  }
+
+  // Place an offer in the sim: set the side's mark, stamp its expiry
+  // from the offer clock, and pass the turn to the other side.
+  function demoSetOffer(cents, by, byViewer) {
+    if (by === 'seller') sim.sellerMark = cents; else sim.buyerMark = cents;
+    sim.offer = { cents, by, byViewer: !!byViewer };
+    sim.offerExpiresAt = Date.now() + demoOfferTtlMs(Date.now());
+    sim.turn = by === 'seller' ? 'buyer' : 'seller';
+  }
+
+  // The viewer's own effective floor (seller seat only): the pocket
+  // floor, stepping down to the endgame floor once its moment lands.
+  function demoEffectiveFloor() {
+    if (!sim || sim.viewerFloor == null) return { cents: null, kind: null };
+    if (sim.viewerEndgame != null && sim.viewerEndgameStartsAt != null &&
+        Date.now() >= sim.viewerEndgameStartsAt) {
+      return { cents: sim.viewerEndgame, kind: 'endgame' };
+    }
+    return { cents: sim.viewerFloor, kind: 'pocket' };
+  }
+
+  // Lazy settling, mirroring settle() in _lib/barter.js: an offer
+  // whose clock ran out lapses (and a half-finished acceptance with
+  // it), and the turn stays with the side that was due to answer.
+  // Also announces the endgame floor the moment it takes effect.
+  function demoSettle() {
+    if (!sim) return;
+    const now = Date.now();
+    if (sim.viewerEndgame != null && sim.viewerEndgameStartsAt != null &&
+        !sim.endgameAnnounced && now >= sim.viewerEndgameStartsAt) {
+      sim.endgameAnnounced = true;
+      recordMove(`Your endgame floor of ${moneyD(sim.viewerEndgame / 100)} per ticket is in effect now.`);
+    }
+    if ((sim.status === 'open' || sim.status === 'confirm_pending') &&
+        sim.offer && sim.offerExpiresAt != null && now >= sim.offerExpiresAt) {
+      const lapsed = sim.offer;
+      const wasConfirm = sim.status === 'confirm_pending';
+      sim.offer = null;
+      sim.offerExpiresAt = null;
+      sim.accepted = null;
+      sim.status = 'open';
+      sim.turn = lapsed.by === 'seller' ? 'buyer' : 'seller';
+      recordMove(lapsed.byViewer
+        ? `Your offer of ${moneyD(lapsed.cents / 100)} per ticket lapsed unanswered.`
+        : `The ${lapsed.by}'s offer of ${moneyD(lapsed.cents / 100)} per ticket lapsed unanswered.`);
+      if (wasConfirm) recordMove('The half-finished acceptance lapsed with it. The haggle goes on.');
+    }
+  }
+
   function demoView() {
+    demoSettle();
     const role = sim.role;
     const standing = (sim.status !== 'locked' && sim.offer) ? sim.offer : null;
-    const floor = sim.sellerFloor;
+    // The floor in this view is the VIEWER's own, and only exists in
+    // the seller seat: the bot's walk-away never crosses the wire.
+    const effFloor = demoEffectiveFloor();
+    const floor = role === 'seller' ? effFloor.cents : null;
     const belowFloor = role === 'seller' && floor != null && !!standing &&
       standing.by === 'buyer' && standing.cents < floor;
-    // Meet in the middle, mirroring midpointFor in _lib/barter.js:
-    // whole-dollar midpoint of the two marks, the odd dollar resolved
-    // in the viewing side's favor, clamped at the seller's floor on
-    // the seller's screen only.
+    // Meet in the middle: ONE whole-dollar midpoint, the same number
+    // computed for both seats (audit finding 9). The odd dollar
+    // resolves down, for everyone; the real window resolves it per
+    // viewer, which is exactly what made the two demo screens
+    // disagree. On the seller's screen only, the midpoint is clamped
+    // at the seller's own floor, as in the real window.
     let middle = null;
     if (sim.status === 'open') {
       const sM = sim.sellerMark != null ? sim.sellerMark : DEMO_ASK;
@@ -146,9 +244,7 @@
       const canMove = standing ? standing.by !== role : sim.turn === role;
       if (bM != null && sM !== bM && canMove) {
         const totalD = Math.round(sM / 100) + Math.round(bM / 100);
-        const midD = totalD % 2 === 0 ? totalD / 2
-          : (role === 'seller' ? (totalD - 1) / 2 : (totalD + 1) / 2);
-        let cents = midD * 100;
+        let cents = Math.floor(totalD / 2) * 100;
         let kind = 'midpoint';
         if (role === 'seller' && floor != null && cents < floor) { cents = floor; kind = 'floor'; }
         middle = {
@@ -184,8 +280,13 @@
         ended: false,
         ms_until_start: sim.eventMs - Date.now(),
       },
-      offer_clock: { text: 'Offers last 5 minutes now', ttl_seconds: 300, stage: 'far' },
+      offer_clock: demoOfferClock(),
       middle,
+      // Demo-only extras the shared render reads when present: each
+      // side's last mark (so the other column keeps its memory,
+      // finding 12) and the recent move history (finding 0).
+      demo_marks: { seller: sim.sellerMark, buyer: sim.buyerMark },
+      moves: sim.moves.slice(-3),
       ...(role === 'buyer' ? {
         mandate: {
           ceiling_allin_cents: sim.ceiling,
@@ -197,18 +298,23 @@
       standing_offer: standing ? {
         per_ticket_cents: standing.cents,
         by: standing.by,
-        expires_at: null,
-        seconds_left: null,
+        expires_at: sim.offerExpiresAt != null ? new Date(sim.offerExpiresAt).toISOString() : null,
+        seconds_left: sim.offerExpiresAt != null
+          ? Math.max(0, Math.round((sim.offerExpiresAt - Date.now()) / 1000)) : null,
         ...(role === 'seller' ? { below_floor: belowFloor } : {}),
       } : null,
-      ...(role === 'seller' && (floor != null || sim.sellerEndgame != null || sim.floorTouched) ? {
+      // The seller seat always carries the floor block in the demo,
+      // set or not, so the viewer can set a floor of their own. It is
+      // built from the viewer's floors alone (finding 6).
+      ...(role === 'seller' ? {
         floor: {
-          per_ticket_cents: floor,
-          kind: 'pocket',
-          pocket_per_ticket_cents: floor,
-          endgame_per_ticket_cents: sim.sellerEndgame,
-          endgame_starts_at: null,
-          endgame_active: false,
+          per_ticket_cents: effFloor.cents,
+          kind: effFloor.kind,
+          pocket_per_ticket_cents: sim.viewerFloor,
+          endgame_per_ticket_cents: sim.viewerEndgame,
+          endgame_starts_at: sim.viewerEndgameStartsAt != null
+            ? new Date(sim.viewerEndgameStartsAt).toISOString() : null,
+          endgame_active: effFloor.kind === 'endgame',
         },
       } : {}),
       accepted: sim.status === 'confirm_pending' && sim.accepted ? {
@@ -224,8 +330,12 @@
         can_offer: sim.status === 'open' && !mine && (standing != null || sim.turn === role),
         can_accept: theirs && !belowFloor,
         email_on_file: role === 'seller' ? true : !!sim.buyerEmail,
+        phone_on_file: role === 'buyer' ? !!sim.buyerPhone : false,
+        phone: role === 'buyer' ? (sim.buyerPhone || null) : null,
       },
-      fees: { buyer_bps: 1400, seller_bps: 0, total_bps: 1400, first_transaction: false, standing_figures: null, ask_figures: null },
+      // The demo is the viewer's first transaction, so the waiver
+      // applies to every figure on the page (finding 14).
+      fees: { buyer_bps: 1400, seller_bps: 0, total_bps: 1400, first_transaction: true, standing_figures: null, ask_figures: null },
       fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.',
     };
   }
@@ -244,35 +354,37 @@
     // The bot accepts the viewer's standing offer. The price is not
     // locked yet: the two-yes rule means the viewer confirms next,
     // and the page renders that confirm block from this state.
-    sim.accepted = { cents: sim.offer.cents, offerBy: sim.offer.by };
+    const bot = demoBotSide();
+    recordMove(`The ${bot} accepted your offer of ${moneyD(sim.offer.cents / 100)} per ticket.`);
+    sim.accepted = { cents: sim.offer.cents, offerBy: sim.offer.by, acceptedBy: bot };
     sim.status = 'confirm_pending';
   }
 
   function demoBotAct() {
     if (!sim || sim.status !== 'open') return;
+    demoSettle();
+    if (sim.status !== 'open') return;
     const bot = demoBotSide();
     const standing = sim.offer;
     if (standing && standing.by === bot) return; // waiting on the viewer
     if (standing && standing.by !== bot) {
       const x = standing.cents;
       if (bot === 'seller') {
-        const floor = sim.sellerFloor != null ? sim.sellerFloor : DEMO_BOT_FLOOR;
+        const floor = sim.botFloor;
         const mark = sim.sellerMark != null ? sim.sellerMark : DEMO_ASK;
         if (x >= floor && x >= mark - 1200) return demoBotAccept();
         const counter = Math.max(floor, Math.ceil((mark + x) / 200) * 100);
         if (counter <= x) return demoBotAccept();
-        sim.sellerMark = counter;
-        sim.offer = { cents: counter, by: 'seller' };
-        sim.turn = sim.role;
+        demoSetOffer(counter, 'seller', false);
+        recordMove(`The seller countered at ${moneyD(counter / 100)} per ticket.`);
         if (sim.armed) demoScheduleMandate();
       } else {
         const mark = sim.buyerMark != null ? sim.buyerMark : 5000;
         if (x <= DEMO_BOT_CEILING && x <= mark + 1200) return demoBotAccept();
         const counter = Math.min(DEMO_BOT_CEILING, Math.floor((mark + x) / 200) * 100);
         if (counter >= x) return demoBotAccept();
-        sim.buyerMark = counter;
-        sim.offer = { cents: counter, by: 'buyer' };
-        sim.turn = sim.role;
+        demoSetOffer(counter, 'buyer', false);
+        recordMove(`The buyer countered at ${moneyD(counter / 100)} per ticket.`);
       }
       return;
     }
@@ -281,14 +393,14 @@
     // its current mark (its opening mark the first time).
     if (bot === 'seller') {
       const mark = sim.sellerMark != null ? sim.sellerMark : DEMO_ASK;
-      sim.offer = { cents: mark, by: 'seller' };
+      demoSetOffer(mark, 'seller', false);
+      recordMove(`The seller offered ${moneyD(mark / 100)} per ticket.`);
       if (sim.armed) demoScheduleMandate();
     } else {
       const mark = sim.buyerMark != null ? sim.buyerMark : 5500;
-      sim.buyerMark = mark;
-      sim.offer = { cents: mark, by: 'buyer' };
+      demoSetOffer(mark, 'buyer', false);
+      recordMove(`The buyer offered ${moneyD(mark / 100)} per ticket.`);
     }
-    sim.turn = sim.role;
   }
 
   // The buyer's mandate, demo edition: while the viewer sits in the
@@ -303,14 +415,22 @@
     if (demoAllIn(standing.cents) <= sim.ceiling) {
       sim.lockedCents = standing.cents;
       sim.status = 'locked';
+      recordMove(`Automatic buying took the seller's offer of ${moneyD(standing.cents / 100)} per ticket: it fits your ceiling. The price is locked.`);
       return;
     }
-    let candidate = (sim.buyerMark != null ? sim.buyerMark : 4000) + sim.stepCents;
+    // The first automatic counter starts from the buyer's own mark,
+    // or from $0 when they have not offered yet (the real window's
+    // maybeAutoCounter does the same), never from an invented mark
+    // (audit finding 17). One step up, capped at the ceiling and at
+    // the seller's standing price.
+    const base = sim.buyerMark != null ? sim.buyerMark : 0;
+    if (base > 0 && standing.cents <= base) return; // the buyer is already ahead
+    let candidate = base + sim.stepCents;
     while (candidate > 0 && demoAllIn(candidate) > sim.ceiling) candidate -= 100;
-    if (candidate <= (sim.buyerMark || 0)) return;
-    sim.buyerMark = candidate;
-    sim.offer = { cents: candidate, by: 'buyer' };
-    sim.turn = 'seller';
+    if (candidate > standing.cents) candidate = standing.cents;
+    if (candidate <= base || candidate <= 0) return;
+    demoSetOffer(candidate, 'buyer', true);
+    recordMove(`Automatic buying countered at ${moneyD(candidate / 100)} per ticket.`);
     demoScheduleBot();
   }
 
@@ -318,24 +438,31 @@
     const action = path.split('/').pop();
     if (options.method === 'POST') {
       const body = JSON.parse(options.body || '{}');
+      demoSettle();
       if (action === 'offer') {
         if (sim.status === 'open') {
           const cents = Math.max(0, Math.min(DEMO_FACE, body.price_cents || 0));
-          if (sim.role === 'seller') sim.sellerMark = cents; else sim.buyerMark = cents;
-          sim.offer = { cents, by: sim.role };
-          sim.turn = demoBotSide();
+          demoSetOffer(cents, sim.role, true);
+          recordMove(`You offered ${moneyD(cents / 100)} per ticket.`);
           demoScheduleBot();
         }
       } else if (action === 'accept') {
         if (sim.status === 'open' && sim.offer && sim.offer.by !== sim.role) {
-          sim.accepted = { cents: sim.offer.cents, offerBy: sim.offer.by };
+          recordMove(`You accepted the ${sim.offer.by}'s offer of ${moneyD(sim.offer.cents / 100)} per ticket.`);
+          sim.accepted = { cents: sim.offer.cents, offerBy: sim.offer.by, acceptedBy: sim.role };
           sim.status = 'confirm_pending';
-          // The bot offered, so the bot's confirming yes lands shortly.
-          if (sim.botTimer) clearTimeout(sim.botTimer);
-          sim.botTimer = setTimeout(() => {
-            if (sim && sim.status === 'confirm_pending') {
+          // The bot offered, so the bot's confirming yes lands
+          // shortly. It rides its own timer (lockTimer), which a
+          // seat switch or a later bot schedule can never clear:
+          // a pending confirmation must always be able to land
+          // (audit finding 1).
+          if (sim.lockTimer) clearTimeout(sim.lockTimer);
+          sim.lockTimer = setTimeout(() => {
+            if (sim && sim.status === 'confirm_pending' && sim.accepted) {
+              sim.lockTimer = null;
               sim.lockedCents = sim.accepted.cents;
               sim.status = 'locked';
+              recordMove(`The ${sim.accepted.offerBy} confirmed. The price is locked at ${moneyD(sim.accepted.cents / 100)} per ticket.`);
             }
           }, 2600);
         }
@@ -344,27 +471,66 @@
           if (body.confirm) {
             sim.lockedCents = sim.accepted.cents;
             sim.status = 'locked';
+            recordMove(`You confirmed. The price is locked at ${moneyD(sim.accepted.cents / 100)} per ticket.`);
           } else {
             // The accepted offer lapses; the haggle goes on and the
-            // move passes to the simulated side.
+            // move passes to the simulated side, whose re-offer is
+            // its answer to the viewer's no.
             sim.status = 'open';
             sim.accepted = null;
             sim.offer = null;
+            sim.offerExpiresAt = null;
             sim.turn = demoBotSide();
+            recordMove('You let the accepted offer lapse. The haggle goes on.');
             demoScheduleBot(2400);
           }
         }
       } else if (action === 'floor') {
-        sim.sellerFloor = body.floor_cents;
-        sim.sellerEndgame = body.endgame_floor_cents;
-        sim.floorTouched = true;
+        // The floor panel belongs to the seller seat, so this sets
+        // the VIEWER's floors, never the bot's walk-away (finding 6).
+        sim.viewerFloor = body.floor_cents != null ? body.floor_cents : null;
+        const newEndgame = body.endgame_floor_cents != null ? body.endgame_floor_cents : null;
+        if (newEndgame !== sim.viewerEndgame) {
+          sim.viewerEndgame = newEndgame;
+          sim.viewerEndgameStartsAt = newEndgame != null ? Date.now() + DEMO_ENDGAME_DELAY_MS : null;
+          sim.endgameAnnounced = false;
+        }
+        if (sim.viewerFloor == null) {
+          sim.viewerEndgame = null;
+          sim.viewerEndgameStartsAt = null;
+        }
+        // Raising the floor voids a standing buyer offer below the
+        // new floor, exactly as the panel copy promises (finding 7).
+        const eff = demoEffectiveFloor().cents;
+        if (sim.status === 'open' && sim.offer && sim.offer.by === 'buyer' &&
+            eff != null && sim.offer.cents < eff) {
+          const voided = sim.offer;
+          sim.offer = null;
+          sim.offerExpiresAt = null;
+          sim.turn = 'buyer';
+          recordMove(`You set your floor at ${moneyD(eff / 100)} per ticket, so the buyer's standing offer of ${moneyD(voided.cents / 100)} per ticket lapsed: it sat below the new floor.`);
+        } else if (sim.viewerFloor == null) {
+          recordMove('You cleared your floors.');
+        } else {
+          recordMove(`You set your floor at ${moneyD(sim.viewerFloor / 100)} per ticket.`);
+        }
       } else if (action === 'ceiling') {
-        sim.ceiling = body.ceiling_allin_cents;
-        sim.stepCents = body.step_cents || 500;
-        sim.armed = !!body.armed && body.ceiling_allin_cents != null;
+        // Mirror the real endpoint: change only the keys the caller
+        // actually sent, so pausing preserves the ceiling and the
+        // step (audit finding 8).
+        const has = (k) => Object.prototype.hasOwnProperty.call(body, k);
+        if (has('ceiling_allin_cents')) sim.ceiling = body.ceiling_allin_cents;
+        if (has('step_cents') && body.step_cents) sim.stepCents = body.step_cents;
+        if (has('armed')) sim.armed = !!body.armed && sim.ceiling != null;
         if (sim.armed) demoScheduleMandate();
       } else if (action === 'identify') {
-        sim.buyerEmail = body.email || '';
+        // Demo only: the phone is kept in page state for the text
+        // alerts option. No text is sent and nothing leaves the page.
+        if (Object.prototype.hasOwnProperty.call(body, 'phone')) {
+          sim.buyerPhone = String(body.phone || '').trim();
+        } else {
+          sim.buyerEmail = body.email || '';
+        }
       }
     }
     return demoView();
@@ -378,25 +544,54 @@
     s.className = sim.role === 'seller' ? 'on' : '';
   }
 
+  // Where a seat's slider rests when the viewer has not placed it
+  // themselves: on their own standing offer or last mark. A cold
+  // buyer does NOT open at the seller's full ask (finding 19): with
+  // no mark of their own they start halfway to face, the track's own
+  // mid tick.
+  function demoSliderDefault(view) {
+    if (view.status === 'locked' && view.locked) return dollars(view.locked.per_ticket_cents);
+    if (view.standing_offer && view.standing_offer.by === view.role) {
+      return dollars(view.standing_offer.per_ticket_cents);
+    }
+    if (view.role === 'buyer') {
+      if (sim && sim.buyerMark != null) return dollars(sim.buyerMark);
+      return Math.floor(dollars(view.listing.face_per_ticket_cents) / 2);
+    }
+    if (sim && sim.sellerMark != null) return dollars(sim.sellerMark);
+    return dollars(view.listing.asking_per_ticket_cents);
+  }
+
   function demoSetSeat(role) {
-    if (!sim) return;
+    if (!sim || role === sim.role) return;
+    // Keep this seat's slider where the viewer left it (finding 13).
+    if (myDollars !== null) sliderBySeat[sim.role] = myDollars;
+    // Switching seats never moves the simulated side (finding 0):
+    // any bot move still pending from the viewer's last action is
+    // cancelled, and nothing new is scheduled. A confirming yes
+    // already scheduled by an acceptance (lockTimer) is not a bot
+    // move; it belongs to a bargain already struck, so it is left
+    // to land (finding 1).
+    if (sim.botTimer) { clearTimeout(sim.botTimer); sim.botTimer = null; }
     sim.role = role;
-    dirty = false;
     demoSeatButtons();
-    // Recompute the slider the way a first load does, then render
-    // from the new seat. If the move now belongs to the simulated
-    // side, it takes it.
     S = demoView();
-    myDollars = (S.status === 'locked' && S.locked)
-      ? dollars(S.locked.per_ticket_cents)
-      : (S.standing_offer && S.standing_offer.by === S.role)
-        ? dollars(S.standing_offer.per_ticket_cents)
-        : dollars(S.listing.asking_per_ticket_cents);
+    const fallback = demoSliderDefault(S);
+    if (sliderBySeat[role] !== null) {
+      myDollars = sliderBySeat[role];
+      dirty = myDollars !== fallback;
+    } else {
+      myDollars = fallback;
+      dirty = false;
+    }
     render();
-    demoScheduleBot(1200);
   }
 
   async function startDemo() {
+    // Compact header and page chrome for the demo alone, so the
+    // whole window fits a laptop screen on a call (finding 20). The
+    // rules live in barter.css under body.demo-mode.
+    document.body.classList.add('demo-mode');
     let user = null;
     try {
       const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
@@ -404,6 +599,9 @@
       user = d && d.user;
     } catch { /* unreachable auth reads as signed out */ }
     if (!user) {
+      // Signed out, the compact demo chrome steps back off: the
+      // header sign-in form it hides is the way in from here.
+      document.body.classList.remove('demo-mode');
       main.innerHTML = '<h3>Barter demo</h3><p>The demo is for signed-in fans right now. Sign in with the form in the header, then open this page again, and you can haggle with a simulated buyer and seller from either seat.</p>';
       return;
     }
@@ -448,7 +646,58 @@
     return `The show starts in ${span}. There is no early cutoff here: the window stays open right up to the show and into it.`;
   }
 
+  // Demo status copy. The shared statusText() describes the window
+  // from sim.role alone, which in the demo misattributes the
+  // simulated side's moves to the viewer the moment they switch
+  // seats (audit finding 2). The demo knows who actually made each
+  // offer (byViewer), so it speaks from that instead, and it always
+  // says which seat holds a pending confirming yes (finding 1).
+  function demoStatusText() {
+    const so = S.standing_offer;
+    if (S.status === 'confirm_pending' && S.accepted && sim.accepted) {
+      const p = moneyD(dollars(S.accepted.per_ticket_cents));
+      const offerSide = sim.accepted.offerBy;
+      const accepter = sim.accepted.acceptedBy || (offerSide === 'buyer' ? 'seller' : 'buyer');
+      if (S.accepted.waiting_on_you) {
+        return `The ${accepter} accepted the offer of ${p} per ticket. One more yes from this seat locks the price in.`;
+      }
+      return `The offer of ${p} per ticket was accepted. The confirming yes belongs to the ${offerSide} seat, so switch to the ${offerSide === 'buyer' ? 'Buyer' : 'Seller'} seat to answer it.`;
+    }
+    if (!so) return 'No offer is on the table right now. The next move belongs to ' + (S.you.can_offer ? 'you.' : 'the other side.');
+    const p = moneyD(dollars(so.per_ticket_cents));
+    const left = so.seconds_left === null ? '' : ` It stands for ${Math.floor(so.seconds_left / 60)}:${String(so.seconds_left % 60).padStart(2, '0')} more.`;
+    if (so.by === S.role) {
+      if (sim.offer && sim.offer.byViewer) return `Your offer of ${p} per ticket is on the table.${left}`;
+      return `The simulated ${so.by} offered ${p} per ticket, and the offer is still on the table.${left} You are viewing from the ${so.by} seat; switch seats to answer it as the other side.`;
+    }
+    if (S.role === 'seller' && so.below_floor) {
+      return `The buyer has offered ${p} per ticket.${left} That is below your floor, so you cannot accept it. Slide your mark to counter it, or lower your floor to take it.`;
+    }
+    return (so.by === 'seller'
+      ? `The seller is at ${p} per ticket.`
+      : `The buyer has offered ${p} per ticket.`) + left + ' You can accept it, or slide your mark and counter.';
+  }
+
+  function demoHintText() {
+    if (!S.you.can_offer && !S.you.can_accept) {
+      if (S.standing_offer && S.standing_offer.by === S.role) {
+        return sim.offer && sim.offer.byViewer
+          ? 'Your offer is on the table. It stands for five minutes, and then it lapses if the other side has not answered.'
+          : 'That offer was made by the simulated side. Switch to the other seat to answer it.';
+      }
+      return 'Waiting for the other side to move.';
+    }
+    if (S.role === 'seller' && S.standing_offer && S.standing_offer.below_floor) {
+      return 'That offer sits below your floor. Slide your mark and click Offer to counter it, or lower your floor in your floor panel to take it.';
+    }
+    if (S.you.can_offer && S.standing_offer && S.standing_offer.by !== S.role) {
+      return 'Slide your mark and click Offer to counter, or click Accept to take their price.';
+    }
+    return 'Slide your mark to the price per ticket that works for you, then click Offer.';
+  }
+
   function statusText() {
+    if (DEMO && sim) return demoStatusText();
     const so = S.standing_offer;
     if (S.status === 'confirm_pending' && S.accepted) {
       const p = moneyD(dollars(S.accepted.per_ticket_cents));
@@ -481,6 +730,13 @@
     } else if (so && so.by === side) {
       markDollars = dollars(so.per_ticket_cents);
       markLabel = moneyD(markDollars);
+    } else if (DEMO && S.demo_marks && S.demo_marks[side] != null) {
+      // Demo: the other side's column keeps their last mark after
+      // you counter, instead of forgetting it (audit finding 12).
+      // The real view never carries demo_marks, so this is inert
+      // outside the demo.
+      markDollars = dollars(S.demo_marks[side]);
+      markLabel = moneyD(markDollars) + (side === 'seller' && S.demo_marks[side] === S.listing.asking_per_ticket_cents ? ' ask' : '');
     } else if (side === 'seller') {
       markDollars = dollars(S.listing.asking_per_ticket_cents);
       markLabel = moneyD(markDollars) + ' ask';
@@ -559,6 +815,14 @@
 
   function render() {
     if (!S) return;
+    // Demo: remember which panel input held the focus before the
+    // card is rebuilt, so the restore below can put the viewer back
+    // where they were typing (audit finding 3).
+    let demoFocusId = null;
+    if (DEMO && document.activeElement && document.activeElement.id &&
+        ['ceiling-input', 'floor-input', 'endgame-input', 'buyer-email', 'buyer-phone'].includes(document.activeElement.id)) {
+      demoFocusId = document.activeElement.id;
+    }
     if (S.status === 'closed' || S.performance.ended) {
       main.innerHTML = `<h3>${S.listing.event_name}</h3>
         <p class="meta">${new Date(S.listing.event_date).toLocaleString()} · ${S.listing.venue} · ${S.listing.seats}</p>
@@ -598,15 +862,27 @@
         '</p>' +
         (S.locked.checkout_url ? `<div class="bw-actions"><a class="btn" href="${S.locked.checkout_url}">Continue to checkout</a></div>` : '') +
         '</div>';
+      if (DEMO) {
+        // The demo has no checkout to continue to, so it says plainly
+        // what would happen next instead of dead-ending at the lock
+        // (audit finding 11).
+        afterCols += `<div class="bw-locked"><p style="margin:0"><strong>Demo complete.</strong> In the live window the buyer would continue to checkout from here and pay ${money(figures(S.locked.per_ticket_cents).allIn)} all in for ${S.listing.qty} ticket(s) at ${p} per ticket. The money would be held until the tickets are verified, and only then would the seller be paid. The demo stops at the lock, so there is no real checkout to continue to.</p></div>`;
+      }
     }
     html += `<div class="bw-cols">${column('seller')}${column('buyer')}</div>`;
     let middleBtn = '';
     if (S.middle && S.status === 'open') {
-      const label = S.role === 'seller'
-        ? (S.middle.kind === 'floor'
-          ? `Meet at your floor: ${moneyD(dollars(S.middle.per_ticket_cents))} per ticket`
-          : `Meet in the middle: ${moneyD(dollars(S.middle.per_ticket_cents))} per ticket`)
-        : `Meet in the middle: ${money(S.middle.all_in_cents)} all in`;
+      // Demo: both seats quote the middle the same way, per ticket
+      // and all in, at the one shared price (audit finding 9).
+      const label = DEMO
+        ? (S.role === 'seller' && S.middle.kind === 'floor'
+          ? `Meet at your floor: ${moneyD(dollars(S.middle.per_ticket_cents))} per ticket (${money(S.middle.all_in_cents)} all in)`
+          : `Meet in the middle: ${moneyD(dollars(S.middle.per_ticket_cents))} per ticket (${money(S.middle.all_in_cents)} all in)`)
+        : (S.role === 'seller'
+          ? (S.middle.kind === 'floor'
+            ? `Meet at your floor: ${moneyD(dollars(S.middle.per_ticket_cents))} per ticket`
+            : `Meet in the middle: ${moneyD(dollars(S.middle.per_ticket_cents))} per ticket`)
+          : `Meet in the middle: ${money(S.middle.all_in_cents)} all in`);
       middleBtn = `<button class="bw-middle-btn" id="middle-btn" type="button">${label}</button>`;
     }
     if (S.status === 'open') {
@@ -627,7 +903,19 @@
     // (Scott, 2026-12-11). It renders in every other state.
     const statusHtml = (S.locked || (S.status === 'confirm_pending' && S.accepted && S.accepted.waiting_on_you))
       ? '' : `<div class="bw-status" id="bw-status">${statusText()}</div>`;
-    html += afterCols + statusHtml + stageHint;
+    // The haggle's recent history, in plain words, so no counter
+    // is ever invisible (audit finding 0).
+    const movesHtml = (DEMO && S.moves && S.moves.length)
+      ? `<div class="bw-moves"><p>How the haggle has gone</p><ul>${S.moves.map((m) => `<li>${m}</li>`).join('')}</ul></div>`
+      : '';
+    if (DEMO && S.status === 'open' && movesHtml) {
+      // Demo: the status block and the move history sit side by
+      // side, so the whole window fits a laptop screen on a call
+      // (audit finding 20).
+      html += `<div class="bw-demo-row"><div class="bw-demo-main">${afterCols}${statusHtml}${stageHint}</div>${movesHtml}</div>`;
+    } else {
+      html += afterCols + statusHtml + stageHint + movesHtml;
+    }
     if (S.role === 'buyer' && S.mandate && S.status === 'open') {
       const M = S.mandate;
       const ceilD = M.ceiling_allin_cents === null ? '' : (M.ceiling_allin_cents / 100);
@@ -647,6 +935,7 @@
         <p class="meta" style="margin:8px 0 0">${M.armed
           ? `Automatic buying is on, up to ${money(M.ceiling_allin_cents)} all in, in ${moneyD(M.step_cents / 100)} steps.`
           : 'Automatic buying is off. Your offers are manual, and every acceptance waits for your confirmation.'}</p>
+        ${DEMO ? '<p class="meta" style="margin:8px 0 0">Demo note: automatic counters start from your last offer, or from $0 if you have not offered yet, and climb one step at a time toward your ceiling.</p>' : ''}
       </div>`;
     }
     if (S.role === 'seller' && S.floor && (S.status === 'open' || S.status === 'confirm_pending')) {
@@ -687,10 +976,43 @@
           <button class="primary" type="submit">Save</button>
         </div></form>`;
     }
+    if (DEMO && S.role === 'buyer' && S.status === 'open') {
+      // Text alerts option, demo only (Scott, 2026-12-14): the live
+      // window does not offer texting until a messaging service
+      // exists, so this renders only in demo mode. The number is
+      // kept in page state and no text is sent.
+      if (S.you.phone_on_file) {
+        html += `<p class="meta" style="margin:12px 0 0">Text alerts are set for this demo window: ${S.you.phone}. No text is sent from the demo.</p>`;
+      } else {
+        html += `<form class="app" id="identify-phone-form" style="max-width:440px;margin-top:12px">
+          <label for="buyer-phone">Text me when the seller answers</label>
+          <div class="bw-inputrow" style="margin-top:0">
+            <input id="buyer-phone" type="tel" placeholder="(555) 123-4567" required style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)" />
+            <button class="primary" type="submit">Save</button>
+          </div>
+          <p class="meta" style="margin:0">Demo only: the number stays on this page, and no text is sent.</p>
+        </form>`;
+      }
+    }
     main.innerHTML = html;
     wire();
     readout();
     updateActionLabels();
+    if (DEMO) {
+      // Restore unsaved typing the rebuild would otherwise throw
+      // away, and put the focus back (audit finding 3).
+      for (const id of Object.keys(fieldDrafts)) {
+        const n = el(id);
+        if (n) n.value = fieldDrafts[id];
+      }
+      if (demoFocusId) {
+        const n = el(demoFocusId);
+        if (n) {
+          n.focus();
+          try { n.setSelectionRange(n.value.length, n.value.length); } catch { /* not all inputs allow it */ }
+        }
+      }
+    }
   }
 
   function updateActionLabels() {
@@ -700,7 +1022,9 @@
     if (ab && S.standing_offer) ab.textContent = moneyD(dollars(S.standing_offer.per_ticket_cents));
     const hint = el('bw-hint');
     if (hint) {
-      if (!S.you.can_offer && !S.you.can_accept) {
+      if (DEMO && sim) {
+        hint.textContent = demoHintText();
+      } else if (!S.you.can_offer && !S.you.can_accept) {
         hint.textContent = S.standing_offer && S.standing_offer.by === S.role
           ? 'Your offer is on the table. It stands for five minutes, and then it lapses if the other side has not answered.'
           : 'Waiting for the other side to move.';
@@ -763,10 +1087,13 @@
       const so = S.standing_offer;
       if (!so) return;
       const p = money(so.per_ticket_cents);
-      const total = money(figures(so.per_ticket_cents).priceTotal);
+      const f = figures(so.per_ticket_cents);
+      // The buyer's total is the all-in figure, buyer fee included:
+      // the popup is the moment of consent, so it must not quote the
+      // bare price (audit finding 10).
       el('accept-text').textContent = S.role === 'seller'
-        ? `You are accepting the offer of ${p} for your tickets (${total} for all ${S.listing.qty}). Click Yes to accept that offer. Click Cancel to not accept the offer.`
-        : `You are accepting the price of ${p} per ticket for these tickets (${total} for all ${S.listing.qty}). Click Yes to accept that offer. Click Cancel to not accept the offer.`;
+        ? `You are accepting the offer of ${p} for your tickets (${money(f.priceTotal)} for all ${S.listing.qty}). Click Yes to accept that offer. Click Cancel to not accept the offer.`
+        : `You are accepting the price of ${p} per ticket for these tickets (${money(f.allIn)} all in for all ${S.listing.qty}). Click Yes to accept that offer. Click Cancel to not accept the offer.`;
       el('accept-modal').hidden = false;
     });
 
@@ -792,6 +1119,8 @@
       try {
         S = await api(`/api/barter/${token}/floor`, { method: 'POST', body: JSON.stringify({ floor_cents: pocketCents, endgame_floor_cents: endgameCents }) });
         dirty = false;
+        delete fieldDrafts['floor-input'];
+        delete fieldDrafts['endgame-input'];
         render();
       } catch (err) { showError(out, err); }
     };
@@ -823,10 +1152,18 @@
     const mSave = el('mandate-save');
     if (mSave) mSave.addEventListener('click', async () => {
       const raw = String(el('ceiling-input').value).trim();
+      // A button that says "Save and turn it on" must not silently
+      // turn automatic buying off because the box is empty (audit
+      // finding 16, demo wording).
+      if (DEMO && (raw === '' || !Number.isFinite(parseFloat(raw)))) {
+        showError(out, new Error('The ceiling box is empty, so automatic buying was not turned on. Type the most you will pay, all in, then click Save and turn it on again.'));
+        return;
+      }
       const ceiling = raw === '' ? null : Math.round(parseFloat(raw) * 100);
       const step = parseInt(el('step-select').value, 10);
       try {
         S = await api(`/api/barter/${token}/ceiling`, { method: 'POST', body: JSON.stringify({ ceiling_allin_cents: ceiling, step_cents: step, armed: ceiling !== null }) });
+        delete fieldDrafts['ceiling-input'];
         render();
       } catch (err) { showError(out, err); }
     });
@@ -842,9 +1179,28 @@
       e.preventDefault();
       try {
         S = await api(`/api/barter/${token}/identify`, { method: 'POST', body: JSON.stringify({ email: el('buyer-email').value }) });
+        delete fieldDrafts['buyer-email'];
         render();
       } catch (err) { showError(out, err); }
     });
+    const ipf = el('identify-phone-form');
+    if (ipf) ipf.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        S = await api(`/api/barter/${token}/identify`, { method: 'POST', body: JSON.stringify({ phone: el('buyer-phone').value }) });
+        delete fieldDrafts['buyer-phone'];
+        render();
+      } catch (err) { showError(out, err); }
+    });
+    if (DEMO) {
+      // Keep unsaved typing in the panel inputs across re-renders:
+      // the poll rebuilds the card whenever the simulated side
+      // moves, and unrecorded keystrokes would be lost (finding 3).
+      for (const id of ['ceiling-input', 'floor-input', 'endgame-input', 'buyer-email', 'buyer-phone']) {
+        const n = el(id);
+        if (n) n.addEventListener('input', () => { fieldDrafts[id] = n.value; });
+      }
+    }
   }
 
   function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
@@ -862,11 +1218,13 @@
         JSON.stringify(fresh.offer_clock || null) !== JSON.stringify(S.offer_clock || null);
       S = fresh;
       if (first) {
-        myDollars = (S.status === 'locked' && S.locked)
-          ? dollars(S.locked.per_ticket_cents)
-          : (S.standing_offer && S.standing_offer.by === S.role)
-            ? dollars(S.standing_offer.per_ticket_cents)
-            : dollars(S.listing.asking_per_ticket_cents);
+        myDollars = DEMO
+          ? demoSliderDefault(S)
+          : (S.status === 'locked' && S.locked)
+            ? dollars(S.locked.per_ticket_cents)
+            : (S.standing_offer && S.standing_offer.by === S.role)
+              ? dollars(S.standing_offer.per_ticket_cents)
+              : dollars(S.listing.asking_per_ticket_cents);
         render();
       } else if (statusChanged && !dragging) {
         if (!dirty) {
