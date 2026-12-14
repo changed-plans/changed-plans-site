@@ -64,6 +64,11 @@
       <label for="f-restrictions">Restrictions a buyer must know (required)</label>
       <textarea id="f-restrictions" required placeholder="Transferability, entry requirements, obstructed view — anything the buyer should know before paying. Shown on the listing, never discovered at the door."></textarea>
     </div>
+    <div>
+      <label for="f-address">Your postal address</label>
+      <input id="f-address" placeholder="Street, city, state, ZIP" autocomplete="street-address" />
+      <p class="meta" style="margin:4px 0 0">We keep your name and address with the record of the sale. For a Massachusetts event, Massachusetts law requires us to keep sellers' names and addresses (M.G.L. c. 140, section 185E), so the address is required there. For events elsewhere it is optional.</p>
+    </div>
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
       <legend style="font-weight:700;font-size:.9rem;padding:0 6px">How the tickets reach the buyer</legend>
       <label for="f-delivery">Delivery method</label>
@@ -135,6 +140,15 @@ function syncDelivery() {
 }
 deliverySel.addEventListener('change', syncDelivery);
 syncDelivery();
+const addressInput = el('f-address');
+function syncAddress() {
+  // Section 185E: the seller's postal address is required for a
+  // Massachusetts event, optional elsewhere (the server enforces the
+  // same rule; this only saves the round trip).
+  addressInput.required = stateSel.value === 'MA';
+}
+stateSel.addEventListener('change', syncAddress);
+syncAddress();
 const sellForm = el('sell-form');
 const createBtn = sellForm.querySelector('button[type="submit"]');
 sellForm.addEventListener('submit', async (e) => {
@@ -158,6 +172,7 @@ sellForm.addEventListener('submit', async (e) => {
         face_price: el('f-face').value,
         price: el('f-price').value,
         restrictions: el('f-restrictions').value,
+        seller_postal_address: el('f-address').value || undefined,
         fee_split: (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard',
         allow_price_drops: el('f-drops').checked,
         pocket_floor: el('f-pocket').value || undefined,
