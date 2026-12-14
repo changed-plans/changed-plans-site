@@ -176,15 +176,15 @@ exports.handler = async (event) => {
       `INSERT INTO orders (id, listing_id, buyer_id, seller_id, qty, face_total_cents,
          price_total_cents, buyer_fee_cents, seller_fee_cents, fee_waived, total_cents, status,
          reserved_until, first_display_total_cents, delivery_method, buyer_full_name,
-         buyer_wallet_email, utm_source, utm_medium, utm_campaign, utm_content,
+         buyer_wallet_email, seller_postal_address, utm_source, utm_medium, utm_campaign, utm_content,
          created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?, 'reserved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?, 'reserved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       orderId, listing.id, buyer.id, listing.seller_id, listing.qty,
       listing.face_price_cents * listing.qty, quote.priceTotalCents,
       quote.buyerFeeCents, quote.sellerFeeCents, quote.feeWaived ? 1 : 0, quote.totalCents,
       reservedUntil, firstDisplayTotalCents,
       directed ? 'directed_share' : (listing.delivery_method || 'transfer_in'),
-      buyerFullName, buyerWalletEmail,
+      buyerFullName, buyerWalletEmail, listing.seller_postal_address || null,
       utm.utm_source, utm.utm_medium, utm.utm_campaign, utm.utm_content,
       ts, ts
     );
