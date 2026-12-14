@@ -355,6 +355,15 @@ const DDL = `
   ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS current_offer_mandate INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS buyer_mark_cents INTEGER;
   ALTER TABLE negotiations ADD COLUMN IF NOT EXISTS seller_mark_cents INTEGER;
+  -- Section 185E seller records (2026-12-13): Massachusetts
+  -- licensees keep the names and addresses of sellers. The seller's
+  -- postal address is collected at listing intake (required for a
+  -- Massachusetts event and optional elsewhere, see listings-create.js),
+  -- stored on the listing, and snapshotted onto the order at checkout
+  -- so the transaction record carries it even if the listing is later
+  -- edited or taken down. Same idempotent ALTER pattern.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS seller_postal_address TEXT;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS seller_postal_address TEXT;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
