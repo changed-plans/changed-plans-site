@@ -48,7 +48,7 @@
  */
 const db = require('./db');
 const { formatCents, feeSplitForListing, minPriceForNetCents } = require('./money');
-const { PERFORMANCE_END_HOURS_AFTER_EVENT_START } = require('./state-rules');
+const { PERFORMANCE_END_HOURS_AFTER_EVENT_START, priceCeilingCents } = require('./state-rules');
 
 /**
  * The moment this listing's performance is over, in epoch ms: the
@@ -140,8 +140,23 @@ function computeTargetPrice(listing, nowMs = Date.now()) {
     : Math.round(anchor * (100 - step.pctOff) / 100);
   // The floor binds from below; the face-value cap can never be crossed
   // by a drop, but clamp defensively anyway (Code #1 is absolute).
-  const target = Math.min(Math.max(rawTarget, priceFloorCents), listing.face_price_cents);
-  return { targetCents: target, step, floorCents, priceFloorCents, floorKind: kind };
+  let target = Math.min(Math.max(rawTarget, priceFloorCents), listing.face_price_cents);
+  // State price ceiling (Illinois, Route C; _lib/state-rules.js): an
+  // Illinois listing's price may never sit above its mode's ceiling
+  // (face / 1.14 in buyer-fee mode, face itself in seller-fee mode),
+  // so the target clamps to the ceiling as well. Intake already refuses a
+  // listing above the ceiling, so in the ordinary run this clamp
+  // changes nothing; it exists so no drift (a floor settled above
+  // the ceiling, a face value corrected after intake) can leave the
+  // engine holding or setting a non-compliant Illinois price. Where
+  // the seller's floor sits above the ceiling the clamp binds at
+  // the ceiling, and runPriceEngine's drops-only rule then leaves
+  // the listing where it is: its price is already at or under the
+  // ceiling, so no drop is due and no non-compliant total can be
+  // produced.
+  const ceilingCents = priceCeilingCents(listing);
+  if (ceilingCents !== null && target > ceilingCents) target = ceilingCents;
+  return { targetCents: target, step, floorCents, priceFloorCents, floorKind: kind, ceilingCents };
 }
 
 /**
