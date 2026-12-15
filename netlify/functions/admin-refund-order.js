@@ -2,7 +2,8 @@
 /**
  * POST /api/admin/refund-order — the desk's refund action.
  * Admin-gated (role='admin'; the acting admin's name goes in the audit
- * log). Body: { order_id, trigger, note?, purchaser_fault? }
+ * log). Body: { order_id, trigger, note?, purchaser_fault?,
+ * substitution_approved? }
  *
  * `trigger` is resolved against the ORDER'S OWN state rules (see
  * _lib/state-rules.js): for a Colorado order, one of the four C.R.S.
@@ -13,7 +14,13 @@
  * request); for a Massachusetts order, one of the four M.G.L. c. 140,
  * section 185D(b) triggers (event_cancelled, no_admission,
  * not_delivered, description_mismatch), with the purchaser's-own-act
- * exception riding on not_delivered. The refund is the full amount the buyer paid, buyer fee
+ * exception riding on not_delivered; for a New York order, one of
+ * the Arts & Cult. Aff. Law section 25.07(2) triggers
+ * (event_cancelled, no_admission, description_mismatch), with the
+ * purchaser's-own-act exception on no_admission and the
+ * buyer-approved-substitution exception on description_mismatch, or
+ * the section 25.10(2) trigger (not_supplied_at_price), with its 10
+ * business day clock. The refund is the full amount the buyer paid, buyer fee
  * included, issued through Stripe; the webhook completes the order to
  * REFUNDED when Stripe confirms. If the seller was already paid out,
  * the exchange funds the refund and a recovery against the seller is
@@ -41,6 +48,7 @@ exports.handler = async (event) => {
       actor,
       note: b.note ? String(b.note) : null,
       purchaserFault: !!b.purchaser_fault,
+      substitutionApproved: !!b.substitution_approved,
     });
     return ok({
       order_id: order.id,
