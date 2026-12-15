@@ -101,6 +101,7 @@ const db = require('./db');
 const mailer = require('./mailer');
 const { quoteOrder, feeSplitForListing, formatCents, minPriceForNetCents } = require('./money');
 const { inEndgameWindow } = require('./pricing');
+const { priceCeilingCents } = require('./state-rules');
 
 const OFFER_TTL_MS = 5 * 60 * 1000;
 /** The offer clock tightens as the show nears (Scott's ruling,
@@ -284,6 +285,36 @@ function figuresFor(listing, priceCents, firstTransaction) {
 }
 
 /**
+ * The Illinois Route C cap inside the window (815 ILCS 414/1.5(a);
+ * _lib/state-rules.js priceCeilingCents): the highest per-ticket
+ * price this listing may sell at, in whole dollars, because window
+ * prices move in whole dollars. Null for a listing with no state
+ * price ceiling. An accepted price at or under it keeps the
+ * buyer's total at or under the printed face value, the full fee
+ * counted, for every buyer: the cap is computed off face and the
+ * full fee, never off a buyer's waiver state or the listing's fee
+ * split.
+ */
+function ilMaxOfferCents(listing) {
+  const ceiling = priceCeilingCents(listing);
+  if (ceiling === null) return null;
+  return Math.floor(ceiling / 100) * 100;
+}
+
+/**
+ * The largest all-in total a buyer ceiling may be set at on a
+ * capped listing: the all-in total at the cap price, computed with
+ * the FULL fee (firstTransaction false) whatever the bound
+ * buyer's own waiver state, so an armed mandate can never fund an
+ * offer above the cap. Null when the listing carries no cap.
+ */
+function ilCeilingAllInCents(listing) {
+  const max = ilMaxOfferCents(listing);
+  if (max === null) return null;
+  return figuresFor(listing, max, false).buyer_all_in_cents;
+}
+
+/**
  * Lazy state settling, run before every read or action: an offer whose
  * five minutes ran out lapses (and any half-finished acceptance with
  * it), and a window whose performance has ended closes. Returns the
@@ -459,6 +490,16 @@ async function makeOffer(neg, listing, side, priceCents, opts = {}) {
   if (neg.status !== 'open') throw new Error('An offer is already being confirmed. This window is not open for a new offer right now.');
   const v = validateOffer(priceCents, listing.face_price_cents);
   if (!v.ok) throw new Error(v.error);
+  // Illinois Route C (815 ILCS 414/1.5(a)): no offer on an Illinois
+  // listing, from either side, may pass the state price ceiling,
+  // because an accepted price above it would put the buyer's total
+  // over the printed face value. The message is safe for both
+  // sides: the ceiling is a fact of Illinois law, not either
+  // side's private limit, and it names no floor and no waiver.
+  const ilMax = ilMaxOfferCents(listing);
+  if (ilMax !== null && priceCents > ilMax) {
+    throw new Error(`Illinois law caps the total a buyer pays for these tickets at the price printed on the ticket, our fee included, so the highest price this window can accept is ${formatCents(ilMax)} per ticket.`);
+  }
   const mandate = !!(opts && opts.mandate);
   // The seller's floor binds the seller's own mark: the seller cannot
   // offer below the EFFECTIVE floor at this moment (the pocket floor,
@@ -809,6 +850,15 @@ async function setCeiling(neg, listing, side, changes) {
       if (v > faceAllIn) {
         throw new Error(`Your ceiling cannot be above ${formatCents(faceAllIn)}, the all-in price at face value for these tickets.`);
       }
+      // Illinois Route C: the ceiling is capped again at the
+      // all-in total for the highest price Illinois law allows on
+      // this listing, computed with the full fee, so the mandate
+      // cannot fund an offer whose price would cross the state
+      // ceiling even for a buyer whose own fee is waived.
+      const ilCapAllIn = ilCeilingAllInCents(listing);
+      if (ilCapAllIn !== null && v > ilCapAllIn) {
+        throw new Error(`For an Illinois event, your ceiling cannot be above ${formatCents(ilCapAllIn)} all in: Illinois law caps the total a buyer pays at the price printed on the ticket, our fee included.`);
+      }
       newCeiling = v;
     }
   }
@@ -893,6 +943,11 @@ function midpointFor(neg, listing, side) {
     const eff = effectiveFloor(neg, listing).cents;
     if (eff != null && priceCents < eff) { priceCents = eff; kind = 'floor'; }
   }
+  // Illinois Route C: the proposal never passes the state price
+  // ceiling, so the button never offers a price the window would
+  // have to refuse (makeOffer enforces the same cap on the write).
+  const ilMax = ilMaxOfferCents(listing);
+  if (ilMax !== null && priceCents > ilMax) priceCents = ilMax;
   return { per_ticket_cents: priceCents, kind };
 }
 
@@ -1069,8 +1124,15 @@ async function view(neg, listing, side, viewer) {
         ceiling_allin_cents: neg.buyer_ceiling_allin_cents != null ? neg.buyer_ceiling_allin_cents : null,
         step_cents: neg.buyer_step_cents || DEFAULT_BUYER_STEP_CENTS,
         armed: !!neg.buyer_auto_armed,
-        face_allin_cents: figuresFor(listing, listing.face_price_cents,
-          firstTransaction === null ? false : firstTransaction).buyer_all_in_cents,
+        // For an Illinois listing this figure is the all-in total
+        // at the highest price Illinois law allows on the listing
+        // (the Route C cap, full fee counted), so the most the
+        // page can guide the buyer to set is the most the window
+        // can accept; setCeiling enforces the same figure.
+        face_allin_cents: ilMaxOfferCents(listing) !== null
+          ? ilCeilingAllInCents(listing)
+          : figuresFor(listing, listing.face_price_cents,
+            firstTransaction === null ? false : firstTransaction).buyer_all_in_cents,
       },
     } : {}),
     standing_offer: live || neg.status === 'confirm_pending' ? {
@@ -1140,6 +1202,7 @@ module.exports = {
   floorOf, endgameFloorOf, defaultFloorForListing, defaultEndgameFloorForListing,
   endgameStartsAtMs, effectiveFloor, offerTtlMs, offerClock,
   maxPriceForAllIn, buyerFirstTransaction, midpointFor,
+  ilMaxOfferCents, ilCeilingAllInCents,
   createNegotiation, liveNegotiationForListing, hagglingPossible, notifyBuyerOpened,
   byToken, settle, makeOffer, acceptOffer, confirmAcceptance, setFloor, setCeiling, view,
 };
