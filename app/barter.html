@@ -85,14 +85,24 @@
       <p>When one side accepts an offer, the other side confirms it. The two yeses lock the price. In the live window the sale then finishes through the normal checkout. The buyer pays the exchange, not the seller, and the money stays held until the ticket transfer confirms. Checkout shows the buyer's full total before the buyer pays. The demo stops at the lock, so no checkout opens here and no real sale happens.</p>
     </div>
     <div id="info-copy-live" hidden>
-      <p>The haggle window is a private negotiation between one buyer and one seller over one listing. The two sides settle on a price together. Every price is at face value or less, and nothing in the window can go above face value.</p>
-      <p>Each side sets a limit in advance, and the limits stay private. The seller sets a floor, the lowest price they will take. The buyer sets a ceiling, the most they will pay all in. Neither side ever sees the other side's limit, and nothing can sell below the seller's floor.</p>
-      <p>To make an offer, slide your mark to a price and click Offer. The offer goes to the other side. They can accept it, counter it with a price of their own, or let it lapse.</p>
-      <p>Every offer runs on a clock. An offer stands for five minutes while the show is far off. Inside the last hour before the show it stands for two minutes. Once the show has started it stands for one minute. If the clock runs out before the other side answers, the offer lapses and the haggle goes on.</p>
-      <p>Once both sides have a number on the table, the window works out the midpoint between the two numbers. The Meet in the middle button puts that midpoint forward as your offer.</p>
-      <p>Either side can pause. The buyer can pause automatic buying at any time from the panel below. A standing offer does not change while it waits. If nobody answers it, it lapses when its clock runs out, and the haggle can be picked up again.</p>
-      <p>The line under the columns keeps the state of the haggle in plain words: whose offer is standing, how long it has left, and what your next move can be.</p>
-      <p>When one side accepts an offer, the other side confirms it. The two yeses lock the price. The sale then finishes through the normal checkout. The buyer pays the exchange, not the seller, and the money stays held until the ticket transfer confirms. Checkout shows the buyer's full total before the buyer pays.</p>
+      <div id="info-copy-live-buyer">
+        <p>This window is your private negotiation with the seller of these tickets, over this one listing. It is just the two of you. The two sides settle on a price together, and every price is at face value or less. Nothing in the window can go above face value.</p>
+        <p>You set a ceiling: the most you will pay, all in. The seller never sees it. The seller sets a floor, the lowest price they will take, and you never see that. Nothing can sell below the seller's floor.</p>
+        <p>To make an offer, slide your mark to a price and click Offer. The offer goes to the seller. They can accept it, counter it with a price of their own, or let it lapse.</p>
+        <p>Every offer runs on a clock. An offer stands for five minutes while the show is far off. Inside the last hour before the show it stands for two minutes. Once the show has started it stands for one minute. If the clock runs out before the seller answers, the offer lapses. A lapsed offer is gone, and the haggle goes on: either side can offer again.</p>
+        <p>Once both sides have a number on the table, the window works out the midpoint between the two numbers. The Meet in the middle button puts that midpoint forward as your offer.</p>
+        <p>You can pause automatic buying at any time from the panel below. A standing offer does not change while it waits. The alerts at the top of the window tell you when the seller answers, and the line under the columns keeps the state of the haggle in plain words: whose offer is standing, how long it has left, and what your next move can be.</p>
+        <p>When the seller accepts an offer, you confirm it. The two yeses lock the price. The sale then finishes through the normal checkout. You pay the exchange, not the seller, and the money stays held until the ticket transfer confirms. Checkout shows your full total before you pay.</p>
+      </div>
+      <div id="info-copy-live-seller" hidden>
+        <p>This window is a buyer's private negotiation with you over your listing. It is just the two of you. The two sides settle on a price together, and every price is at face value or less. Nothing in the window can go above face value.</p>
+        <p>Your floor is the lowest price you will take, set from your listing settings. The buyer never sees it, and nothing in this window can sell below it. If you set a lower endgame floor for near showtime, it takes over when its time comes, and nothing can sell below that either.</p>
+        <p>When the buyer makes an offer, it arrives here in the window, and your alerts let you know one has landed. You can accept it, counter it with a price of your own, or let it lapse.</p>
+        <p>Every offer runs on a clock. An offer stands for five minutes while the show is far off. Inside the last hour before the show it stands for two minutes. Once the show has started it stands for one minute. If the clock runs out before the offer is answered, the offer lapses. A lapsed offer is gone, and the haggle goes on: either side can offer again.</p>
+        <p>Once both sides have a number on the table, the window works out the midpoint between the two numbers. The Meet in the middle button puts that midpoint forward as your offer.</p>
+        <p>You can pause at any time. A standing offer does not change while it waits. If nobody answers it, it lapses when its clock runs out, and the haggle can be picked up again. The line under the columns keeps the state of the haggle in plain words, so you can always see how the haggle has gone: whose offer is standing, how long it has left, and what your next move can be.</p>
+        <p>When you accept an offer, the buyer confirms it. The two yeses lock the price. The buyer pays the exchange, not you, and you are paid after the transfer of the tickets to the buyer confirms.</p>
+      </div>
     </div>
     <div class="bw-actions">
       <button class="secondary" id="info-close" type="button">Close</button>
@@ -924,9 +934,28 @@
     return `<div class="bw-inforow"><button class="bw-info-btn" id="info-btn" type="button"><span class="bw-info-mark" aria-hidden="true">i</span>How it works</button></div>`;
   }
 
+  // In a real window the explainer is written for the seat the
+  // viewer is sitting in (Scott, 2026-12-15): the buyer copy for
+  // the buyer, the seller copy for the seller. The seat is fixed
+  // by the window link and carried on the view as S.role, so the
+  // choice is made when the popup opens, from the current view.
+  // The demo always shows its combined demo copy.
+  function selectInfoCopy() {
+    if (DEMO) {
+      el('info-copy-demo').hidden = false;
+      el('info-copy-live').hidden = true;
+      return;
+    }
+    el('info-copy-demo').hidden = true;
+    el('info-copy-live').hidden = false;
+    const seller = !!S && S.role === 'seller';
+    el('info-copy-live-buyer').hidden = seller;
+    el('info-copy-live-seller').hidden = !seller;
+  }
+
   function wireInfoButton() {
     const b = el('info-btn');
-    if (b) b.addEventListener('click', () => { el('info-modal').hidden = false; });
+    if (b) b.addEventListener('click', () => { selectInfoCopy(); el('info-modal').hidden = false; });
   }
 
   function render() {
@@ -1369,10 +1398,14 @@
   // accept popup, so its controls are wired exactly once, here.
   // Opening and closing it only shows and hides the overlay: no
   // offer, timer, floor, or seat is touched. The popup carries
-  // both texts, and the one for this mode is shown.
+  // the demo text and, for a real window, a buyer text and a
+  // seller text; selectInfoCopy() picks the one for this mode
+  // and seat each time the popup opens.
   el('info-modal').hidden = true;
   el('info-copy-demo').hidden = !DEMO;
   el('info-copy-live').hidden = DEMO;
+  el('info-copy-live-buyer').hidden = true;
+  el('info-copy-live-seller').hidden = true;
   const closeInfo = () => { el('info-modal').hidden = true; };
   el('info-close').addEventListener('click', closeInfo);
   el('info-close-x').addEventListener('click', closeInfo);
