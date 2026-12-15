@@ -108,16 +108,18 @@
     const totalFeeAtMost = Math.round(priceTotal * 0.14);
     const buyerFeeAtMost = Math.round(totalFeeAtMost * (split.buyer_bps / 1400));
     const capCents = l.state_rules && l.state_rules.buyer_total_cap_cents;
-    const stateName = (l.state_rules && { CA: 'California', CO: 'Colorado', MA: 'Massachusetts' }[l.state_rules.state]) || 'Colorado';
-    // Massachusetts (M.G.L. c. 140, section 185D(c)): the fee portion
-    // is stated in dollars on this page, and a buyer whose first
+    const stateName = (l.state_rules && { CA: 'California', CO: 'Colorado', MA: 'Massachusetts', NY: 'New York' }[l.state_rules.state]) || 'Colorado';
+    // Massachusetts (M.G.L. c. 140, section 185D(c)) and New York
+    // (Arts & Cult. Aff. Law section 25.07(4)): the fee portion is
+    // stated in dollars on this page, and a buyer whose first
     // transaction this is sees the fee-less total from this first
     // step, because the waived fee is no part of their total at all.
     // Sign-in state is what tells us; signed out, the standard all-in
     // figures stand, and the waiver still applies at payment.
     const isMA = l.event_state === 'MA';
+    const isNY = l.event_state === 'NY';
     let firstTx = false;
-    if (isMA) {
+    if (isMA || isNY) {
       try {
         const me = await api('/api/auth/me');
         firstTx = !!(me.user && !me.user.firstTransactionCompleted);
@@ -135,7 +137,7 @@
         ? `<div class="fee-row"><span>Buyer fee</span><span>none: the seller covers the fee on this listing</span></div>`
         : firstTx
           ? `<div class="fee-row"><span>Buyer fee</span><span>$0.00, waived because this is your first transaction</span></div>`
-          : isMA
+          : (isMA || isNY)
             ? `<div class="fee-row"><span>Buyer fee (${split.buyer_percent}%: your share of the 14% fee)</span><span>${money(buyerFeeAtMost)}, waived if this is your first transaction</span></div>`
             : `<div class="fee-row"><span>Buyer fee (${split.buyer_percent}%: your share of the 14% fee)</span><span>calculated at payment, waived if this is your first transaction</span></div>`}
       ${split.seller_bps > 0
