@@ -68,11 +68,14 @@
         : fs.seller_bps > 0
           ? `${l.price} plus your ${fs.buyer_percent}% share of the fee, included above and waived on your first transaction; the seller covers the rest of the fee out of the price`
           : `${l.price} before the buyer fee, which is included above and waived on your first transaction`;
-      // Massachusetts (M.G.L. c. 140, section 185D(c)): the fee
-      // portion is stated in dollars, not only as a percentage. The
-      // dollar figure is the buyer's per-ticket fee share from the
-      // feed, inside the all-in total above.
-      if (l.event_state === 'MA' && l.all_in_buyer_fee && fs.buyer_bps > 0) {
+      // Massachusetts (M.G.L. c. 140, section 185D(c)) and New York
+      // (Arts & Cult. Aff. Law section 25.07(4)): the fee portion is
+      // stated in dollars, not only as a percentage, in the listing
+      // itself, before the ticket is selected for purchase and with
+      // no hover or interaction needed to see it. The dollar figure
+      // is the buyer's per-ticket fee share from the feed, inside
+      // the all-in total above.
+      if ((l.event_state === 'MA' || l.event_state === 'NY') && l.all_in_buyer_fee && fs.buyer_bps > 0) {
         feeCaption = fs.seller_bps > 0
           ? `${l.price} plus your share of the buyer fee, ${l.all_in_buyer_fee} per ticket, included in the total above and waived on your first transaction; the seller covers the rest of the fee out of the price`
           : `${l.price} plus the buyer fee of ${l.all_in_buyer_fee} per ticket, included in the total above and waived on your first transaction`;
