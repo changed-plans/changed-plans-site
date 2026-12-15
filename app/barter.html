@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Barter window · Changed Plans</title>
+<title>Haggle window · Changed Plans</title>
 <link rel="stylesheet" href="/app/assets/app.css" />
 <link rel="stylesheet" href="/app/assets/barter.css" />
 </head>
@@ -42,12 +42,12 @@
     </form>
     <p class="join-out micro" role="status" aria-live="polite"></p>
   </section>
-  <h1>Barter window</h1>
+  <h1>Haggle window</h1>
   <p class="lead">One listing, two people, one fair price. Slide your mark to what works for you, make an offer, and meet in the middle. Nothing here can go above face value.</p>
   <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.</div>
 
   <div id="demo-bar" hidden>
-    <div class="notice"><strong>Demo mode.</strong> This is the barter window with a simulated other side, so you can try the haggle from either seat. Nothing here touches a real listing, an order, or a person.</div>
+    <div class="notice"><strong>Demo mode.</strong> This is the haggle window with a simulated other side, so you can try the haggle from either seat. Nothing here touches a real listing, an order, or a person.</div>
     <p class="micro" style="margin:14px 0 6px">YOUR SEAT</p>
     <div class="demo-seats">
       <button id="seat-buyer" type="button">Buyer</button>
@@ -602,7 +602,7 @@
       // Signed out, the compact demo chrome steps back off: the
       // header sign-in form it hides is the way in from here.
       document.body.classList.remove('demo-mode');
-      main.innerHTML = '<h3>Barter demo</h3><p>The demo is for signed-in fans right now. Sign in with the form in the header, then open this page again, and you can haggle with a simulated buyer and seller from either seat.</p>';
+      main.innerHTML = '<h3>Haggle demo</h3><p>The demo is for signed-in fans right now. Sign in with the form in the header, then open this page again, and you can haggle with a simulated buyer and seller from either seat.</p>';
       return;
     }
     sim = newSim();
@@ -826,7 +826,7 @@
     if (S.status === 'closed' || S.performance.ended) {
       main.innerHTML = `<h3>${S.listing.event_name}</h3>
         <p class="meta">${new Date(S.listing.event_date).toLocaleString()} · ${S.listing.venue} · ${S.listing.seats}</p>
-        <p><strong>This performance has ended</strong>, so this barter window has closed. If the seats never sold, they simply stay with the seller, exactly as they were.</p>`;
+        <p><strong>This performance has ended</strong>, so this haggle window has closed. If the seats never sold, they simply stay with the seller, exactly as they were.</p>`;
       stopPoll();
       return;
     }
@@ -1266,7 +1266,7 @@
     return;
   }
   if (!token) {
-    main.innerHTML = '<p class="err">This page needs the private link from your barter window invitation. The link is the key to the window.</p>';
+    main.innerHTML = '<p class="err">This page needs the private link from your haggle window invitation. The link is the key to the window.</p>';
     return;
   }
   load(true);
