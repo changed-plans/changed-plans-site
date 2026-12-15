@@ -265,6 +265,12 @@ const DDL = `
   -- stored on the listing for the desk. Kept in step with
   -- _lib/db.js, where the dated block sits.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS source_channel TEXT;
+  -- New York obstructed view (2026-12-15): the seller's answer at
+  -- intake to whether the house sold the seats as obstructed or
+  -- limited view (1 yes, 0 no, NULL not answered), required for a
+  -- New York listing under sections 25.13(3) and 25.30(4). Kept in
+  -- step with _lib/db.js, where the dated block sits.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS obstructed_view INTEGER;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
