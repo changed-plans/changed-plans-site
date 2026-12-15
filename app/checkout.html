@@ -88,6 +88,69 @@
     return;
   }
 
+  // The demo listing's figures: two seats for a real upcoming
+  // Egyptian Theatre show (Patty Griffin & Rickie Lee Jones, Tue
+  // Jan 12, 2027, 7:00 PM Boise time), priced the way a listing
+  // here is priced: under face, with the standard 14% buyer fee.
+  async function renderEgyptianDemo() {
+    let user = null;
+    try { user = (await api('/api/auth/me')).user; } catch { /* signed out or offline */ }
+    if (!user) {
+      // Signed out, the demo steps back: the sign in or join box at
+      // the top of this page is the way in, as with the haggle demo.
+      summary.innerHTML = '<h3>Seat map demo</h3><p>The demo is for signed-in fans right now. Sign in with the box at the top of this page, then open this page again to see the demo listing and its seat map.</p>';
+      return;
+    }
+    const l = {
+      event_name: 'Patty Griffin & Rickie Lee Jones',
+      // Tue Jan 12, 2027, 7:00 PM in Boise (MST, UTC-7).
+      event_date: '2027-01-13T02:00:00.000Z',
+      venue: 'Egyptian Theatre',
+      location: 'Boise, ID',
+      seats: 'Orchestra Center, Row F, Seats 7 and 8',
+      qty: 2,
+      price_cents: 6000,
+      face_value_cents: 6500,
+      restrictions: 'Demo listing: no real tickets exist for this page. It shows how a listing at a partner venue could carry a seat map: the two seats for sale are the two highlighted on the map.',
+    };
+    const priceTotal = l.price_cents * l.qty;
+    const buyerFeeAtMost = Math.round(priceTotal * 0.14);
+    summary.innerHTML = `
+      <div class="notice"><strong>Demo listing.</strong> A mockup for the Egyptian Theatre: a real upcoming show, with two demo seats for sale so the seat map flow can be tried end to end. Nothing here touches a real listing, an order, or a person.</div>
+      <p class="micro">CONCERT · ${l.location}</p>
+      <h3 style="margin:4px 0">${l.event_name}</h3>
+      <p class="meta">${new Date(l.event_date).toLocaleString()} · ${l.venue} · ${l.seats}</p>
+      <div class="restrictions"><strong>Good to know before you buy:</strong> ${l.restrictions}</div>
+      <div class="qty-row"><span>${l.qty} ticket(s) × ${money(l.price_cents)}</span><span>${money(priceTotal)}</span></div>
+      <div class="fee-row"><span>Face value total</span><span>${money(l.face_value_cents * l.qty)}</span></div>
+      <div class="fee-row"><span>Buyer fee (14%: your share of the 14% fee)</span><span>calculated at payment, waived if this is your first transaction</span></div>
+      <div class="total-row"><span>You pay at most</span><span>${money(priceTotal + buyerFeeAtMost)}</span></div>
+      <p class="meta">Your exact total (with any first-transaction waiver applied) is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <button class="primary" id="pay-btn" type="button">Buy Now</button>
+        <button class="secondary" id="haggle-btn" type="button">Haggle</button>
+        <a class="btn" id="seatmap-btn" href="/app/seatmap.html?demo=egyptian" style="background:#17243a">Seat Map</a>
+      </div>
+      <p class="meta" id="demo-out" role="status" aria-live="polite" style="margin-top:10px"></p>`;
+    const demoOut = el('demo-out');
+    el('pay-btn').addEventListener('click', () => {
+      // Demo checkout path: the live Buy Now creates the order and
+      // hands the buyer to Stripe. The demo stops at that door and
+      // says so, rather than creating anything.
+      demoOut.innerHTML = '<strong>Demo checkout.</strong> No order was created and nothing was charged. In the live flow, Buy Now creates your order and takes you to Stripe\u2019s secure page to pay; the money is then held until your tickets are verified.';
+    });
+    el('haggle-btn').addEventListener('click', () => { location.href = '/app/barter.html?demo=1'; });
+  }
+
+  // Egyptian Theatre seat map demo (2026-12-15): a demo listing
+  // for a partner-venue prospect, showing how a venue's resale
+  // seats could surface on a seat map. It renders entirely from the
+  // constants in renderEgyptianDemo() below, is gated behind
+  // sign-in exactly like the haggle demo, and never touches
+  // /api/listings, an order, or a real listing. Real listing ids
+  // take the path below, unchanged.
+  if (qs('demo') === 'egyptian') { await renderEgyptianDemo(); return; }
+
   const id = qs('id');
   if (!id) { summary.innerHTML = '<p class="err">No listing selected.</p>'; return; }
   try {
