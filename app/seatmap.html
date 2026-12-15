@@ -52,19 +52,19 @@
     <p class="join-out micro" role="status" aria-live="polite"></p>
   </section>
   <h1>Seat map</h1>
-  <p class="lead">Patty Griffin &amp; Rickie Lee Jones · Tuesday, January 12, 2027, 7:00 PM · Egyptian Theatre, Boise, ID.</p>
+  <p class="lead" id="demo-lead">Patty Griffin &amp; Rickie Lee Jones · Tuesday, January 12, 2027, 7:00 PM · Egyptian Theatre, Boise, ID.</p>
   <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.</div>
 
-  <div class="notice" style="margin-top:22px"><strong>Demo mockup.</strong> This map redraws the Egyptian Theatre's own seating chart, the one published on the theatre's website, in this site's style: balcony at the top, orchestra below it, and the stage at the bottom, exactly as the house draws it. It shows how resale seats on the exchange could light up on the house's own map: the two seats for sale are the two in yellow.</div>
+  <div class="notice" id="demo-notice" style="margin-top:22px"><strong>Demo mockup.</strong> This map redraws the Egyptian Theatre's own seating chart, the one published on the theatre's website, in this site's style: balcony at the top, orchestra below it, and the stage at the bottom, exactly as the house draws it. It shows how resale seats on the exchange could light up on the house's own map: the two seats for sale are the two in yellow.</div>
 
   <section class="card" id="map-main" style="margin-top:22px"><p class="meta">Loading the seat map…</p></section>
 
-  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:22px">
+  <div id="demo-actions" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:22px">
     <a class="btn" href="/app/checkout.html?demo=egyptian">Buy Now</a>
     <a class="btn" href="/app/barter.html?demo=1" style="background:#17243a">Haggle</a>
     <a class="btn" href="/app/index.html" style="background:transparent;color:var(--ink);border:1px solid var(--line)">Back</a>
   </div>
-  <p class="meta" style="margin-top:10px">Buy Now and Haggle work the way they do on the listing's buy page. Back returns to the Buy page.</p>
+  <p class="meta" id="demo-caption" style="margin-top:10px">Buy Now and Haggle work the way they do on the listing's buy page. Back returns to the Buy page.</p>
 </main>
 
 <script src="/app/assets/app.js"></script>
@@ -191,6 +191,27 @@ function buildSeatMapSvg() {
 
 (async () => {
   const main = el('map-main');
+  // A real listing's seat map (2026-12-15): only the Egyptian demo
+  // (?demo=egyptian) draws a map. Without the demo parameter, the
+  // Seat Map button on a real listing card lands here, and the page
+  // says plainly that the map for the show is not built yet, with a
+  // Back button to the Buy page. No sign-in gate and no listing
+  // lookup: the panel is the whole answer for now.
+  if (qs('demo') !== 'egyptian') {
+    document.title = 'Seat map — Changed Plans';
+    ['demo-lead', 'demo-notice', 'demo-actions', 'demo-caption'].forEach((id) => {
+      const n = el(id);
+      if (n) n.style.display = 'none';
+    });
+    main.innerHTML = `
+      <div style="background:#17243a;color:#fffaf2;border-radius:10px;padding:26px 24px">
+        <h3 style="margin:0 0 8px;color:#f5cb5c">Seat map under construction</h3>
+        <p style="margin:0">The seat map for this show is being built, and it is not ready yet. The listing itself names the exact seats, and buying and haggling from the listing work as they stand.</p>
+      </div>
+      <p style="margin-top:18px"><a class="btn" href="/app/index.html" style="background:transparent;color:var(--ink);border:1px solid var(--line)">Back</a></p>
+      <p class="meta" style="margin-top:10px">Back returns to the Buy page.</p>`;
+    return;
+  }
   // Gated behind sign-in exactly like the haggle demo: signed out,
   // the map steps back and the sign in or join box is the way in.
   let user = null;
