@@ -93,8 +93,13 @@
             // it. The parts stay visible, smaller, beneath it.
             ? `<div class="price"><strong>${l.all_in_price}</strong><small>per ticket, all in</small><small>Face value ${l.face_value} · ${feeCaption}</small></div>`
             : `<div class="price"><small>Face value ${l.face_value}</small><strong>${l.price}</strong><small>per ticket</small></div>`}
-          <a class="btn" href="/app/checkout.html?id=${l.id}">Buy</a>
         </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px">
+          <a class="btn" href="/app/checkout.html?id=${l.id}">Buy Now</a>
+          <button class="btn haggle-btn" type="button" data-listing="${l.id}" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">Haggle</button>
+          <a class="btn" href="/app/seatmap.html?id=${l.id}" style="background:#17243a">Seat Map</a>
+        </div>
+        <p class="meta haggle-out" role="status" aria-live="polite" style="margin-top:10px"></p>
       </article>`;
     }).join('');
     }
@@ -123,6 +128,64 @@
           <a class="btn" href="/app/seatmap.html?demo=egyptian" style="background:#17243a">Seat Map</a>
         </div>
       </article>`);
+    // The real cards' Haggle button (2026-12-15): the same
+    // three-button row as the demo card above, with Buy Now on the
+    // listing's real checkout page, Seat Map on the seat map page,
+    // and Haggle opening the real haggle window through the same
+    // open flow the checkout page uses (POST /api/barter/open),
+    // with the same rules. The server decides whether a window can
+    // open; this page only carries the buyer there. Signed out, the
+    // click does not call the endpoint: it stashes the listing id
+    // in localStorage (mpc_pending_haggle), points the fan at the
+    // sign in or join box at the top of this page, and scrolls to
+    // it. When the page loads again with that intent stored and a
+    // signed-in fan present, the intent is spent and the open runs
+    // on its own, exactly as on the checkout page.
+    async function openHaggleFromCard(listingId, out, btn) {
+      if (btn) btn.disabled = true;
+      if (out) out.textContent = 'Opening the haggle window…';
+      try {
+        const data = await api('/api/barter/open', { method: 'POST', body: JSON.stringify({ listing_id: listingId }) });
+        if (data.buyer_link) { location.href = data.buyer_link; return; }
+        if (out) out.textContent = data.message || 'A haggle is already open on these tickets.';
+      } catch (err) { if (out) showError(out, err); }
+      if (btn) btn.disabled = false;
+    }
+    host.addEventListener('click', async (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('.haggle-btn') : null;
+      if (!btn) return;
+      const listingId = btn.getAttribute('data-listing');
+      const card = btn.closest('article');
+      const out = card ? card.querySelector('.haggle-out') : null;
+      let me = null;
+      try { me = (await api('/api/auth/me')).user; } catch { /* offline reads as signed out */ }
+      if (!me) {
+        try { localStorage.setItem('mpc_pending_haggle', listingId); } catch { /* storage unavailable: the button still works after a manual sign-in */ }
+        if (out) out.textContent = 'Sign in or join first, with the box at the top of this page. When you come back to this listing signed in, the haggle opens from here.';
+        const joinCard = el('join-card');
+        if (joinCard && joinCard.scrollIntoView) joinCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      openHaggleFromCard(listingId, out, btn);
+    });
+    // Continue a haggle a signed-out click started: the fan asked
+    // for it, signed in through the email link, and landed back on
+    // this page. The stored intent is spent the moment it is used,
+    // and only for a listing still in the feed.
+    try {
+      const pending = localStorage.getItem('mpc_pending_haggle');
+      if (pending && listings.some((l) => l.id === pending)) {
+        const me = (await api('/api/auth/me')).user;
+        if (me) {
+          localStorage.removeItem('mpc_pending_haggle');
+          const btn = host.querySelector(`.haggle-btn[data-listing="${pending}"]`);
+          if (btn) {
+            const card = btn.closest('article');
+            openHaggleFromCard(pending, card ? card.querySelector('.haggle-out') : null, btn);
+          }
+        }
+      }
+    } catch { /* no stored intent, or still signed out: the button waits for a click */ }
   } catch (err) { showError(host, err); }
 })();
 </script>
