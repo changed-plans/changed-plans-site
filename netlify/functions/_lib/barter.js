@@ -154,7 +154,7 @@ function siteOrigin() {
   const base = process.env.APP_BASE_URL || 'http://localhost:8888';
   try { return new URL(base).origin; } catch { return base; }
 }
-function pageLink(token) { return `${siteOrigin()}/app/barter.html?t=${token}`; }
+function pageLink(token) { return `${siteOrigin()}/app/haggle.html?t=${token}`; }
 
 /** The negotiation's pocket floor, in per-ticket price cents, or null. */
 function floorOf(neg) {
