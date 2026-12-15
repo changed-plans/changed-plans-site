@@ -74,6 +74,33 @@ button.bw-offer:disabled,button.bw-accept:disabled{opacity:.45;cursor:not-allowe
 }
 .bw-modal p{font-size:1.02rem}
 .bw-modal .bw-actions{justify-content:flex-end}
+/* The How it works button and its explainer popup (2026-12-15).
+   The button sits at the top of the window, under the listing
+   line, in both seats. The popup is a static overlay outside the
+   re-rendered card, so opening and closing it never touches the
+   haggle: no offer, timer, floor, or seat changes. Brand navy and
+   yellow, with the card variables doing the theme work. */
+.bw-inforow{margin:10px 0 0}
+.bw-info-btn{
+  display:inline-flex;align-items:center;gap:8px;
+  background:var(--bw-navy);color:#fff;border:0;border-radius:20px;
+  padding:7px 15px 7px 9px;font:inherit;font-weight:700;cursor:pointer;
+}
+.bw-info-btn:hover{background:#22344f}
+.bw-info-mark{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:19px;height:19px;border-radius:50%;flex:none;
+  background:var(--bw-yellow);color:var(--bw-navy);
+  font-family:Georgia,'Times New Roman',serif;font-style:italic;
+  font-weight:700;font-size:.9rem;line-height:1;
+}
+.bw-modal.bw-info{max-width:560px;max-height:86vh;overflow:auto;position:relative}
+.bw-info h3{margin:0 28px 10px 0;font-size:1.15rem}
+.bw-info p{font-size:.98rem;line-height:1.45;margin:0 0 10px}
+.bw-info-x{
+  position:absolute;top:8px;right:10px;background:none;border:0;
+  color:inherit;font-size:1.5rem;line-height:1;cursor:pointer;padding:6px;
+}
 .bw-locked{
   border:1px solid color-mix(in srgb, var(--bw-yellow) 65%, var(--line));
   background:color-mix(in srgb, var(--bw-yellow) 20%, var(--card));
@@ -190,6 +217,11 @@ body.demo-mode #bw-main .restrictions{font-size:.8rem;margin:2px 0;padding:4px 1
 body.demo-mode .bw-alerts{margin:3px 0 0}
 body.demo-mode .bw-alerts>*+*{margin-top:4px}
 body.demo-mode .bw-alerts-line{line-height:1.2}
+/* The How it works row spends from the same compact chrome
+   budget as the alert strip: one short line under Good to know. */
+body.demo-mode .bw-inforow{margin:4px 0 0}
+body.demo-mode .bw-info-btn{padding:3px 11px 3px 6px;font-size:.88rem}
+body.demo-mode .bw-info-mark{width:16px;height:16px;font-size:.78rem}
 body.demo-mode .bw-demo-row{display:flex;gap:12px;align-items:flex-start}
 body.demo-mode .bw-demo-main{flex:1.4}
 body.demo-mode .bw-demo-main .bw-status{margin-top:6px}
