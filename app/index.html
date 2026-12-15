@@ -124,6 +124,7 @@
         <p class="meta">${new Date(l.event_date).toLocaleString()} · ${l.venue}</p>
         <p class="meta">${l.seats} · ${l.qty} ticket(s)</p>
         <div class="restrictions"><strong>Good to know before you buy:</strong> ${l.restrictions}</div>
+        ${l.obstructed_view_disclosure ? `<div class="restrictions">${l.obstructed_view_disclosure}</div>` : ''}
         <div class="price-row">
           ${(l.state_rules && l.state_rules.all_in_first_display)
             // All-in states (Colorado): the headline price IS the total,
