@@ -272,7 +272,7 @@ async function load() {
       ${table(['Dispute', 'Clock', ''], disputeRows)}
     </section>
     <section class="desk-section"><h2>5 · Refunds and recoveries</h2>
-      <p class="meta">The statutory refund action. For a Colorado event, C.R.S. section 6-1-718(2) makes the refund our duty on four triggers, for the full amount the buyer paid, buyer fee included. For a Massachusetts event, M.G.L. c. 140, section 185D(b) does the same on its own four triggers, which swap the counterfeit trigger for non-delivery and put the buyer's-own-act exception on the non-delivery trigger instead of the admission one. Pick the order and the trigger; the refund issues through Stripe and the order closes when Stripe confirms. If the seller was already paid out, the refund still goes to the buyer at once, and the amount owed back by the seller appears under Recoveries.</p>
+      <p class="meta">The statutory refund action. For a Colorado event, C.R.S. section 6-1-718(2) makes the refund our duty on four triggers, for the full amount the buyer paid, buyer fee included. For a Massachusetts event, M.G.L. c. 140, section 185D(b) does the same on its own four triggers, which swap the counterfeit trigger for non-delivery and put the buyer's-own-act exception on the non-delivery trigger instead of the admission one. For a New York event, Arts and Cultural Affairs Law section 25.07(2) does the same on its three triggers, folding counterfeit and issuer-canceled tickets into the admission trigger, putting the buyer's-own-act exception on that trigger, and excepting a buyer-approved substitute from the description trigger; section 25.10(2) adds the cannot-supply trigger, with all monies due within 10 business days of the buyer's request. Pick the order and the trigger; the refund issues through Stripe and the order closes when Stripe confirms. If the seller was already paid out, the refund still goes to the buyer at once, and the amount owed back by the seller appears under Recoveries.</p>
       <div class="desk-actions" style="flex-wrap:wrap; gap:8px; align-items:flex-end">
         <label>Order ID<br/><input id="rf-order" type="text" size="22" placeholder="ord_..." /></label>
         <label>Trigger<br/><select id="rf-trigger">
@@ -281,8 +281,10 @@ async function load() {
           <option value="counterfeit">Counterfeit ticket, 6-1-718(2)(c)</option>
           <option value="not_delivered">Ticket not delivered before the event, 185D(b)(iii) (Massachusetts)</option>
           <option value="description_mismatch">Ticket did not match its description, 6-1-718(2)(d)</option>
+          <option value="not_supplied_at_price">Ticket could not be supplied at the contracted price, 25.10(2) (New York)</option>
         </select></label>
-        <label><input id="rf-fault" type="checkbox" /> Buyer's own act or omission caused it (blocks the Colorado (b) admission refund, and the Massachusetts non-delivery refund, as the statutes write them)</label>
+        <label><input id="rf-fault" type="checkbox" /> Buyer's own act or omission caused it (blocks the Colorado (b) admission refund, the Massachusetts non-delivery refund, and the New York admission refund, as the statutes write them)</label>
+        <label><input id="rf-substitution" type="checkbox" /> Buyer approved the substitute ticket in advance (blocks the New York description refund, section 25.07(2), as the statute writes it)</label>
         <label>Note<br/><input id="rf-note" type="text" size="28" placeholder="What happened, in a line" /></label>
         <button class="primary small" onclick="issueStatutoryRefund()">Issue full refund</button>
       </div>
@@ -303,6 +305,7 @@ window.issueStatutoryRefund = async function () {
       order_id: orderId,
       trigger: el('rf-trigger').value,
       purchaser_fault: el('rf-fault').checked,
+      substitution_approved: el('rf-substitution').checked,
       note: el('rf-note').value.trim() || undefined,
     });
     out.innerHTML = `<p class="ok">Refund of ${'$' + (r.refund_amount_cents / 100).toFixed(2)} issued for order ${esc(r.order_id)} (Stripe refund ${esc(r.refund_id)}).${r.seller_recovery ? ' The seller had already been paid: a recovery of ' + '$' + (r.seller_recovery.due_cents / 100).toFixed(2) + ' is recorded against them below.' : ''}</p>`;
