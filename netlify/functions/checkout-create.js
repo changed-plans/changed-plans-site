@@ -13,7 +13,7 @@ const db = require('./_lib/db');
 const { created, badRequest, unauthorized, forbidden, notFound, conflict, parseBody, serverError } = require('./_lib/http');
 const { quoteOrder, feeSplitForListing, formatCents } = require('./_lib/money');
 const { transitionOrder, transitionListing } = require('./_lib/state');
-const { stateOfListing, rulesForListing, displayCeilingCents, buyerTotalCapCheck, isDirectedShare, directedShareConfig, salesClosed } = require('./_lib/state-rules');
+const { stateOfListing, rulesForListing, displayCeilingCents, buyerTotalCapCheck, priceCeilingCents, isDirectedShare, directedShareConfig, salesClosed } = require('./_lib/state-rules');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -78,6 +78,19 @@ exports.handler = async (event) => {
 
   const eventState = stateOfListing(listing);
   const rules = rulesForListing(listing);
+
+  // ILLINOIS IMPORTANT NOTICE acknowledgment (section 1.5(f-5)):
+  // the four disclosures are shown together on the checkout page
+  // before payment, and the purchaser must acknowledge them by an
+  // affirmative act before payment is accepted. The page gates its
+  // payment control on the checkbox; this is the same gate on the
+  // server, so an Illinois order cannot be created without the
+  // acknowledgment on the request.
+  if (rules && rules.listingRules && rules.listingRules.importantNotice &&
+      rules.listingRules.importantNotice.acknowledgmentRequired &&
+      body.il_notice_acknowledged !== true) {
+    return badRequest('For an Illinois event, Illinois law (the Ticket Sale and Resale Act, section 1.5) requires the IMPORTANT NOTICE disclosures at checkout to be acknowledged before payment. Tick the acknowledgment box on the checkout page and try again.');
+  }
 
   // DIRECTED SHARE orders (Colorado wallet listings): the seller will
   // share the ticket to a NAMED buyer in the venue wallet, so checkout
@@ -150,6 +163,29 @@ exports.handler = async (event) => {
         `${formatCents(capCheck.capCents)} (the cap is a percentage of face value, with the fee counted inside it). ` +
         'This order was not created.'
       );
+    }
+
+    // ILLINOIS PRICE CEILING (section 1.5(a), Route C): the buyer's
+    // total may not exceed the printed face value in either fee
+    // mode. Intake, the price engine, and the haggle window each
+    // hold the per-ticket price at the listing's mode ceiling
+    // (face / 1.14 in buyer-fee mode, face itself in seller-fee
+    // mode, where the buyer pays the price alone); this check is
+    // the enforcement at the point of charge, on both the price
+    // that prices the order (the listing price, or a locked haggle
+    // price) and the quoted total itself.
+    const ilCeilingCents = priceCeilingCents(listing);
+    if (ilCeilingCents !== null) {
+      const effectivePriceCents = negotiation ? negotiation.locked_price_cents : listing.price_cents;
+      if (effectivePriceCents > ilCeilingCents ||
+          quote.totalCents > listing.face_price_cents * listing.qty) {
+        return conflict(
+          `The total for this order, ${formatCents(quote.totalCents)}, would exceed the most a buyer may be ` +
+          'charged for these tickets under Illinois law (the Ticket Sale and Resale Act, section 1.5): ' +
+          `${formatCents(listing.face_price_cents * listing.qty)}, the price printed on the tickets. ` +
+          'This order was not created.'
+        );
+      }
     }
 
     // TOTAL LOCK (total-lock states, Colorado HB24-1378): the total may
@@ -247,6 +283,7 @@ exports.handler = async (event) => {
         total_locked_at_first_display: !!rules.totalLock,
         first_display_total_cents: firstDisplayTotalCents,
         buyer_total_cap_cents: capCheck.capCents,
+        price_ceiling_cents: priceCeilingCents(listing),
         refund_commitment: rules.statutoryRefund ? rules.statutoryRefund.commitment : null,
       } : null,
       // Directed share delivery, stated before the buyer pays: what
