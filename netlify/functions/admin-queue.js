@@ -161,6 +161,7 @@ exports.handler = async (event) => {
       seller_email: r.seller_email,
       seller_postal_address: r.seller_postal_address || null,
       source_channel: r.source_channel || null,
+      obstructed_view: r.obstructed_view ? true : false,
     }));
 
     return ok({ admin: auth.publicUser(admin), inbound, outbound, payouts, disputes, holds, refunds, recoveries, live });
