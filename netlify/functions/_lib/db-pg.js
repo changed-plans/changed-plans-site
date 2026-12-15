@@ -271,6 +271,11 @@ const DDL = `
   -- New York listing under sections 25.13(3) and 25.30(4). Kept in
   -- step with _lib/db.js, where the dated block sits.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS obstructed_view INTEGER;
+  -- Illinois fee bearer (2026-12-15): 'buyer' or 'seller', derived
+  -- at intake from the fee split and stored beside it; it decides
+  -- the Illinois price ceiling in _lib/state-rules.js. Kept in
+  -- step with _lib/db.js, where the dated block sits.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS fee_bearer TEXT;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
