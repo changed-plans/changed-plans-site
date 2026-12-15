@@ -65,7 +65,26 @@
     <a class="btn" href="/app/index.html" style="background:transparent;color:var(--ink);border:1px solid var(--line)">Back</a>
   </div>
   <p class="meta" id="demo-caption" style="margin-top:10px">Buy Now and Haggle work the way they do on the listing's buy page. Back returns to the Buy page.</p>
+
+  <div id="real-actions" style="display:none;gap:10px;flex-wrap:wrap;align-items:center;margin-top:22px">
+    <a class="btn" id="real-buy" href="/app/index.html">Buy Now</a>
+    <button class="btn" id="real-haggle" type="button" style="background:#17243a">Haggle</button>
+    <a class="btn" href="/app/index.html" style="background:transparent;color:var(--ink);border:1px solid var(--line)">Back</a>
+  </div>
+  <p class="meta" id="haggle-out" role="status" aria-live="polite" style="margin-top:10px"></p>
+  <p class="meta" id="real-caption" style="display:none;margin-top:10px">Buy Now goes to this listing's checkout page, and Haggle opens a haggle on these tickets. Back returns to the Buy page.</p>
 </main>
+
+<div class="hg-modal-back" id="haggle-confirm" hidden>
+  <div class="hg-modal" role="dialog" aria-modal="true" aria-labelledby="haggle-confirm-title">
+    <h3 id="haggle-confirm-title">Start haggling?</h3>
+    <p>Moving to the Haggle Window sends an alert to the seller that a buyer is interested in haggling. Are you interested in haggling right now?</p>
+    <div class="hg-actions">
+      <button class="btn hg-cancel" id="haggle-confirm-cancel" type="button">Cancel</button>
+      <button class="btn hg-go" id="haggle-confirm-go" type="button">Go Ahead and Start Haggling</button>
+    </div>
+  </div>
+</div>
 
 <script src="/app/assets/app.js"></script>
 <script>
@@ -189,15 +208,245 @@ function buildSeatMapSvg() {
 }
 /* SEATMAP-BUILDER-END */
 
+/* VENUE-LIBRARY-BEGIN */
+// The venue chart library (Scott's standing rule, 2026-12-15):
+// every new listing's venue gets its seat map built from the
+// house's own published seating chart and added here, keyed by
+// the venue name exactly as listings carry it. A real listing
+// whose venue is in this library renders its map below with the
+// listing's own seats lit; a listing whose venue is not here
+// keeps the under-construction panel. The Egyptian Theatre demo
+// above is a separate one-off and is not part of this library.
+//
+// A chart is data, not code: levels in display order (balcony at
+// the top, stage at the BOTTOM), each level's rows listed rear
+// to front in rowOrder, each section's rows given as a seat
+// count (numbered from the level's base, left to right as the
+// house draws it) or as an explicit token list for accessible
+// rows, where a number is a seat and 'W' / 'W<n>' is a
+// wheelchair space (at position n when the house numbers it).
+// buildVenueSeatMapSvg is pure string building, no DOM, so the
+// harness can run it alone, exactly like the Egyptian builder.
+const VENUE_CHARTS = {
+  'Buell Theatre': {
+    venue: 'Buell Theatre',
+    city: 'Denver, CO',
+    source: 'Seating chart published by the Denver Center for the Performing Arts on denvercenter.org (the Buell Theatre seating page), standard proscenium configuration, transcribed 2026-12-15.',
+    levels: [
+      {
+        name: 'Balcony', title: 'BALCONY', base: 301,
+        rowOrder: ['M', 'L', 'K', 'J', 'H', 'G', 'F', 'E', 'D', 'C', 'B', 'A'],
+        sections: [
+          { name: 'A', rows: { A: 5, B: 5, C: 6, D: 7, E: 8, F: 9, G: 10, H: 9, J: 8, K: 8, L: 7, M: [301, 302, 303, 304, 305, 306, 'W'] } },
+          { name: 'B', rows: { A: 14, B: 13, C: 12, D: 14, E: 12, F: 10, G: 11, H: 11, J: 9, K: 11, L: 13, M: [301, 302, 303, 304, 'W305', 306, 307, 308, 309] } },
+          { name: 'C', rows: { A: 27, B: 30, C: 30, D: 30, E: 29, F: 30, G: 30, H: 30, J: 30, K: 29, L: 28, M: [301, 'W302', 303, 'W304', 305, 'W306', 307, 'W308', 309, 'W310', 311, 'W312', 313, 'W314', 315, 'W316', 317, 'W318', 319] } },
+          { name: 'D', rows: { A: 12, B: 14, C: 11, D: 11, E: 11, F: 10, G: 9, H: 11, J: 9, K: 12, L: 14, M: [301, 302, 303, 304, 'W305', 306, 307, 308, 309] } },
+          { name: 'E', rows: { A: 5, B: 5, C: 5, D: 6, E: 7, F: 8, G: 9, H: 8, J: 7, K: 6, L: 5, M: [301, 302, 303, 304, 'W'] } },
+        ],
+        boxes: [
+          { name: 'Box 6', seats: [301, 302, 303, 304, 305, 306] },
+          { name: 'Box 5', seats: [301, 302, 303, 304] },
+          { name: 'Box 4', seats: [301, 302, 303, 304] },
+        ],
+      },
+      {
+        name: 'Mezzanine', title: 'MEZZANINE', base: 201,
+        rowOrder: ['E', 'D', 'C', 'B', 'A'],
+        sections: [
+          { name: 'A', rows: { A: 5, B: 5, C: 6, D: 6, E: [201, 202, 'W203', 204, 205] } },
+          { name: 'B', rows: { A: 11, B: 12, C: 12, D: 11, E: [201, 'W202', 203, 204, 'W205', 206] } },
+          { name: 'C', rows: { A: 14, B: 13, C: 15, D: 13, E: [201, 'W202', 203, 'W204', 205, 'W206', 207, 'W208', 209] } },
+          { name: 'D', rows: { A: 14, B: 13, C: 15, D: 13, E: [201, 'W202', 203, 'W204', 205, 'W206', 207, 'W208', 209] } },
+          { name: 'E', rows: { A: 12, B: 11, C: 12, D: 13, E: [201, 'W202', 203, 204, 'W205', 206] } },
+          { name: 'F', rows: { A: 5, B: 5, C: 6, D: 6, E: [201, 202, 'W203', 204, 205] } },
+        ],
+        boxes: [
+          { name: 'Box 3', seats: [201, 202, 203, 204, 205, 206, 207, 208] },
+          { name: 'Box 2', seats: [201, 202, 203, 204, 205, 206, 207, 208] },
+          { name: 'Box 1', seats: [201, 202, 203, 204, 205, 206] },
+        ],
+      },
+      {
+        name: 'Orchestra', title: 'ORCHESTRA · MAIN FLOOR', base: 1,
+        rowOrder: ['YY', 'XX', 'WW', 'VV', 'UU', 'TT', 'SS', 'RR', 'Z', 'Y', 'X', 'W', 'V', 'U', 'T', 'S', 'R', 'Q', 'P', 'N', 'M', 'L', 'K', 'J', 'H', 'G', 'F', 'E', 'D', 'C', 'B', 'A', 'BB', 'AA'],
+        sections: [
+          { name: 'A', rows: { F: ['W', 1, 2, 3, 4, 5], G: 7, H: 7, J: 7, K: 7, L: 7, M: 7, N: 8, P: 8, Q: 7, R: 8, S: 9, T: 8, U: 5, V: 10, W: 8, X: 8, Y: 9, Z: 8, RR: 7, SS: 8, TT: 7, UU: 7, VV: 8, WW: 6, XX: 7, YY: 7 } },
+          { name: 'A/B Aisle', aisle: true, rows: { YY: [1, 'W'] } },
+          { name: 'B', rows: { AA: 10, BB: 11, A: 12, B: 13, C: 12, D: 11, E: 9, F: 9, G: 10, H: 10, J: 9, K: 9, L: 9, M: 8, N: 8, P: 8, Q: 8, R: 8, T: 1, U: 9, V: 7, W: 7, X: 8, Y: 7, Z: 8, RR: 9, SS: 9, TT: 7, UU: 7, VV: 9, WW: 9, XX: 8, YY: 8 } },
+          { name: 'B/C Aisle', aisle: true, rows: { YY: [1, 'W'], S: ['W', 2, 3, 'W', 'W', 6] } },
+          { name: 'C', rows: { BB: 15, A: 15, B: 18, C: 18, D: 19, E: 20, F: 20, G: 21, H: 22, J: 24, K: 23, L: 25, M: 26, N: 26, P: 28, Q: 28, R: 28, S: 29, T: 30, U: 30, V: 30, W: 30, X: 30, Y: 30, Z: 30, RR: 30, SS: 30, TT: 30, UU: 29, VV: 28, WW: 27, XX: 27, YY: 27 } },
+          { name: 'C/D Aisle', aisle: true, rows: { YY: [1, 'W'], S: [1, 'W', 'W', 4, 5, 'W'] } },
+          { name: 'D', rows: { AA: 10, BB: 11, A: 12, B: 13, C: 12, D: 11, E: 9, F: 9, G: 10, H: 10, J: 9, K: 9, L: 9, M: 8, N: 8, P: 8, Q: 8, R: 8, T: 1, U: 9, V: 7, W: 7, X: 8, Y: 7, Z: 8, RR: 9, SS: 9, TT: 7, UU: 7, VV: 9, WW: 9, XX: 8, YY: 8 } },
+          { name: 'D/E Aisle', aisle: true, rows: { YY: [1, 'W'] } },
+          { name: 'E', rows: { F: [1, 2, 3, 4, 5, 'W'], G: 7, H: 7, J: 7, K: 7, L: 7, M: 7, N: 8, P: 8, Q: 7, R: 8, S: 9, T: 8, U: 5, V: 10, W: 8, X: 8, Y: 9, Z: 8, RR: 7, SS: 8, TT: 7, UU: 7, VV: 8, WW: 6, XX: 7, YY: 7 } },
+        ],
+        pit: {
+          rowOrder: ['PC', 'PB', 'PA'],
+          sections: [
+            { name: 'Pit Left', under: 'B', rows: { PC: 6, PB: 4, PA: 4 } },
+            { name: 'Pit Center', under: 'C', rows: { PC: 12, PB: 10, PA: 8 } },
+            { name: 'Pit Right', under: 'D', rows: { PC: 6, PB: 4, PA: 4 } },
+          ],
+        },
+      },
+    ],
+  },
+};
+
+// Expand a row spec into seat tokens: { n } for a seat with that
+// number, { w } for a wheelchair space (w is its position number
+// when the house numbers it, else null).
+function venueRowTokens(base, spec) {
+  if (typeof spec === 'number') {
+    const a = [];
+    for (let i = 0; i < spec; i++) a.push({ n: base + i });
+    return a;
+  }
+  return spec.map((t) => (typeof t === 'number' ? { n: t } : { w: String(t).length > 1 ? Number(String(t).slice(1)) : null }));
+}
+
+// Draw one venue chart from the library, in the Egyptian demo's
+// style: quiet grey seats, the listing's seats in the accent
+// yellow with a navy outline, wheelchair spaces as pale squares,
+// level titles and row labels, and the STAGE AT THE BOTTOM.
+// hl is { level, section, row, seats } or null.
+function buildVenueSeatMapSvg(chart, hl) {
+  const PITCH = 14, SEAT = 12, GAP = 20, MARGIN = 44;
+  const levels = chart.levels.map((level) => {
+    const secs = level.sections.map((s) => {
+      const w = Math.max(0, ...level.rowOrder.map((r) => (s.rows[r] !== undefined ? venueRowTokens(level.base, s.rows[r]).length : 0)));
+      return { s, w, widthPx: w * PITCH };
+    });
+    const mainW = secs.reduce((a, x) => a + x.widthPx, 0) + GAP * (secs.length - 1);
+    const boxW = level.boxes ? Math.max(...level.boxes.map((b) => b.seats.length)) * PITCH : 0;
+    const totalW = mainW + (level.boxes ? 2 * (boxW + GAP) : 0);
+    return { level, secs, mainW, boxW, totalW };
+  });
+  const W = Math.max(...levels.map((l) => l.totalW)) + 2 * MARGIN;
+  const parts = [];
+  let y = 54;
+  const drawn = [];
+  function seatRect(levelName, sectionName, row, tok, x, yy, isSale) {
+    if (tok.w !== undefined) {
+      parts.push(`<rect class="wc-space" data-section="${sectionName}" data-row="${row}"${tok.w ? ` data-seat="${tok.w}"` : ''} x="${x}" y="${yy}" width="${SEAT}" height="${SEAT}" rx="2" fill="#eef2f6" stroke="#93a5b8"><title>${sectionName}, Row ${row}: wheelchair space</title></rect>`);
+      parts.push(`<text x="${x + SEAT / 2}" y="${yy + 10}" text-anchor="middle" font-size="8" fill="#44566b">♿</text>`);
+      return;
+    }
+    const full = `${levelName} ${sectionName}`;
+    parts.push(isSale
+      ? `<rect class="sale-seat" data-section="${full}" data-row="${row}" data-seat="${tok.n}" x="${x}" y="${yy}" width="${SEAT}" height="${SEAT}" rx="2" fill="#f5cb5c" stroke="#17243a" stroke-width="2"><title>${full}, Row ${row}, Seat ${tok.n}: for sale</title></rect>`
+      : `<rect class="seat" data-section="${full}" data-row="${row}" data-seat="${tok.n}" x="${x}" y="${yy}" width="${SEAT}" height="${SEAT}" rx="2" fill="#ccd5df" stroke="#93a5b8"></rect>`);
+    parts.push(`<text x="${x + SEAT / 2}" y="${yy + 9.5}" text-anchor="middle" font-size="6.2" fill="${isSale ? '#17243a' : '#44566b'}"${isSale ? ' font-weight="700"' : ''}>${tok.n}</text>`);
+    drawn.push({ level: levelName, section: sectionName, row, seat: tok.n, sale: !!isSale });
+  }
+  for (const { level, secs, mainW, boxW, totalW } of levels) {
+    const x0 = Math.round((W - totalW) / 2);
+    const mainX = x0 + (level.boxes ? boxW + GAP : 0);
+    parts.push(`<text x="${mainX}" y="${y - 30}" font-size="14" font-weight="700" letter-spacing="2" style="fill:var(--ink)">${level.title}</text>`);
+    // Section names over their blocks.
+    let sx = mainX;
+    const secX = {};
+    for (const { s, widthPx } of secs) {
+      secX[s.name] = sx;
+      if (!s.aisle && widthPx > 0) {
+        parts.push(`<text x="${sx + widthPx / 2}" y="${y - 8}" text-anchor="middle" font-size="10" font-weight="700" style="fill:var(--muted)">${s.name}</text>`);
+      }
+      sx += widthPx + GAP;
+    }
+    level.rowOrder.forEach((row, ri) => {
+      const yy = y + ri * PITCH;
+      parts.push(`<text x="${mainX - 8}" y="${yy + 10}" text-anchor="end" font-size="8.5" font-weight="700" style="fill:var(--muted)">${row}</text>`);
+      parts.push(`<text x="${mainX + mainW + 8}" y="${yy + 10}" font-size="8.5" font-weight="700" style="fill:var(--muted)">${row}</text>`);
+      for (const { s, widthPx } of secs) {
+        const spec = s.rows[row];
+        if (spec === undefined) continue;
+        const toks = venueRowTokens(level.base, spec);
+        // Rows centre in their section block, the way the house
+        // fans them; aisle platforms stay put in the aisle.
+        const rowX = secX[s.name] + (s.aisle ? 0 : Math.round((widthPx - toks.length * PITCH) / 2));
+        toks.forEach((tok, ti) => {
+          const isSale = !!hl && hl.level === level.name && hl.section === s.name && hl.row === row && tok.n !== undefined && hl.seats.includes(tok.n);
+          seatRect(level.name, s.name, row, tok, rowX + ti * PITCH, yy, isSale);
+        });
+      }
+    });
+    let levelBottom = y + level.rowOrder.length * PITCH;
+    // Boxes flank the level, stacked beside it.
+    if (level.boxes) {
+      const boxTop = y + Math.max(0, (level.rowOrder.length * PITCH - level.boxes.length * (PITCH + 16)) / 2);
+      [['HL', x0], ['HR', x0 + totalW - boxW]].forEach(([side, bx]) => {
+        level.boxes.forEach((b, bi) => {
+          const by = boxTop + bi * (PITCH + 16);
+          parts.push(`<text x="${bx + boxW / 2}" y="${by - 3}" text-anchor="middle" font-size="7.5" font-weight="700" style="fill:var(--muted)">${side} ${b.name}</text>`);
+          b.seats.forEach((n, i) => {
+            const isSale = !!hl && hl.level === level.name && hl.section === `${side} ${b.name}` && hl.seats.includes(n);
+            seatRect(level.name, `${side} ${b.name}`, b.name, { n }, bx + i * PITCH, by, isSale);
+          });
+        });
+      });
+    }
+    // The orchestra pit sits in front of (below) the front row,
+    // its blocks aligned under the sections they sit beneath.
+    if (level.pit) {
+      const pitY = levelBottom + 8;
+      parts.push(`<text x="${mainX}" y="${pitY + 4}" font-size="9" letter-spacing="1.5" style="fill:var(--muted)">PIT</text>`);
+      for (const ps of level.pit.sections) {
+        const under = secs.find((x) => x.s.name === ps.under);
+        if (!under) continue;
+        const w = Math.max(...level.pit.rowOrder.map((r) => venueRowTokens(level.base, ps.rows[r] || 0).length));
+        const px = secX[ps.under] + Math.round((under.widthPx - w * PITCH) / 2);
+        level.pit.rowOrder.forEach((row, ri) => {
+          if (ps.rows[row] === undefined) return;
+          venueRowTokens(level.base, ps.rows[row]).forEach((tok, ti) => {
+            seatRect(level.name, ps.name, row, tok, px + ti * PITCH, pitY + 10 + ri * PITCH, false);
+          });
+        });
+      }
+      levelBottom = pitY + 10 + level.pit.rowOrder.length * PITCH;
+    }
+    y = levelBottom + 46;
+  }
+  // Stage at the BOTTOM, as on the house's own chart.
+  const stageW = Math.min(W - 2 * MARGIN, levels[levels.length - 1].totalW + 60);
+  const stageX = Math.round((W - stageW) / 2);
+  parts.push(`<rect id="stage-rect" x="${stageX}" y="${y}" width="${stageW}" height="30" rx="6" fill="#17243a"></rect>`);
+  parts.push(`<text x="${W / 2}" y="${y + 20}" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="5" fill="#fffaf2">STAGE</text>`);
+  const H = y + 30 + 18;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Seat map of the ${chart.venue} redrawn from the house's own seating chart, stage at the bottom" font-family="'DM Sans',sans-serif">${parts.join('')}</svg>`;
+}
+
+// Parse a listing's free-text seats ("Orchestra C, Row J, Seats
+// 8-9") into a highlight for a chart in the library, or null when
+// the text does not name a section and row the chart carries.
+function parseListingSeats(text, chart) {
+  const m = /^(.+?),\s*Row\s+(.+?),\s*Seats?\s+(\d+)(?:\s*[-\u2013]\s*(\d+))?\s*$/i.exec(String(text || '').trim());
+  if (!m) return null;
+  const secPart = m[1].trim();
+  const level = chart.levels.find((l) => secPart === l.name || secPart.startsWith(`${l.name} `));
+  if (!level) return null;
+  const section = secPart.slice(level.name.length).trim();
+  if (!level.sections.some((s) => s.name === section)) return null;
+  const row = m[2].trim().toUpperCase();
+  if (!level.rowOrder.includes(row)) return null;
+  const a = Number(m[3]);
+  const b = m[4] ? Number(m[4]) : a;
+  const seats = [];
+  for (let n = a; n <= b; n++) seats.push(n);
+  return { level: level.name, section, row, seats };
+}
+/* VENUE-LIBRARY-END */
+
 (async () => {
   const main = el('map-main');
-  // A real listing's seat map (2026-12-15): only the Egyptian demo
-  // (?demo=egyptian) draws a map. Without the demo parameter, the
-  // Seat Map button on a real listing card lands here, and the page
-  // says plainly that the map for the show is not built yet, with a
-  // Back button to the Buy page. No sign-in gate and no listing
-  // lookup: the panel is the whole answer for now.
-  if (qs('demo') !== 'egyptian') {
+  // A real listing's seat map (2026-12-15): the listing is looked
+  // up by ?id=, and when its venue is in the chart library
+  // (VENUE_CHARTS above) the page draws the house's own chart
+  // with the listing's seats lit, with Buy Now to the listing's
+  // checkout page, Haggle running the real flow, and Back to the
+  // Buy page. A listing whose venue has no chart yet gets the
+  // under-construction panel, exactly as before. No sign-in gate
+  // on either: the Buy feed itself is public, and so is the map.
+  function renderUnderConstruction() {
     document.title = 'Seat map — Changed Plans';
     ['demo-lead', 'demo-notice', 'demo-actions', 'demo-caption'].forEach((id) => {
       const n = el(id);
@@ -210,6 +459,123 @@ function buildSeatMapSvg() {
       </div>
       <p style="margin-top:18px"><a class="btn" href="/app/index.html" style="background:transparent;color:var(--ink);border:1px solid var(--line)">Back</a></p>
       <p class="meta" style="margin-top:10px">Back returns to the Buy page.</p>`;
+  }
+  // The haggle start confirmation, identical to the checkout
+  // page's (2026-12-15): opening a haggle window emails the
+  // seller the moment it opens, so the Haggle button asks first.
+  // Cancel clears the action and leaves no trace: no open call,
+  // no stashed intent, no alert.
+  let haggleConfirmAction = null;
+  function askHaggleConfirm(action) {
+    haggleConfirmAction = action;
+    el('haggle-confirm').hidden = false;
+  }
+  function closeHaggleConfirm() {
+    haggleConfirmAction = null;
+    el('haggle-confirm').hidden = true;
+  }
+  const hgCancel = el('haggle-confirm-cancel');
+  if (hgCancel && hgCancel.addEventListener) hgCancel.addEventListener('click', closeHaggleConfirm);
+  const hgGo = el('haggle-confirm-go');
+  if (hgGo && hgGo.addEventListener) hgGo.addEventListener('click', () => {
+    const action = haggleConfirmAction;
+    closeHaggleConfirm();
+    if (action) action();
+  });
+  const hgBack = el('haggle-confirm');
+  if (hgBack && hgBack.addEventListener) hgBack.addEventListener('click', (e) => {
+    if (e.target === hgBack) closeHaggleConfirm();
+  });
+  async function renderRealSeatMap() {
+    const id = qs('id');
+    let listing = null;
+    if (id) {
+      try {
+        const data = await api('/api/listings');
+        listing = ((data && data.listings) || []).find((l) => l.id === id) || null;
+      } catch { listing = null; }
+    }
+    const chart = listing ? VENUE_CHARTS[listing.venue] : null;
+    const hl = chart ? parseListingSeats(listing.seats, chart) : null;
+    if (!chart || !hl) { renderUnderConstruction(); return; }
+    const svg = buildVenueSeatMapSvg(chart, hl);
+    // The map only stands when the listing's seats are actually
+    // on it; a seat the chart does not carry falls back to the
+    // panel rather than a map with the wrong seats lit.
+    if (!(svg.match(/class="sale-seat"/g) || []).length) { renderUnderConstruction(); return; }
+    document.title = `Seat map · ${chart.venue} — Changed Plans`;
+    const notice = el('demo-notice');
+    if (notice) notice.style.display = 'none';
+    const demoActions = el('demo-actions');
+    if (demoActions) demoActions.style.display = 'none';
+    const demoCaption = el('demo-caption');
+    if (demoCaption) demoCaption.style.display = 'none';
+    const lead = el('demo-lead');
+    if (lead) {
+      lead.textContent = `${listing.event_name} · ${new Date(listing.event_date).toLocaleString()} · ${listing.venue}${listing.location ? `, ${listing.location}` : ''}.`;
+    }
+    const seatText = `${hl.level} ${hl.section}, Row ${hl.row}, Seats ${hl.seats.join(' and ')}`;
+    main.innerHTML = `
+    <p class="micro">${chart.venue.toUpperCase()} · ${chart.city.toUpperCase()} · SEAT MAP FROM THE HOUSE'S OWN SEATING CHART</p>
+    <h3 style="margin:4px 0">Where the seats are</h3>
+    <p class="meta">The seats in this listing are lit up in yellow: <strong>${seatText}</strong>, ${listing.price} per ticket against a ${listing.face_value} face value.</p>
+    <div class="seatmap-wrap">${svg}</div>
+    <div class="legend">
+      <span><i class="swatch sale"></i>For sale on the exchange</span>
+      <span><i class="swatch other"></i>Every other seat</span>
+    </div>`;
+    const realActions = el('real-actions');
+    if (realActions) realActions.style.display = 'flex';
+    const realBuy = el('real-buy');
+    if (realBuy) realBuy.href = `/app/checkout.html?id=${listing.id}`;
+    const realCaption = el('real-caption');
+    if (realCaption) realCaption.style.display = '';
+    // Haggle, the real flow, mirroring the checkout page: the
+    // click only raises the confirmation popup; Go Ahead runs
+    // the open signed in, or stashes the intent and routes
+    // through the sign in or join box signed out.
+    const haggleOut = el('haggle-out');
+    async function openHaggle() {
+      const btn = el('real-haggle');
+      if (btn) btn.disabled = true;
+      if (haggleOut) haggleOut.textContent = 'Opening the haggle window…';
+      try {
+        const data = await api('/api/barter/open', { method: 'POST', body: JSON.stringify({ listing_id: listing.id }) });
+        if (data.buyer_link) { location.href = data.buyer_link; return; }
+        if (haggleOut) haggleOut.textContent = data.message || 'A haggle is already open on these tickets.';
+      } catch (err) { if (haggleOut) showError(haggleOut, err); }
+      const btn2 = el('real-haggle');
+      if (btn2) btn2.disabled = false;
+    }
+    const haggleBtn = el('real-haggle');
+    if (haggleBtn && haggleBtn.addEventListener) haggleBtn.addEventListener('click', () => {
+      askHaggleConfirm(async () => {
+        let me = null;
+        try { me = (await api('/api/auth/me')).user; } catch { /* offline reads as signed out */ }
+        if (!me) {
+          try { localStorage.setItem('mpc_pending_haggle', listing.id); } catch { /* storage unavailable */ }
+          if (haggleOut) haggleOut.textContent = 'Sign in or join first, with the box at the top of this page. When you come back to this listing signed in, the haggle opens from here.';
+          const card = el('join-card');
+          if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        openHaggle();
+      });
+    });
+    // Continue a haggle a signed-out click started, the same
+    // stored-intent hand-off the checkout page runs.
+    try {
+      if (localStorage.getItem('mpc_pending_haggle') === listing.id) {
+        const me = (await api('/api/auth/me')).user;
+        if (me) {
+          localStorage.removeItem('mpc_pending_haggle');
+          openHaggle();
+        }
+      }
+    } catch { /* no stored intent, or still signed out */ }
+  }
+  if (qs('demo') !== 'egyptian') {
+    await renderRealSeatMap();
     return;
   }
   // Gated behind sign-in exactly like the haggle demo: signed out,
