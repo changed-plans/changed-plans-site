@@ -87,6 +87,24 @@
       <p class="meta" style="margin:4px 0 0">We keep your name and address with the record of the sale. For a Massachusetts event, Massachusetts law requires us to keep sellers' names and addresses (M.G.L. c. 140, section 185E), and for a New York event we keep the same record under New York law (Arts and Cultural Affairs Law section 25.25), so the address is required in both places. For events elsewhere it is optional.</p>
     </div>
     <div>
+      <label for="f-free-comp">Were these tickets free or complimentary?</label>
+      <select id="f-free-comp">
+        <option value="">Choose one</option>
+        <option value="no">No, they were sold at the face value above</option>
+        <option value="yes">Yes, they were free or complimentary</option>
+      </select>
+      <p class="meta" style="margin:4px 0 0">New York law does not allow a ticket that was first offered to the public at no charge to be resold (Arts and Cultural Affairs Law section 25.06), so a free or complimentary ticket cannot be listed for a New York event. The answer is required for a New York event.</p>
+    </div>
+    <div>
+      <label for="f-obstructed">Did the venue sell these seats as obstructed view or limited view?</label>
+      <select id="f-obstructed">
+        <option value="">Choose one</option>
+        <option value="no">No</option>
+        <option value="yes">Yes, the house sold them as obstructed or limited view</option>
+      </select>
+      <p class="meta" style="margin:4px 0 0">Where the house disclosed an obstructed view, New York law requires the resale listing to disclose it too (Arts and Cultural Affairs Law sections 25.13 and 25.30), so a yes puts the disclosure on the listing, where buyers see it before they pay. The answer is required for a New York event, and it is recorded on every listing where it is given.</p>
+    </div>
+    <div>
       <label for="f-hear">How did you hear about us?</label>
       <select id="f-hear">
         <option value="">Choose one (optional)</option>
@@ -182,6 +200,20 @@ function syncAddress() {
 }
 stateSel.addEventListener('change', syncAddress);
 syncAddress();
+const freeCompSel = el('f-free-comp');
+const obstructedSel = el('f-obstructed');
+function syncListingRules() {
+  // New York listing-level rules: the free or complimentary answer
+  // (section 25.06) and the obstructed view answer (sections
+  // 25.13(3) and 25.30(4)) are required for a New York event, and
+  // recorded on listings elsewhere when given (the server enforces
+  // the same rules; this only saves the round trip).
+  const ny = stateSel.value === 'NY';
+  freeCompSel.required = ny;
+  obstructedSel.required = ny;
+}
+stateSel.addEventListener('change', syncListingRules);
+syncListingRules();
 const sellForm = el('sell-form');
 const createBtn = sellForm.querySelector('button[type="submit"]');
 // Draft persistence: save entries as the seller types and restore
@@ -212,6 +244,7 @@ function restoreSellDraft() {
   }
   syncDelivery();
   syncAddress();
+  syncListingRules();
 }
 sellForm.addEventListener('input', () => {
   try { localStorage.setItem(SELL_DRAFT_KEY, serializeSellDraft(collectSellDraft())); } catch { /* best effort */ }
@@ -260,6 +293,8 @@ sellForm.addEventListener('submit', async (e) => {
         price: el('f-price').value,
         restrictions: el('f-restrictions').value,
         seller_postal_address: el('f-address').value || undefined,
+        ticket_free_or_comp: el('f-free-comp').value === 'yes',
+        obstructed_view: el('f-obstructed').value === '' ? undefined : el('f-obstructed').value === 'yes',
         hear_about: el('f-hear').value || undefined,
         fee_split: (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard',
         allow_price_drops: el('f-drops').checked,
