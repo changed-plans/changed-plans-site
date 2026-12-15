@@ -60,19 +60,19 @@ exports.handler = async (event) => {
   if (body.negotiation_id) {
     negotiation = await db.get('SELECT * FROM negotiations WHERE id = ?', body.negotiation_id);
     if (!negotiation || negotiation.listing_id !== listing.id) {
-      return conflict('That barter window does not belong to this listing.');
+      return conflict('That haggle window does not belong to this listing.');
     }
     if (negotiation.status !== 'locked' || negotiation.locked_price_cents == null) {
-      return conflict('The barter price is not locked in yet. Both sides have to confirm before checkout can use it.');
+      return conflict('The haggle price is not locked in yet. Both sides have to confirm before checkout can use it.');
     }
     if (negotiation.buyer_id && negotiation.buyer_id !== buyer.id) {
-      return forbidden('That barter window was locked with a different buyer.');
+      return forbidden('That haggle window was locked with a different buyer.');
     }
     if (negotiation.locked_price_cents <= 0) {
-      return conflict('The barter window locked at $0, a gift rather than a sale. The desk settles a free handover by hand, so no payment order was created.');
+      return conflict('The haggle window locked at $0, a gift rather than a sale. The desk settles a free handover by hand, so no payment order was created.');
     }
     if (negotiation.locked_price_cents > listing.face_price_cents) {
-      return conflict('The locked barter price is above face value, which the exchange never allows. No order was created.');
+      return conflict('The locked haggle price is above face value, which the exchange never allows. No order was created.');
     }
   }
 
@@ -199,7 +199,7 @@ exports.handler = async (event) => {
         buyer.id, orderId, db.now(), negotiation.id
       );
       await db.audit('negotiation', negotiation.id, 'locked', 'consumed', buyer.id,
-        `Locked barter price ${formatCents(negotiation.locked_price_cents)} per ticket spent on order ${orderId}.`);
+        `Locked haggle price ${formatCents(negotiation.locked_price_cents)} per ticket spent on order ${orderId}.`);
     }
 
     const session = await stripe.createCheckoutSession({
