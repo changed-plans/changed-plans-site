@@ -77,8 +77,31 @@
  * intake records the seller's answer on the listing and a
  * flagged New York listing carries the disclosure to its card
  * and checkout. Both live in the NY entry's listingRules below.
+ *
+ * ILLINOIS (added 2026-12-15, Scott's build order; gate memo
+ * hidden_files/gate-illinois-2026-12-14.md, findings 1, 5, 7, and
+ * 8): section 1.5(a) of the Ticket Sale and Resale Act (815 ILCS
+ * 414) caps the resale PRICE at the price printed on the face of
+ * the ticket, and the gate reads a marketplace buyer fee as inside
+ * that price, so face plus 14% is an above-face sale outside a
+ * statutory route. Route C, the under-face route Scott adopted on
+ * 2026-12-15, is the route this build implements: an Illinois
+ * listing is permitted only where the buyer's all-in total stays
+ * at or under the printed face value, which caps the listing price
+ * at face / 1.14 (see the IL entry's priceCeiling below).
+ * Subsection (f-5) adds the pre-payment IMPORTANT NOTICE and the
+ * refund duty, built here on any Illinois route per the gate
+ * posture, and PA 104-0472 brings all-in price display for
+ * Illinois on January 1, 2027, switched on in this build ahead of
+ * its effective date. Route C carries a second mode from the same
+ * day (Scott's extension, 2026-12-15): a seller priced at or under
+ * face but not far enough under for the buyer-fee ceiling may
+ * instead take the 14% as a SELLER fee (the fee split's seller
+ * covers choice, recorded on the listing as fee_bearer), in which
+ * case the buyer pays the price alone and the ceiling is face
+ * value itself. Both modes live in the IL entry below.
  */
-const { quoteOrder, feeSplitForListing } = require('./money');
+const { quoteOrder, feeSplitForListing, TOTAL_FEE_BPS } = require('./money');
 
 const US_STATES = [
   'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA', 'HI',
@@ -335,6 +358,92 @@ const NY_REFUND_COMMITMENT =
  */
 const NY_OBSTRUCTED_VIEW_DISCLOSURE =
   'Obstructed view: the venue sold these seats as obstructed view.';
+
+/**
+ * The refund triggers of the Ticket Sale and Resale Act, section
+ * 1.5(f-5) (815 ILCS 414), verbatim in substance, in the order the
+ * subsection enumerates them. `label` is what lands on the order
+ * (refund_reason) and in the audit log. The duty is a full refund
+ * of the amount paid by the purchaser, including handling and
+ * delivery fees (we charge neither, so the figure is the whole
+ * amount paid, ticket price and buyer fee alike, which is also the
+ * Code promise). The purchaser-fault exception rides on the
+ * admission trigger, where the subsection writes it. No trigger
+ * here carries a clock.
+ */
+const IL_REFUND_TRIGGERS = {
+  no_admission: {
+    clause: '(f-5)(1)',
+    label: 'Ticket did not grant admission (815 ILCS 414/1.5(f-5))',
+    buyerText: 'your ticket does not get you into the event described',
+    purchaserFaultException: true,
+  },
+  description_mismatch: {
+    clause: '(f-5)(2)',
+    label: 'Ticket did not conform substantially to its description (815 ILCS 414/1.5(f-5))',
+    buyerText: 'the ticket is not what its listing described',
+  },
+  event_cancelled: {
+    clause: '(f-5)(3)',
+    label: 'Event canceled and not rescheduled (815 ILCS 414/1.5(f-5))',
+    buyerText: 'the event is canceled and not rescheduled',
+  },
+};
+
+/**
+ * The posted Illinois commitment. Buyer-facing, stated before
+ * purchase. Plain words only, no em dashes, and never the word the
+ * copy rule bars; the section 1.5(f-5) duty is implemented in the
+ * terms and the order flow, as with the other states. The refund
+ * is of EVERYTHING the buyer paid, handling and delivery fees
+ * included in the figure as the subsection writes it.
+ */
+const IL_REFUND_COMMITMENT =
+  'For this Illinois event, our refund commitment is set by Illinois law ' +
+  '(the Ticket Sale and Resale Act, section 1.5), and we state it here, ' +
+  'before you pay: if your ticket does not get you into the event ' +
+  'described, if the ticket is not what its listing described, or if ' +
+  'the event is canceled and not rescheduled, you receive a full refund ' +
+  'of everything you paid, the ticket price and every fee alike, ' +
+  'including any handling or delivery fees. The one exception the law ' +
+  'itself writes: if you are turned away because of your own act or ' +
+  'omission, the admission refund does not apply.';
+
+/**
+ * The section 1.5(f-5) IMPORTANT NOTICE statements, elements (2)
+ * and (3) of the subsection's four disclosures. Element (2): the
+ * reseller is not the venue box office or its licensed ticket
+ * agent, and lost or stolen tickets may be reissued only by ticket
+ * brokers or resellers. The exchange is a ticket resale
+ * marketplace (the Act's own term, section 0.5), so the statement
+ * names it that. Element (3): whether the reseller is registered
+ * under the Act, stated truthfully: the exchange is not registered
+ * under section 1.5(b) or (e), and a Route C listing is offered at
+ * a total price at or under the ticket's printed face value, which
+ * is what section 1.5(a) allows. Elements (1) and (4) are per
+ * listing (the venue's name and city) and per state (the refund
+ * commitment above, with the operator's name and contact), and are
+ * composed by ilImportantNotice below.
+ */
+const IL_NOTICE_MARKETPLACE_STATEMENT =
+  'myplanschanged.com is not the event venue box office or its licensed ' +
+  'ticket agent. It is a ticket resale marketplace, where fans resell ' +
+  'tickets to other fans. Lost or stolen tickets may be reissued only ' +
+  'by ticket brokers or resellers.';
+
+const IL_NOTICE_REGISTRATION_STATEMENT =
+  'Registration under the Act: myplanschanged.com is not registered ' +
+  'under section 1.5(b) or section 1.5(e) of the Ticket Sale and ' +
+  'Resale Act. This listing is offered at a total price at or under ' +
+  'the price printed on the ticket, our fee included.';
+
+const IL_NOTICE_OPERATOR =
+  'myplanschanged.com is operated by Changed Plans LLC, 82 Wendell Ave, ' +
+  'Ste 100, Pittsfield, MA 01201.';
+
+const IL_NOTICE_CONTACT =
+  'Questions about an order: email scott@myplanschanged.com.';
+
 
 /**
  * Hours after a performance's start time at which the performance is
@@ -669,6 +778,112 @@ const STATE_RULES = {
       },
     },
   },
+  IL: {
+    state: 'IL',
+    // PA 104-0472 (HB 228), effective January 1, 2027: it is
+    // unlawful to advertise, display, or offer a price that does
+    // not include all mandatory fees, government taxes and fees
+    // excepted (we charge no tax). The build switches the all-in
+    // display on now, ahead of the effective date, on the same
+    // rails the other all-in states run: the feed carries the
+    // all-in figures and the pages render the total as the first
+    // price shown. The total lock rides with it, as in New York:
+    // prices here only ever move down, so the charged total can
+    // never contradict the first display.
+    allInFirstDisplay: true,
+    totalLock: true,
+    statutoryRefund: {
+      statute: '815 ILCS 414/1.5(f-5)',
+      triggers: IL_REFUND_TRIGGERS,
+      commitment: IL_REFUND_COMMITMENT,
+    },
+    // Route C, the under-face route (adopted by Scott 2026-12-15;
+    // gate memo finding 1). Section 1.5(a) caps the resale PRICE
+    // at the price printed on the face of the ticket, and the gate
+    // reads a marketplace buyer fee as inside that price, so an
+    // Illinois listing is permitted only where the buyer's all-in
+    // total stays at or under face. Two modes, by who carries the
+    // fee (the listing's fee_bearer, derived at intake from the
+    // seller's fee split and stored beside it):
+    //  - fee_bearer 'buyer' (the standard and split splits): the
+    //    ceiling is price x 1.14 <= face value, so the highest
+    //    listable price is face / 1.14, rounded DOWN to the cent
+    //    (ilCeilingCents below). The ceiling is computed with the
+    //    FULL 14% fee for every buyer: the first-transaction
+    //    waiver does not loosen it, because a later buyer on the
+    //    same listing pays the fee, and the listing's fee split
+    //    does not loosen it either, because the cap is on the
+    //    price with the whole fee counted, whoever carries it.
+    //  - fee_bearer 'seller' (the seller covers split; Scott's
+    //    extension, 2026-12-15): the seller takes the 14% as a
+    //    seller fee and nets 86% of the price, the buyer pays the
+    //    price alone, and the ceiling is face value itself: any
+    //    price at or under face qualifies, which the general
+    //    Code #1 check already enforces.
+    // Enforcement, both modes: intake refuses above the mode's
+    // ceiling (listings-create.js), the price engine clamps its
+    // target to the ceiling so a seller floor above it cannot
+    // produce a non-compliant total (_lib/pricing.js), the haggle
+    // window caps offers and the buyer's ceiling at it
+    // (_lib/barter.js; in seller mode the offers are buyer totals
+    // and the cap is face itself), and checkout refuses an
+    // Illinois order whose price or total would cross it
+    // (checkout-create.js). Routes A (section 4 sponsor consent)
+    // and B (section 1.5(e) qualification) remain open for the
+    // future; neither is built, and this entry claims neither.
+    priceCeiling: {
+      statute: '815 ILCS 414/1.5(a)',
+      route: 'Route C (under-face)',
+      feeBps: 1400,
+      rule: 'the buyer total may not exceed face value in either mode: buyer-fee mode caps the price at face / 1.14 rounded down to the cent, computed with the full fee for every buyer; seller-fee mode caps the price at face value itself',
+    },
+    listingRules: {
+      priceCeiling: {
+        statute: '815 ILCS 414/1.5(a)',
+        intakeField: 'price',
+      },
+      // The fee bearer (Scott's extension, 2026-12-15): the
+      // listing's fee_bearer flag, 'buyer' or 'seller', derived at
+      // intake from the seller's fee split (the seller covers
+      // choice is the seller mode, the same offer the venue
+      // letters make: "the seller covers it in full") and stored
+      // on the listing beside the split, so the flag and the split
+      // can never disagree. feeBearerForListing below reads it,
+      // falling back to the split for rows written before the
+      // column existed.
+      feeBearer: {
+        field: 'fee_bearer',
+        derivedFrom: 'the listing fee split (fee_buyer_bps = 0 is the seller mode)',
+        buyerMode: {
+          ceiling: 'price x 1.14 <= face value',
+          buyerPays: 'the price plus their share of the 14% fee',
+        },
+        sellerMode: {
+          ceiling: 'price <= face value',
+          buyerPays: 'the price alone; no buyer fee is charged or presented as one',
+          sellerNets: '86% of the price (the 14% taken as a seller fee)',
+        },
+      },
+      // Section 1.5(f-5): before accepting any payment, the four
+      // disclosures are shown clearly, conspicuously, and together
+      // under a bold IMPORTANT NOTICE heading larger than the
+      // disclosure text, and the purchaser acknowledges them by an
+      // affirmative act before payment. The gate posture (memo
+      // finding 5) is to build the notice on any Illinois route,
+      // Route C included, whether or not the subsection reaches a
+      // marketplace's own at-or-under-face sales. The feed composes
+      // the notice per listing (ilImportantNotice below), the
+      // checkout page renders it with an unchecked-by-default
+      // acknowledgment checkbox that gates the payment control,
+      // and checkout-create.js refuses an Illinois order that
+      // arrives without the acknowledgment.
+      importantNotice: {
+        statute: '815 ILCS 414/1.5(f-5)',
+        heading: 'IMPORTANT NOTICE',
+        acknowledgmentRequired: true,
+      },
+    },
+  },
   VT: {
     state: 'VT',
     // Act 109 (gate memo hidden_files/gate-vermont, Scott's record):
@@ -790,6 +1005,103 @@ function buyerTotalCapCheck(listing, totalCents) {
   const capCents = buyerTotalCapCents(listing);
   if (capCents === null) return { ok: true, capCents: null };
   return { ok: totalCents <= capCents, capCents };
+}
+
+/**
+ * Who carries the 14% fee on this listing: 'buyer' or 'seller'.
+ * The flag is stored on the listing (the fee_bearer column),
+ * derived at intake from the seller's fee split: the seller
+ * covers choice (the buyer's share is zero) is the seller mode,
+ * every other split is the buyer mode. Rows written before the
+ * column existed carry NULL and read through the split, so the
+ * answer is the same either way; the stored flag exists so the
+ * mode is a fact on the record, not a recomputation.
+ */
+function feeBearerForListing(listing) {
+  if (!listing) return 'buyer';
+  if (listing.fee_bearer === 'seller' || listing.fee_bearer === 'buyer') {
+    return listing.fee_bearer;
+  }
+  return feeSplitForListing(listing).buyerBps === 0 ? 'seller' : 'buyer';
+}
+
+/**
+ * The Illinois under-face ceiling for one ticket in BUYER-fee
+ * mode (Route C; see the IL entry's priceCeiling): the highest
+ * per-ticket price whose total, with the FULL 14% fee counted on
+ * top, stays at or under the face value in cents: face / 1.14,
+ * rounded DOWN to the cent, so the ceiling itself never rounds a
+ * compliant price into a non-compliant one. With the ceiling
+ * computed this way, the checkout quote at the ceiling stays at
+ * or under face for any quantity and any fee split, because the
+ * quote's fee is the same 14% rounded once on the whole order,
+ * which can only land at or under the per-ticket bound. Null when
+ * the face value is not a positive whole number of cents.
+ */
+function ilCeilingCents(faceCents) {
+  if (!Number.isInteger(faceCents) || faceCents <= 0) return null;
+  return Math.floor((faceCents * 10000) / (10000 + TOTAL_FEE_BPS));
+}
+
+/**
+ * The price ceiling for a listing whose state caps the listing
+ * PRICE itself against face with the fee counted inside it
+ * (Illinois, above): the largest per-ticket price the listing may
+ * carry, in cents, or null when the listing's state has no such
+ * ceiling. The figure follows the listing's fee bearer: in
+ * seller-fee mode the buyer pays the price alone, so the ceiling
+ * is the face value itself; in buyer-fee mode it is the under-face
+ * ceiling above. Computed off FACE value (the statute's measure)
+ * and, in buyer mode, the full fee: never off the listing's
+ * current price or any buyer's waiver state.
+ */
+function priceCeilingCents(listing) {
+  const rules = rulesForListing(listing);
+  if (!rules || !rules.priceCeiling) return null;
+  if (feeBearerForListing(listing) === 'seller') return listing.face_price_cents;
+  return ilCeilingCents(listing.face_price_cents);
+}
+
+/**
+ * Check a per-ticket price against the listing's state price
+ * ceiling. Returns { ok: true } or { ok: false, ceilingCents }:
+ * intake refuses on !ok, and the price engine and the haggle
+ * window clamp or refuse on the same figure.
+ */
+function priceCeilingCheck(listing, priceCentsPerTicket) {
+  const ceilingCents = priceCeilingCents(listing);
+  if (ceilingCents === null) return { ok: true, ceilingCents: null };
+  return { ok: priceCentsPerTicket <= ceilingCents, ceilingCents };
+}
+
+/**
+ * The section 1.5(f-5) IMPORTANT NOTICE for an Illinois listing,
+ * composed per listing, or null when the listing's state carries
+ * no such notice. The four disclosures, shown together at
+ * checkout before payment: (1) the registered name and city of
+ * the event venue (the venue name as listed, and the city read
+ * off the listing's "City, ST" location); (2) the marketplace
+ * statement; (3) the registration statement; (4) the refund
+ * policy (the Illinois commitment), with the operator's name and
+ * contact information. The feed carries this object to the
+ * checkout page so the wording lives in exactly one place.
+ */
+function ilImportantNotice(listing) {
+  const rules = rulesForListing(listing);
+  if (!rules || !rules.listingRules || !rules.listingRules.importantNotice) return null;
+  const loc = listing.location ? String(listing.location) : '';
+  const city = loc.includes(',') ? loc.slice(0, loc.lastIndexOf(',')).trim() : loc.trim();
+  return {
+    heading: rules.listingRules.importantNotice.heading,
+    venue_name: listing.venue || null,
+    venue_city: city || null,
+    venue_line: city ? `${listing.venue}, ${city}` : String(listing.venue || ''),
+    marketplace_statement: IL_NOTICE_MARKETPLACE_STATEMENT,
+    registration_statement: IL_NOTICE_REGISTRATION_STATEMENT,
+    refund_policy: rules.statutoryRefund.commitment,
+    operator: IL_NOTICE_OPERATOR,
+    contact: IL_NOTICE_CONTACT,
+  };
 }
 
 /** True when this listing runs on the directed share model. */
@@ -926,6 +1238,12 @@ module.exports = {
   NY_REFUND_TRIGGERS,
   NY_REFUND_COMMITMENT,
   NY_OBSTRUCTED_VIEW_DISCLOSURE,
+  IL_REFUND_TRIGGERS,
+  IL_REFUND_COMMITMENT,
+  IL_NOTICE_MARKETPLACE_STATEMENT,
+  IL_NOTICE_REGISTRATION_STATEMENT,
+  IL_NOTICE_OPERATOR,
+  IL_NOTICE_CONTACT,
   STATE_RULES,
   parseStateFromLocation,
   normalizeState,
@@ -936,6 +1254,11 @@ module.exports = {
   allInFigures,
   buyerTotalCapCents,
   buyerTotalCapCheck,
+  ilCeilingCents,
+  feeBearerForListing,
+  priceCeilingCents,
+  priceCeilingCheck,
+  ilImportantNotice,
   isDirectedShare,
   directedShareConfig,
   salesClosed,
