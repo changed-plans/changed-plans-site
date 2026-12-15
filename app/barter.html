@@ -69,6 +69,37 @@
   </div>
 </div>
 
+<div class="bw-modal-back" id="info-modal" hidden>
+  <div class="bw-modal bw-info" role="dialog" aria-modal="true" aria-labelledby="info-title">
+    <button class="bw-info-x" id="info-close-x" type="button" aria-label="Close">&times;</button>
+    <h3 id="info-title">How the haggle window works</h3>
+    <div id="info-copy-demo">
+      <p>This is a demo of the haggle window. Nothing here is real: no real tickets, no real order, and no real person on the other side. A stand-in plays the other side and answers within a few seconds, so the demo moves faster than a real haggle. You can sit in either seat. Use the Buyer and Seller buttons at the top to switch seats and answer your own offers from the other side.</p>
+      <p>The haggle window is a private negotiation between one buyer and one seller over one listing. The two sides settle on a price together. Every price is at face value or less, and nothing in the window can go above face value.</p>
+      <p>Each side sets a limit in advance, and the limits stay private. The seller sets a floor, the lowest price they will take. The buyer sets a ceiling, the most they will pay all in. Neither side ever sees the other side's limit, and nothing can sell below the seller's floor.</p>
+      <p>To make an offer, slide your mark to a price and click Offer. The offer goes to the other side. They can accept it, counter it with a price of their own, or let it lapse.</p>
+      <p>Every offer runs on a clock. An offer stands for five minutes while the show is far off. Inside the last hour before the show it stands for two minutes. Once the show has started it stands for one minute. If the clock runs out before the other side answers, the offer lapses and the haggle goes on.</p>
+      <p>Once both sides have a number on the table, the window works out the midpoint between the two numbers. The Meet in the middle button puts that midpoint forward as your offer.</p>
+      <p>Either side can pause. The buyer can pause automatic buying at any time from the panel below. A standing offer does not change while it waits. If nobody answers it, it lapses when its clock runs out, and the haggle can be picked up again.</p>
+      <p>The record under the columns, headed How the haggle has gone, lists the recent moves in plain words, so no offer or counter is ever hidden.</p>
+      <p>When one side accepts an offer, the other side confirms it. The two yeses lock the price. In the live window the sale then finishes through the normal checkout. The buyer pays the exchange, not the seller, and the money stays held until the ticket transfer confirms. Checkout shows the buyer's full total before the buyer pays. The demo stops at the lock, so no checkout opens here and no real sale happens.</p>
+    </div>
+    <div id="info-copy-live" hidden>
+      <p>The haggle window is a private negotiation between one buyer and one seller over one listing. The two sides settle on a price together. Every price is at face value or less, and nothing in the window can go above face value.</p>
+      <p>Each side sets a limit in advance, and the limits stay private. The seller sets a floor, the lowest price they will take. The buyer sets a ceiling, the most they will pay all in. Neither side ever sees the other side's limit, and nothing can sell below the seller's floor.</p>
+      <p>To make an offer, slide your mark to a price and click Offer. The offer goes to the other side. They can accept it, counter it with a price of their own, or let it lapse.</p>
+      <p>Every offer runs on a clock. An offer stands for five minutes while the show is far off. Inside the last hour before the show it stands for two minutes. Once the show has started it stands for one minute. If the clock runs out before the other side answers, the offer lapses and the haggle goes on.</p>
+      <p>Once both sides have a number on the table, the window works out the midpoint between the two numbers. The Meet in the middle button puts that midpoint forward as your offer.</p>
+      <p>Either side can pause. The buyer can pause automatic buying at any time from the panel below. A standing offer does not change while it waits. If nobody answers it, it lapses when its clock runs out, and the haggle can be picked up again.</p>
+      <p>The line under the columns keeps the state of the haggle in plain words: whose offer is standing, how long it has left, and what your next move can be.</p>
+      <p>When one side accepts an offer, the other side confirms it. The two yeses lock the price. The sale then finishes through the normal checkout. The buyer pays the exchange, not the seller, and the money stays held until the ticket transfer confirms. Checkout shows the buyer's full total before the buyer pays.</p>
+    </div>
+    <div class="bw-actions">
+      <button class="secondary" id="info-close" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
 <script src="/app/assets/app.js"></script>
 <script>
 (() => {
@@ -884,6 +915,20 @@
     return `<div class="bw-alerts">${inner}</div>`;
   }
 
+  // The How it works button sits at the top of the window, under
+  // the listing line, in both seats and in every state. It only
+  // opens the static info popup, which lives outside this
+  // re-rendered card, so opening and closing the popup can never
+  // disturb the haggle itself.
+  function infoRowHtml() {
+    return `<div class="bw-inforow"><button class="bw-info-btn" id="info-btn" type="button"><span class="bw-info-mark" aria-hidden="true">i</span>How it works</button></div>`;
+  }
+
+  function wireInfoButton() {
+    const b = el('info-btn');
+    if (b) b.addEventListener('click', () => { el('info-modal').hidden = false; });
+  }
+
   function render() {
     if (!S) return;
     // Demo: remember which panel input held the focus before the
@@ -895,9 +940,10 @@
       demoFocusId = document.activeElement.id;
     }
     if (S.status === 'closed' || S.performance.ended) {
-      main.innerHTML = `<h3>${S.listing.event_name}</h3>
+      main.innerHTML = infoRowHtml() + `<h3>${S.listing.event_name}</h3>
         <p class="meta">${new Date(S.listing.event_date).toLocaleString()} · ${S.listing.venue} · ${S.listing.seats}</p>
         <p><strong>This performance has ended</strong>, so this haggle window has closed. If the seats never sold, they simply stay with the seller, exactly as they were.</p>`;
+      wireInfoButton();
       stopPoll();
       return;
     }
@@ -908,6 +954,7 @@
       <p class="meta">${new Date(L.event_date).toLocaleString()} · ${L.venue}</p>
       <p class="meta" id="bw-clock">${timeText()}</p>
       <div class="restrictions"><strong>Good to know:</strong> ${L.restrictions}</div>`;
+    html += infoRowHtml();
     // The buyer's alert step rides directly under the listing line,
     // above the columns (Scott, 2026-12-14; see alertsStrip()).
     html += alertsStrip();
@@ -1107,6 +1154,7 @@
   }
 
   function wire() {
+    wireInfoButton();
     const track = el('track-' + S.role);
     if (track && S.status === 'open') {
       const move = (e) => {
@@ -1316,6 +1364,20 @@
       render();
     } catch (err) { showError(out, err); }
   });
+
+  // The info popup lives outside the re-rendered card, like the
+  // accept popup, so its controls are wired exactly once, here.
+  // Opening and closing it only shows and hides the overlay: no
+  // offer, timer, floor, or seat is touched. The popup carries
+  // both texts, and the one for this mode is shown.
+  el('info-modal').hidden = true;
+  el('info-copy-demo').hidden = !DEMO;
+  el('info-copy-live').hidden = DEMO;
+  const closeInfo = () => { el('info-modal').hidden = true; };
+  el('info-close').addEventListener('click', closeInfo);
+  el('info-close-x').addEventListener('click', closeInfo);
+  el('info-modal').addEventListener('click', (e) => { if (e.target === el('info-modal')) closeInfo(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeInfo(); });
 
   if (DEMO) {
     startDemo();
