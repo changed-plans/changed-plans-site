@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Seat map · Egyptian Theatre — Changed Plans</title>
+<link rel="stylesheet" href="/app/assets/app.css" />
+<style>
+  .seatmap-wrap{overflow-x:auto}
+  .seatmap-wrap svg{display:block;margin:0 auto;max-width:100%;height:auto}
+  .legend{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px}
+  .legend span{display:inline-flex;align-items:center;gap:8px;font-size:.88rem;color:var(--muted)}
+  .swatch{width:16px;height:16px;border-radius:4px;display:inline-block}
+  .swatch.sale{background:#f5cb5c;border:2px solid #17243a}
+  .swatch.other{background:#ccd5df;border:1px solid #93a5b8}
+</style>
+</head>
+<body>
+<header class="top"><nav class="nav">
+  <a class="brand" href="/app/index.html">myplanschanged<em>.com</em></a>
+  <a href="/app/index.html">Buy</a>
+  <a href="/app/sell.html">Sell tickets</a>
+  <a class="join-jump" href="#join-card">Sign in or join</a>
+  <span class="nav-more">
+    <a href="/">Home</a>
+    <a href="/#browse">Browse</a>
+    <a href="/#venues">For Venues</a>
+    <a href="/#about">About</a>
+    <a href="/app/order.html">My order</a>
+    <a href="/app/dispute.html">Help / dispute</a>
+    <a href="/app/admin.html">Desk</a>
+    <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
+  </span>
+  <div class="signin-wrap">
+    <form class="signin join-form" id="signin-form">
+      <input id="signin-email" class="join-email" type="email" placeholder="Your email" required />
+      <button class="primary" type="submit">Sign in or join</button>
+    </form>
+    <span class="signin-note">New here? This box creates your free account.</span>
+    <span id="signin-out" class="micro join-out"></span>
+  </div>
+</nav></header>
+
+<main class="wrap">
+  <section class="card join-card" id="join-card">
+    <h2 class="join-title">Sign in or join</h2>
+    <p class="join-body">Enter your email and we will send you a sign-in link. New here? This box creates your free account. We email you a link, and that is the whole sign up. No password, and nothing to remember.</p>
+    <form class="join-form join-card-form">
+      <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
+      <button class="primary join-btn" type="submit">Sign in or join</button>
+    </form>
+    <p class="join-out micro" role="status" aria-live="polite"></p>
+  </section>
+  <h1>Seat map</h1>
+  <p class="lead">Patty Griffin &amp; Rickie Lee Jones · Tuesday, January 12, 2027, 7:00 PM · Egyptian Theatre, Boise, ID.</p>
+  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.</div>
+
+  <div class="notice" style="margin-top:22px"><strong>Demo mockup.</strong> This is a schematic seat map built for a demo, not the Egyptian Theatre's official seating chart. It shows how resale seats on the exchange could light up on the house's own map: the two seats for sale are the two in yellow.</div>
+
+  <section class="card" id="map-main" style="margin-top:22px"><p class="meta">Loading the seat map…</p></section>
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:22px">
+    <a class="btn" href="/app/checkout.html?demo=egyptian">Buy Now</a>
+    <a class="btn" href="/app/barter.html?demo=1" style="background:#17243a">Haggle</a>
+    <a class="btn" href="/app/checkout.html?demo=egyptian" style="background:transparent;color:var(--ink);border:1px solid var(--line)">Back</a>
+  </div>
+  <p class="meta" style="margin-top:10px">Buy Now and Haggle work the way they do on the listing's buy page. Back returns to that page.</p>
+</main>
+
+<script src="/app/assets/app.js"></script>
+<script>
+/* SEATMAP-BUILDER-BEGIN */
+// Schematic Egyptian Theatre chart (demo): a stage, an orchestra
+// floor in three blocks, and a balcony in three blocks above the
+// rear orchestra. Seat numbers run within each block. The two
+// seats for sale in the demo listing, Orchestra Center, Row F,
+// Seats 7 and 8, are drawn in the accent yellow with a navy
+// outline; every other seat is a quiet grey. Pure string building,
+// no DOM, so the harness can run this function on its own.
+function buildSeatMapSvg() {
+  const SEAT = 15, PITCH = 20, LABEL_W = 36;
+  const BLOCKS = [
+    { name: 'Left', seats: 6 },
+    { name: 'Center', seats: 10 },
+    { name: 'Right', seats: 6 },
+  ];
+  const ORCH_ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M'];
+  const BALC_ROWS = ['AA', 'BB', 'CC', 'DD', 'EE', 'FF'];
+  const SALE = { block: 'Center', row: 'F', seats: [7, 8] };
+  // Block x offsets: label gutter, then blocks split by aisles.
+  const offsets = [];
+  let bx = LABEL_W + 4;
+  for (const b of BLOCKS) { offsets.push(bx); bx += b.seats * PITCH + 26; }
+  const seatsRight = bx - 26 - 4;
+  const W = seatsRight + 14;
+  const parts = [];
+  parts.push(`<svg viewBox="0 0 ${W} 496" role="img" aria-label="Schematic seat map of the Egyptian Theatre, with Orchestra Center Row F Seats 7 and 8 highlighted as the seats for sale" font-family="'DM Sans',sans-serif">`);
+  // Stage.
+  parts.push(`<rect x="${LABEL_W}" y="6" width="${seatsRight - LABEL_W}" height="28" rx="6" fill="#17243a"></rect>`);
+  parts.push(`<text x="${(LABEL_W + seatsRight) / 2}" y="25" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="4" fill="#fffaf2">STAGE</text>`);
+  function drawLevel(title, note, rows, y0, saleRowLabel) {
+    parts.push(`<text x="${LABEL_W}" y="${y0 - 26}" font-size="13" font-weight="700" style="fill:var(--ink)">${title}</text>`);
+    if (note) parts.push(`<text x="${LABEL_W + 86}" y="${y0 - 26}" font-size="11" style="fill:var(--muted)">${note}</text>`);
+    BLOCKS.forEach((b, bi) => {
+      const cx = offsets[bi] + (b.seats * PITCH - 4) / 2;
+      parts.push(`<text x="${cx}" y="${y0 - 8}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${b.name}</text>`);
+    });
+    rows.forEach((row, ri) => {
+      const y = y0 + ri * PITCH;
+      parts.push(`<text x="${LABEL_W - 6}" y="${y + 12}" text-anchor="end" font-size="10" style="fill:var(--muted)">${row}</text>`);
+      BLOCKS.forEach((b, bi) => {
+        for (let s = 1; s <= b.seats; s++) {
+          const x = offsets[bi] + (s - 1) * PITCH;
+          const isSale = saleRowLabel && b.name === SALE.block && row === SALE.row && SALE.seats.includes(s);
+          parts.push(isSale
+            ? `<rect class="sale-seat" data-section="Orchestra ${b.name}" data-row="${row}" data-seat="${s}" x="${x}" y="${y}" width="${SEAT}" height="${SEAT}" rx="3" fill="#f5cb5c" stroke="#17243a" stroke-width="2"><title>Orchestra ${b.name}, Row ${row}, Seat ${s}: for sale</title></rect>`
+            : `<rect x="${x}" y="${y}" width="${SEAT}" height="${SEAT}" rx="3" fill="#ccd5df" stroke="#93a5b8"></rect>`);
+        }
+      });
+    });
+    return y0 + rows.length * PITCH;
+  }
+  const orchEnd = drawLevel('ORCHESTRA', '', ORCH_ROWS, 92, true);
+  drawLevel('BALCONY', '(above the rear orchestra)', BALC_ROWS, orchEnd + 44, false);
+  parts.push('</svg>');
+  return parts.join('');
+}
+/* SEATMAP-BUILDER-END */
+
+(async () => {
+  const main = el('map-main');
+  // Gated behind sign-in exactly like the haggle demo: signed out,
+  // the map steps back and the sign in or join box is the way in.
+  let user = null;
+  try { user = (await api('/api/auth/me')).user; } catch { /* signed out or offline */ }
+  if (!user) {
+    main.innerHTML = '<h3>Seat map demo</h3><p>The demo is for signed-in fans right now. Sign in with the box at the top of this page, then open this page again to see the seat map.</p>';
+    return;
+  }
+  main.innerHTML = `
+    <p class="micro">EGYPTIAN THEATRE · BOISE, ID · SCHEMATIC DEMO MAP</p>
+    <h3 style="margin:4px 0">Where the seats are</h3>
+    <p class="meta">The two seats for sale in this listing are lit up in yellow: <strong>Orchestra Center, Row F, Seats 7 and 8</strong>, $60.00 per ticket against a $65.00 face value.</p>
+    <div class="seatmap-wrap">${buildSeatMapSvg()}</div>
+    <div class="legend">
+      <span><i class="swatch sale"></i>For sale on the exchange</span>
+      <span><i class="swatch other"></i>Every other seat (schematic)</span>
+    </div>`;
+})();
+</script>
+<script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
