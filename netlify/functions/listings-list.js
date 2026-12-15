@@ -13,7 +13,7 @@
 const db = require('./_lib/db');
 const { ok, serverError } = require('./_lib/http');
 const { formatCents, feeSplitForListing } = require('./_lib/money');
-const { stateOfListing, rulesForListing, allInFigures, buyerTotalCapCents, isDirectedShare, directedShareConfig, salesClosed, performanceStarted } = require('./_lib/state-rules');
+const { stateOfListing, rulesForListing, allInFigures, buyerTotalCapCents, isDirectedShare, directedShareConfig, salesClosed, performanceStarted, NY_OBSTRUCTED_VIEW_DISCLOSURE } = require('./_lib/state-rules');
 
 exports.handler = async () => {
   try {
@@ -97,6 +97,17 @@ exports.handler = async () => {
         if (rules && rules.statutoryRefund) {
           out.state_rules = { ...(out.state_rules || {}), state };
           out.refund_commitment = rules.statutoryRefund.commitment;
+        }
+        // New York obstructed view (sections 25.13(3) and 25.30(4)):
+        // where the house disclosed an obstructed view and the seller
+        // recorded it at intake, the disclosure travels with the
+        // listing so the card and the checkout state it before
+        // purchase, in the one plain wording from state-rules.js.
+        // Surfaced for New York listings only; another state's
+        // listing is unchanged even when the answer was recorded.
+        if (state === 'NY' && l.obstructed_view) {
+          out.obstructed_view = true;
+          out.obstructed_view_disclosure = NY_OBSTRUCTED_VIEW_DISCLOSURE;
         }
         // California transfer-in listings: checkout collects the
         // buyer's platform account name and email to aim the onward
