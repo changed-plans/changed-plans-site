@@ -369,6 +369,15 @@ const DDL = `
   -- is stored on the listing so the desk can see which channel
   -- brought each seller. Same idempotent ALTER pattern.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS source_channel TEXT;
+  -- New York obstructed view (2026-12-15): sections 25.13(3) and
+  -- 25.30(4) require an obstructed view the house disclosed to be
+  -- disclosed again on the resale. The seller's answer is recorded
+  -- at intake (required for a New York listing, optional and
+  -- recorded the same way elsewhere, see listings-create.js):
+  -- 1 = the house sold the seats as obstructed or limited view,
+  -- 0 = answered no, NULL = not answered. Same idempotent ALTER
+  -- pattern.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS obstructed_view INTEGER;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
