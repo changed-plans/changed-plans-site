@@ -49,6 +49,18 @@
   from = "/api/barter/:token/:action"
   to = "/.netlify/functions/barter"
   status = 200
+
+# Haggle address (2026-12-15): the window's public address is haggle.html;
+# it rewrites to the same barter.html page so every barter.html link ever
+# sent keeps working. New links (emails, texts) use the haggle address.
+[[redirects]]
+  from = "/app/haggle.html"
+  to = "/app/barter.html"
+  status = 200
+[[redirects]]
+  from = "/app/haggle"
+  to = "/app/barter.html"
+  status = 200
 [[redirects]]
   from = "/api/stripe-webhook"
   to = "/.netlify/functions/stripe-webhook"
