@@ -59,11 +59,48 @@
   </section>
 </main>
 
+<div class="hg-modal-back" id="haggle-confirm" hidden>
+  <div class="hg-modal" role="dialog" aria-modal="true" aria-labelledby="haggle-confirm-title">
+    <h3 id="haggle-confirm-title">Start haggling?</h3>
+    <p>Moving to the Haggle Window sends an alert to the seller that a buyer is interested in haggling. Are you interested in haggling right now?</p>
+    <div class="hg-actions">
+      <button class="btn hg-cancel" id="haggle-confirm-cancel" type="button">Cancel</button>
+      <button class="btn hg-go" id="haggle-confirm-go" type="button">Go Ahead and Start Haggling</button>
+    </div>
+  </div>
+</div>
+
 <script src="/app/assets/app.js"></script>
 <script>
 (async () => {
   const summary = el('summary');
   const out = el('checkout-out');
+
+  // The haggle start confirmation (2026-12-15): opening a haggle
+  // window emails the seller the moment it opens, so every Haggle
+  // button on this page asks first. The popup only shows and
+  // hides: the action it carries runs only when the fan chooses
+  // Go Ahead, and Cancel clears the action and leaves no trace
+  // (no open, no stashed intent, no alert). Modelled on the
+  // haggle window's own accept popup, which works the same way.
+  let haggleConfirmAction = null;
+  function askHaggleConfirm(action) {
+    haggleConfirmAction = action;
+    el('haggle-confirm').hidden = false;
+  }
+  function closeHaggleConfirm() {
+    haggleConfirmAction = null;
+    el('haggle-confirm').hidden = true;
+  }
+  el('haggle-confirm-cancel').addEventListener('click', closeHaggleConfirm);
+  el('haggle-confirm-go').addEventListener('click', () => {
+    const action = haggleConfirmAction;
+    closeHaggleConfirm();
+    if (action) action();
+  });
+  el('haggle-confirm').addEventListener('click', (e) => {
+    if (e.target === el('haggle-confirm')) closeHaggleConfirm();
+  });
 
   // Returning from a stub checkout: offer the webhook simulation.
   if (qs('stub') === '1' && qs('order')) {
@@ -139,7 +176,13 @@
       // says so, rather than creating anything.
       demoOut.innerHTML = '<strong>Demo checkout.</strong> No order was created and nothing was charged. In the live flow, Buy Now creates your order and takes you to Stripe\u2019s secure page to pay; the money is then held until your tickets are verified.';
     });
-    el('haggle-btn').addEventListener('click', () => { location.href = '/app/barter.html?demo=1'; });
+    el('haggle-btn').addEventListener('click', () => {
+      // The demo mirrors the real page's opening ritual: the same
+      // confirmation popup first, and Go Ahead carries the fan
+      // into the demo window. The popup is part of the simulation
+      // and sends nothing.
+      askHaggleConfirm(() => { location.href = '/app/barter.html?demo=1'; });
+    });
   }
 
   // Egyptian Theatre seat map demo (2026-12-15): a demo listing
@@ -286,6 +329,10 @@
     // the click routes through the sign in or join box first: the
     // intent is stashed, and when the fan lands back here signed in
     // the open continues on its own (the pending check below).
+    // Since 2026-12-15 the click first raises the confirmation
+    // popup (wired at the top of this script), because the open
+    // emails the seller at once; the continuation below needs no
+    // second ask, as the fan already confirmed before signing in.
     const haggleOut = el('haggle-out');
     async function openHaggle() {
       const btn = el('haggle-btn');
@@ -300,17 +347,24 @@
       if (btn2) btn2.disabled = false;
     }
     const haggleBtn = el('haggle-btn');
-    if (haggleBtn) haggleBtn.addEventListener('click', async () => {
-      let me = null;
-      try { me = (await api('/api/auth/me')).user; } catch { /* offline reads as signed out */ }
-      if (!me) {
-        try { localStorage.setItem('mpc_pending_haggle', l.id); } catch { /* storage unavailable: the button still works after a manual sign-in */ }
-        if (haggleOut) haggleOut.textContent = 'Sign in or join first, with the box at the top of this page. When you come back to this listing signed in, the haggle opens from here.';
-        const card = el('join-card');
-        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
-      openHaggle();
+    if (haggleBtn) haggleBtn.addEventListener('click', () => {
+      // The click itself only asks (the confirmation popup wired
+      // at the top of this script) and calls nothing. Go Ahead
+      // runs the flow exactly as it stood: signed out, the intent
+      // is stashed and the sign in or join box takes over; signed
+      // in, the open runs. Cancel leaves no trace at all.
+      askHaggleConfirm(async () => {
+        let me = null;
+        try { me = (await api('/api/auth/me')).user; } catch { /* offline reads as signed out */ }
+        if (!me) {
+          try { localStorage.setItem('mpc_pending_haggle', l.id); } catch { /* storage unavailable: the button still works after a manual sign-in */ }
+          if (haggleOut) haggleOut.textContent = 'Sign in or join first, with the box at the top of this page. When you come back to this listing signed in, the haggle opens from here.';
+          const card = el('join-card');
+          if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        openHaggle();
+      });
     });
     // Continue a haggle a signed-out click started: the fan asked
     // for it, signed in through the email link, and landed back on
