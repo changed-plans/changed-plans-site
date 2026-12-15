@@ -66,6 +66,17 @@
  * price increase during the purchase process. Section 25.13
  * licensing versus the platform exemption is a counsel question
  * and is NOT resolved by this build.
+ *
+ * NEW YORK LISTING-LEVEL RULES (added 2026-12-15, Scott's build
+ * order; gate memo launch condition 5, findings 10 and 11):
+ * section 25.06 makes it unlawful to resell a ticket initially
+ * offered to the public at no charge, so intake refuses a New
+ * York listing whose ticket was free or complimentary; and
+ * sections 25.13(3) and 25.30(4) require an obstructed view the
+ * operator disclosed to be disclosed again on the resale, so
+ * intake records the seller's answer on the listing and a
+ * flagged New York listing carries the disclosure to its card
+ * and checkout. Both live in the NY entry's listingRules below.
  */
 const { quoteOrder, feeSplitForListing } = require('./money');
 
@@ -313,6 +324,17 @@ const NY_REFUND_COMMITMENT =
   'resolve it. And if we cannot supply the ticket at the price you agreed, ' +
   'all of your money is refunded within 10 business days of your asking ' +
   '(section 25.10).';
+
+/**
+ * The obstructed view disclosure a flagged New York listing
+ * carries, in plain words (sections 25.13(3) and 25.30(4): where
+ * the operator or promoter disclosed an obstructed view, the
+ * resale must disclose it). One sentence, no em dashes, stated the
+ * same way on the listing card and at checkout; the feed carries
+ * it from here so the wording cannot drift between pages.
+ */
+const NY_OBSTRUCTED_VIEW_DISCLOSURE =
+  'Obstructed view: the venue sold these seats as obstructed view.';
 
 /**
  * Hours after a performance's start time at which the performance is
@@ -617,6 +639,35 @@ const STATE_RULES = {
       sellerNamesKept: 'the user record (email, and display name when given)',
       sellerAddressesKept: 'the listing record (seller_postal_address, collected at intake and required for New York listings), snapshotted onto the order at checkout',
     },
+    // Listing-level rules (gate memo launch condition 5, findings
+    // 10 and 11; built 2026-12-15). Section 25.06: it is unlawful
+    // to resell or offer to resell a ticket initially offered to
+    // the public at no charge, so intake refuses a New York
+    // listing whose ticket was free or complimentary (the Sell
+    // form and the desk both ask the question; listings-create.js
+    // refuses, before the general price checks, when the seller
+    // answers yes or the face value is zero). Sections 25.13(3)
+    // and 25.30(4): where the operator or promoter disclosed an
+    // obstructed view, the resale listing must disclose it, so
+    // intake records the seller's obstructed view answer on the
+    // listing (the obstructed_view column: 1 yes, 0 no, null not
+    // answered) and a flagged New York listing carries the
+    // disclosure below on its card and at checkout. Only a New
+    // York listing is gated on the obstructed view answer being
+    // given; the answer may be recorded for other states without
+    // changing their behaviour.
+    listingRules: {
+      freeTicketBar: {
+        statute: 'N.Y. Arts & Cult. Aff. Law section 25.06',
+        intakeField: 'ticket_free_or_comp',
+      },
+      obstructedView: {
+        statute: 'N.Y. Arts & Cult. Aff. Law sections 25.13(3) and 25.30(4)',
+        intakeField: 'obstructed_view',
+        answerRequired: true,
+        disclosure: NY_OBSTRUCTED_VIEW_DISCLOSURE,
+      },
+    },
   },
   VT: {
     state: 'VT',
@@ -874,6 +925,7 @@ module.exports = {
   MA_REFUND_COMMITMENT,
   NY_REFUND_TRIGGERS,
   NY_REFUND_COMMITMENT,
+  NY_OBSTRUCTED_VIEW_DISCLOSURE,
   STATE_RULES,
   parseStateFromLocation,
   normalizeState,
