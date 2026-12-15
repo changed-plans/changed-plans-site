@@ -76,7 +76,9 @@ exports.handler = async () => {
         // The buyer fee in dollars rides along (added 2026-12-13):
         // Massachusetts section 185D(c) requires the fee portion
         // stated in dollars, and the Massachusetts pages render it
-        // from these fields.
+        // from these fields. New York section 25.07(4) requires the
+        // same (added 2026-12-14), in the listing itself, before
+        // selection and with no interaction needed to see it.
         if (rules && rules.allInFirstDisplay) {
           const figs = allInFigures(l);
           out.state_rules = { state, all_in_first_display: true };
