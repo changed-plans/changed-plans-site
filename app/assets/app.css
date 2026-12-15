@@ -74,3 +74,17 @@ form.app textarea{min-height:90px}
 }
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:22px;max-width:440px}
 code{font-family:"IBM Plex Mono",monospace;font-size:.85em}
+/* The haggle start confirmation (2026-12-15): the Haggle buttons
+   on the buy pages ask before a haggle window opens, because
+   opening one emails the seller at once. Modelled on the haggle
+   window's own accept popup: the same overlay, panel, and action
+   row, with the brand yellow on the go button and navy text. */
+.hg-modal-back{position:fixed;inset:0;background:rgba(16,24,38,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:18px}
+.hg-modal-back[hidden]{display:none}
+.hg-modal{background:var(--card);color:var(--ink);border-radius:14px;border:1px solid var(--line);max-width:420px;width:100%;padding:22px;box-shadow:var(--shadow)}
+.hg-modal h3{margin:0 0 8px;font-size:1.15rem}
+.hg-modal p{font-size:1.02rem;margin:0}
+.hg-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;justify-content:flex-end}
+button.hg-go{background:#f5cb5c;color:#17243a}
+button.hg-go:hover{background:#ffd97a}
+button.hg-cancel{background:var(--card);color:var(--ink);border:1px solid var(--line)}
