@@ -55,7 +55,7 @@
   <p class="lead">Patty Griffin &amp; Rickie Lee Jones · Tuesday, January 12, 2027, 7:00 PM · Egyptian Theatre, Boise, ID.</p>
   <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.</div>
 
-  <div class="notice" style="margin-top:22px"><strong>Demo mockup.</strong> This is a schematic seat map built for a demo, not the Egyptian Theatre's official seating chart. It shows how resale seats on the exchange could light up on the house's own map: the two seats for sale are the two in yellow.</div>
+  <div class="notice" style="margin-top:22px"><strong>Demo mockup.</strong> This map redraws the Egyptian Theatre's own seating chart, the one published on the theatre's website, in this site's style: balcony at the top, orchestra below it, and the stage at the bottom, exactly as the house draws it. It shows how resale seats on the exchange could light up on the house's own map: the two seats for sale are the two in yellow.</div>
 
   <section class="card" id="map-main" style="margin-top:22px"><p class="meta">Loading the seat map…</p></section>
 
@@ -70,58 +70,120 @@
 <script src="/app/assets/app.js"></script>
 <script>
 /* SEATMAP-BUILDER-BEGIN */
-// Schematic Egyptian Theatre chart (demo): a stage, an orchestra
-// floor in three blocks, and a balcony in three blocks above the
-// rear orchestra. Seat numbers run within each block. The two
-// seats for sale in the demo listing, Orchestra Center, Row F,
-// Seats 7 and 8, are drawn in the accent yellow with a navy
-// outline; every other seat is a quiet grey. Pure string building,
-// no DOM, so the harness can run this function on its own.
+// The Egyptian Theatre's TRUE seating chart, transcribed seat by
+// seat from the chart the theatre itself publishes on its website
+// (egyptiantheatre.net, Technical Specifications page: the general
+// seating chart; the opera map on the same page shows the same
+// house with rows B and C lifted for the pit). Blocks are listed
+// left to right as the house draws them, with the seat numbers
+// exactly as printed. Display order is the house's own: balcony
+// at the top (rear row Z down to front row O), orchestra below
+// it (rear row N down to front row B), and the STAGE AT THE
+// BOTTOM. Seat numbers run across each row from the house's right
+// (low numbers) to its left (high numbers), with aisles between
+// the blocks. The two seats for sale in the demo listing,
+// Orchestra Center, Row F, Seats 17 and 18 (the dead-centre pair
+// of the centre block), are drawn in the accent yellow with a
+// navy outline; every other seat is a quiet grey. Pure string
+// building, no DOM, so the harness can run this function alone.
 function buildSeatMapSvg() {
-  const SEAT = 15, PITCH = 20, LABEL_W = 36;
-  const BLOCKS = [
-    { name: 'Left', seats: 6 },
-    { name: 'Center', seats: 10 },
-    { name: 'Right', seats: 6 },
+  const PITCH = 23, SEAT = 18, GAP = 14, W = 1000;
+  const range = (hi, lo) => { const a = []; for (let n = hi; n >= lo; n--) a.push(n); return a; };
+  const BALCONY = [
+    { row: 'Z', blocks: [range(38, 33), range(32, 29), range(10, 7), range(6, 1)] },
+    { row: 'Y', blocks: [range(38, 33), range(32, 26), range(13, 7), range(6, 1)] },
+    { row: 'X', blocks: [range(38, 33), range(32, 25), range(14, 7), range(6, 1)] },
+    { row: 'W', blocks: [range(38, 35), range(31, 22), range(17, 8), range(4, 1)] },
+    { row: 'V', blocks: [range(38, 35), range(30, 22), range(17, 9), range(4, 1)] },
+    { row: 'U', blocks: [range(38, 33), range(32, 20), range(19, 7), range(6, 1)] },
+    { row: 'T', blocks: [range(38, 33), range(32, 20), range(19, 7), range(6, 1)] },
+    { row: 'S', blocks: [range(38, 33), range(32, 20), range(19, 7), range(6, 1)] },
+    { row: 'R', blocks: [range(38, 33), range(32, 20), range(19, 7), range(6, 1)] },
+    { row: 'Q', blocks: [range(38, 33), range(32, 20), range(19, 7), range(6, 1)] },
+    { row: 'P', blocks: [range(38, 33), range(32, 20), range(19, 7), range(6, 1)] },
+    { row: 'O', blocks: [range(35, 33), range(32, 30), range(23, 20), range(19, 16), range(9, 7), range(6, 4)] },
   ];
-  const ORCH_ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M'];
-  const BALC_ROWS = ['AA', 'BB', 'CC', 'DD', 'EE', 'FF'];
-  const SALE = { block: 'Center', row: 'F', seats: [7, 8] };
-  // Block x offsets: label gutter, then blocks split by aisles.
-  const offsets = [];
-  let bx = LABEL_W + 4;
-  for (const b of BLOCKS) { offsets.push(bx); bx += b.seats * PITCH + 26; }
-  const seatsRight = bx - 26 - 4;
-  const W = seatsRight + 14;
+  const ORCHESTRA = [
+    { row: 'N', blocks: [range(35, 28), [19, 18, 17, 16, 15, 14, 'W13'], ['W10', 9, 8, 7, 6, 5, 4, 3, 2, 1]] },
+    { row: 'M', blocks: [range(35, 25), range(19, 12), range(11, 1)] },
+    { row: 'L', blocks: [range(35, 25), range(24, 12), range(11, 1)] },
+    { row: 'K', blocks: [range(35, 25), range(24, 12), range(11, 1)] },
+    { row: 'J', blocks: [range(35, 25), range(24, 12), range(11, 1)] },
+    { row: 'H', blocks: [range(34, 25), range(24, 12), range(11, 2)] },
+    { row: 'G', blocks: [range(34, 25), range(24, 12), range(11, 2)] },
+    { row: 'F', blocks: [range(34, 25), range(24, 12), range(11, 2)] },
+    { row: 'E', blocks: [range(33, 25), range(24, 12), range(11, 3)] },
+    { row: 'D', blocks: [range(32, 25), range(24, 12), range(11, 3)] },
+    { row: 'C', blocks: [range(31, 25), range(24, 12), range(11, 5)] },
+    { row: 'B', blocks: [range(29, 25), range(24, 12), range(11, 7)] },
+  ];
+  const SECTIONS = {
+    Orchestra: ['Orchestra Left', 'Orchestra Center', 'Orchestra Right'],
+    Balcony: ['Balcony Left', 'Balcony Left Center', 'Balcony Center', 'Balcony Right Center', 'Balcony Right', 'Balcony Right'],
+  };
+  const SALE = { level: 'Orchestra', section: 'Orchestra Center', row: 'F', seats: [17, 18] };
+  // An aisle gap is added below each of these seat numbers.
+  const BOUNDS = { Orchestra: [24, 11], Balcony: [32, 19, 6] };
+  const MAXN = { Orchestra: 35, Balcony: 38 };
+  const levelWidth = (level) => (MAXN[level] - 1) * PITCH + BOUNDS[level].length * GAP + SEAT;
+  const x0For = (level) => Math.round((W - levelWidth(level)) / 2);
+  const xFor = (level, n, x0) => x0 + (MAXN[level] - n) * PITCH + BOUNDS[level].filter((b) => n <= b).length * GAP;
   const parts = [];
-  parts.push(`<svg viewBox="0 0 ${W} 496" role="img" aria-label="Schematic seat map of the Egyptian Theatre, with Orchestra Center Row F Seats 7 and 8 highlighted as the seats for sale" font-family="'DM Sans',sans-serif">`);
-  // Stage.
-  parts.push(`<rect x="${LABEL_W}" y="6" width="${seatsRight - LABEL_W}" height="28" rx="6" fill="#17243a"></rect>`);
-  parts.push(`<text x="${(LABEL_W + seatsRight) / 2}" y="25" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="4" fill="#fffaf2">STAGE</text>`);
-  function drawLevel(title, note, rows, y0, saleRowLabel) {
-    parts.push(`<text x="${LABEL_W}" y="${y0 - 26}" font-size="13" font-weight="700" style="fill:var(--ink)">${title}</text>`);
-    if (note) parts.push(`<text x="${LABEL_W + 86}" y="${y0 - 26}" font-size="11" style="fill:var(--muted)">${note}</text>`);
-    BLOCKS.forEach((b, bi) => {
-      const cx = offsets[bi] + (b.seats * PITCH - 4) / 2;
-      parts.push(`<text x="${cx}" y="${y0 - 8}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${b.name}</text>`);
-    });
-    rows.forEach((row, ri) => {
+  function drawLevel(level, title, rows, y0) {
+    const x0 = x0For(level);
+    parts.push(`<text x="${x0}" y="${y0 - 34}" font-size="14" font-weight="700" letter-spacing="2" style="fill:var(--ink)">${title}</text>`);
+    rows.forEach((r, ri) => {
       const y = y0 + ri * PITCH;
-      parts.push(`<text x="${LABEL_W - 6}" y="${y + 12}" text-anchor="end" font-size="10" style="fill:var(--muted)">${row}</text>`);
-      BLOCKS.forEach((b, bi) => {
-        for (let s = 1; s <= b.seats; s++) {
-          const x = offsets[bi] + (s - 1) * PITCH;
-          const isSale = saleRowLabel && b.name === SALE.block && row === SALE.row && SALE.seats.includes(s);
+      parts.push(`<text x="${x0 - 10}" y="${y + 13}" text-anchor="end" font-size="11" font-weight="700" style="fill:var(--muted)">${r.row}</text>`);
+      parts.push(`<text x="${x0 + levelWidth(level) + 10}" y="${y + 13}" font-size="11" font-weight="700" style="fill:var(--muted)">${r.row}</text>`);
+      if (level === 'Orchestra' && r.row === 'N') {
+        // The house's rear-of-orchestra fixtures, where the centre
+        // seats would otherwise run: lighting board at the left,
+        // the sound production area at the centre.
+        const lbX = xFor(level, 27, x0), lbW = xFor(level, 25, x0) + SEAT - lbX;
+        parts.push(`<rect x="${lbX}" y="${y - 1}" width="${lbW}" height="${SEAT + 2}" fill="#e8edf2" stroke="#93a5b8" stroke-dasharray="3 2"></rect>`);
+        parts.push(`<text x="${lbX + lbW / 2}" y="${y + 7}" text-anchor="middle" font-size="6.5" style="fill:var(--muted)">LIGHTING</text>`);
+        parts.push(`<text x="${lbX + lbW / 2}" y="${y + 15}" text-anchor="middle" font-size="6.5" style="fill:var(--muted)">BOARD</text>`);
+        const spX = xFor(level, 24, x0), spW = xFor(level, 20, x0) + SEAT - spX;
+        parts.push(`<rect x="${spX}" y="${y - 1}" width="${spW}" height="${SEAT + 2}" fill="#e8edf2" stroke="#93a5b8" stroke-dasharray="3 2"></rect>`);
+        parts.push(`<text x="${spX + spW / 2}" y="${y + 7}" text-anchor="middle" font-size="6.5" style="fill:var(--muted)">SOUND</text>`);
+        parts.push(`<text x="${spX + spW / 2}" y="${y + 15}" text-anchor="middle" font-size="6.5" style="fill:var(--muted)">PRODUCTION</text>`);
+      }
+      r.blocks.forEach((block, bi) => {
+        block.forEach((s) => {
+          if (typeof s === 'string') {
+            const n = Number(s.slice(1));
+            const x = xFor(level, n, x0);
+            parts.push(`<rect class="wc-space" data-level="${level}" data-row="${r.row}" data-seat="${n}" x="${x}" y="${y}" width="${SEAT}" height="${SEAT}" rx="3" fill="#eef2f6" stroke="#93a5b8"><title>${level}, Row ${r.row}: wheelchair space</title></rect>`);
+            parts.push(`<text x="${x + SEAT / 2}" y="${y + 14}" text-anchor="middle" font-size="11" fill="#44566b">♿</text>`);
+            return;
+          }
+          const x = xFor(level, s, x0);
+          const section = SECTIONS[level][Math.min(bi, SECTIONS[level].length - 1)];
+          const isSale = level === SALE.level && r.row === SALE.row && SALE.seats.includes(s);
           parts.push(isSale
-            ? `<rect class="sale-seat" data-section="Orchestra ${b.name}" data-row="${row}" data-seat="${s}" x="${x}" y="${y}" width="${SEAT}" height="${SEAT}" rx="3" fill="#f5cb5c" stroke="#17243a" stroke-width="2"><title>Orchestra ${b.name}, Row ${row}, Seat ${s}: for sale</title></rect>`
-            : `<rect x="${x}" y="${y}" width="${SEAT}" height="${SEAT}" rx="3" fill="#ccd5df" stroke="#93a5b8"></rect>`);
-        }
+            ? `<rect class="sale-seat" data-section="${section}" data-row="${r.row}" data-seat="${s}" x="${x}" y="${y}" width="${SEAT}" height="${SEAT}" rx="3" fill="#f5cb5c" stroke="#17243a" stroke-width="2"><title>${section}, Row ${r.row}, Seat ${s}: for sale</title></rect>`
+            : `<rect class="seat" data-level="${level}" data-row="${r.row}" data-seat="${s}" x="${x}" y="${y}" width="${SEAT}" height="${SEAT}" rx="3" fill="#ccd5df" stroke="#93a5b8"></rect>`);
+          parts.push(`<text x="${x + SEAT / 2}" y="${y + 12.5}" text-anchor="middle" font-size="7.5" fill="${isSale ? '#17243a' : '#44566b'}"${isSale ? ' font-weight="700"' : ''}>${s}</text>`);
+        });
       });
     });
     return y0 + rows.length * PITCH;
   }
-  const orchEnd = drawLevel('ORCHESTRA', '', ORCH_ROWS, 92, true);
-  drawLevel('BALCONY', '(above the rear orchestra)', BALC_ROWS, orchEnd + 44, false);
+  parts.push(`<svg viewBox="0 0 ${W} 800" role="img" aria-label="Seat map of the Egyptian Theatre redrawn from the theatre's own seating chart, stage at the bottom, with Orchestra Center Row F Seats 17 and 18 highlighted as the seats for sale" font-family="'DM Sans',sans-serif">`);
+  // Projection booth, behind the rear balcony row, as the house draws it.
+  const bx0 = x0For('Balcony');
+  const pbX = xFor('Balcony', 26, bx0), pbW = xFor('Balcony', 14, bx0) + SEAT - pbX;
+  parts.push(`<rect x="${pbX}" y="30" width="${pbW}" height="20" fill="#e8edf2" stroke="#93a5b8"></rect>`);
+  parts.push(`<text x="${pbX + pbW / 2}" y="44" text-anchor="middle" font-size="9" letter-spacing="1" style="fill:var(--muted)">PROJECTION BOOTH · SPOT LIGHT</text>`);
+  const balcEnd = drawLevel('Balcony', 'BALCONY', BALCONY, 92);
+  parts.push(`<text x="${W / 2}" y="${balcEnd + 22}" text-anchor="middle" font-size="9" letter-spacing="1" style="fill:var(--muted)">PROJECTION · MEDIA TECH</text>`);
+  const orchEnd = drawLevel('Orchestra', 'ORCHESTRA · MAIN FLOOR', ORCHESTRA, balcEnd + 78);
+  // Stage at the BOTTOM, as on the theatre's own chart.
+  const sx0 = x0For('Orchestra') - 30, sW = levelWidth('Orchestra') + 60;
+  parts.push(`<rect id="stage-rect" x="${sx0}" y="${orchEnd + 16}" width="${sW}" height="32" rx="6" fill="#17243a"></rect>`);
+  parts.push(`<text x="${W / 2}" y="${orchEnd + 38}" text-anchor="middle" font-size="14" font-weight="700" letter-spacing="5" fill="#fffaf2">STAGE</text>`);
+  parts.push(`<text x="${W / 2}" y="${orchEnd + 66}" text-anchor="middle" font-size="9" letter-spacing="2" style="fill:var(--muted)">FILM SCREEN</text>`);
   parts.push('</svg>');
   return parts.join('');
 }
@@ -138,13 +200,13 @@ function buildSeatMapSvg() {
     return;
   }
   main.innerHTML = `
-    <p class="micro">EGYPTIAN THEATRE · BOISE, ID · SCHEMATIC DEMO MAP</p>
+    <p class="micro">EGYPTIAN THEATRE · BOISE, ID · DEMO MAP FROM THE HOUSE'S OWN SEATING CHART</p>
     <h3 style="margin:4px 0">Where the seats are</h3>
-    <p class="meta">The two seats for sale in this listing are lit up in yellow: <strong>Orchestra Center, Row F, Seats 7 and 8</strong>, $60.00 per ticket against a $65.00 face value.</p>
+    <p class="meta">The two seats for sale in this listing are lit up in yellow: <strong>Orchestra Center, Row F, Seats 17 and 18</strong>, $60.00 per ticket against a $65.00 face value.</p>
     <div class="seatmap-wrap">${buildSeatMapSvg()}</div>
     <div class="legend">
       <span><i class="swatch sale"></i>For sale on the exchange</span>
-      <span><i class="swatch other"></i>Every other seat (schematic)</span>
+      <span><i class="swatch other"></i>Every other seat</span>
     </div>`;
 })();
 </script>
