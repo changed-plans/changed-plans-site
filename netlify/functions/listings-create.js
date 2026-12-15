@@ -7,7 +7,8 @@
  *         pocket_floor?, endgame_floor?, endgame_authorized?,
  *         allow_price_drops?,
  *         delivery_method?, wallet_delivery?, wallet_account_email?,
- *         payout_hold_ack?, seller_postal_address?, hear_about?, utm? }   (prices as dollar strings)
+ *         payout_hold_ack?, seller_postal_address?, hear_about?, utm?,
+ *         ticket_free_or_comp?, obstructed_view? }   (prices as dollar strings)
  *
  * delivery_method 'directed_share' (or wallet_delivery
  * 'dcpa_ticket_wallet') selects the Colorado wallet flow described
@@ -76,6 +77,28 @@ exports.handler = async (event) => {
   const faceCents = dollarsToCents(b.face_price);
   const priceCents = dollarsToCents(b.price);
   if (faceCents === null || priceCents === null) return badRequest('Prices must look like 355 or 355.50.');
+
+  // The event's state keys the per-state rules (Colorado's refund duty
+  // and all-in pricing today; see _lib/state-rules.js). Explicit field
+  // wins; otherwise it is read off the "City, ST" location.
+  const eventState = normalizeState(b.event_state, b.location);
+
+  // --- New York free ticket bar (section 25.06) -----------------------
+  // It is unlawful to resell or offer to resell a ticket initially
+  // offered to the public at no charge. Intake therefore refuses a
+  // New York listing when the seller says the ticket was free or
+  // complimentary, and when the face value is zero (a ticket offered
+  // at no charge has no face value to list against). The refusal runs
+  // before the general price checks so a New York seller hears this
+  // reason rather than the generic zero-face one; other states keep
+  // the general checks unchanged.
+  const ticketFreeOrComp = b.ticket_free_or_comp === true ||
+    String(b.ticket_free_or_comp).trim().toLowerCase() === 'true' ||
+    String(b.ticket_free_or_comp).trim() === '1';
+  if (eventState === 'NY' && (ticketFreeOrComp || faceCents === 0)) {
+    return badRequest('We cannot list a free or complimentary ticket for a New York event: New York law (Arts and Cultural Affairs Law section 25.06) makes it unlawful to resell a ticket that was first offered to the public at no charge.');
+  }
+
   const cap = validatePriceVsFace(priceCents, faceCents);
   if (!cap.ok) return badRequest(cap.error);
 
@@ -144,10 +167,7 @@ exports.handler = async (event) => {
     );
   }
 
-  // The event's state keys the per-state rules (Colorado's refund duty
-  // and all-in pricing today; see _lib/state-rules.js). Explicit field
-  // wins; otherwise it is read off the "City, ST" location.
-  const eventState = normalizeState(b.event_state, b.location);
+  // (eventState was resolved above, before the section 25.06 bar.)
 
   // --- Seller postal address (section 185E records) -------------------
   // Massachusetts licensees keep the names and addresses of sellers.
@@ -171,6 +191,30 @@ exports.handler = async (event) => {
   }
   if (eventState === 'NY' && (!sellerPostalAddress || sellerPostalAddress.length < 8)) {
     return badRequest('For a New York event, we need your postal address: we keep the names and addresses of sellers with the record of every New York sale (Arts and Cultural Affairs Law section 25.25).');
+  }
+
+  // --- Obstructed view (sections 25.13(3) and 25.30(4)) --------------
+  // Where the operator or promoter disclosed an obstructed view, the
+  // resale listing must disclose it. The seller answers at intake
+  // whether the house sold the seats as obstructed or limited view;
+  // the answer is stored on the listing, and a flagged New York
+  // listing carries the disclosure on its card and at checkout (see
+  // listings-list.js). Only a New York listing is gated on the
+  // answer; elsewhere it is optional and recorded the same way.
+  // Stored tri-state: 1 yes, 0 no, null not answered.
+  let obstructedView = null;
+  if (b.obstructed_view !== undefined && b.obstructed_view !== null && b.obstructed_view !== '') {
+    const ov = String(b.obstructed_view).trim().toLowerCase();
+    if (b.obstructed_view === true || ov === 'true' || ov === '1' || ov === 'yes') {
+      obstructedView = 1;
+    } else if (b.obstructed_view === false || ov === 'false' || ov === '0' || ov === 'no') {
+      obstructedView = 0;
+    } else {
+      return badRequest('Tell us whether the venue sold these seats as obstructed or limited view: yes or no.');
+    }
+  }
+  if (eventState === 'NY' && obstructedView === null) {
+    return badRequest('For a New York event, we need to know whether the venue sold these seats as obstructed or limited view: New York law (Arts and Cultural Affairs Law sections 25.13 and 25.30) requires an obstructed view the house disclosed to be disclosed again on the resale, so the answer is recorded on the listing.');
   }
 
   // --- Seller source channel (2026-12-13) ------------------------------
@@ -225,16 +269,16 @@ exports.handler = async (event) => {
          seats, qty, face_price_cents, price_cents, restrictions, status, transfer_status,
          initial_price_cents, pocket_floor_cents, endgame_floor_cents, endgame_authorized,
          price_drops_enabled, event_state, delivery_method, wallet_name, wallet_account_email,
-         seller_postal_address, source_channel,
+         seller_postal_address, source_channel, obstructed_view,
          fee_split_key, fee_buyer_bps, fee_seller_bps, partner_group,
          utm_source, utm_medium, utm_campaign, utm_content, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       id, seller.id, b.event_name.trim(), b.event_date, b.venue.trim(), b.location.trim(),
       (b.category || 'Concerts').trim(), b.seats.trim(), qty, faceCents, priceCents,
       b.restrictions.trim(), 'draft', 'not_transferred',
       priceCents, pocketFloorCents, endgameFloorCents, endgameAuthorized ? 1 : 0,
       dropsEnabled ? 1 : 0, eventState, deliveryMethod, walletName, walletAccountEmail,
-      sellerPostalAddress, sourceChannel,
+      sellerPostalAddress, sourceChannel, obstructedView,
       feeSplit.key, feeSplit.buyerBps, feeSplit.sellerBps, groupSlug,
       utm.utm_source, utm.utm_medium, utm.utm_campaign, utm.utm_content, ts, ts
     );
