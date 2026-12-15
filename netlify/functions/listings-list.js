@@ -13,7 +13,7 @@
 const db = require('./_lib/db');
 const { ok, serverError } = require('./_lib/http');
 const { formatCents, feeSplitForListing } = require('./_lib/money');
-const { stateOfListing, rulesForListing, allInFigures, buyerTotalCapCents, isDirectedShare, directedShareConfig, salesClosed, performanceStarted, NY_OBSTRUCTED_VIEW_DISCLOSURE } = require('./_lib/state-rules');
+const { stateOfListing, rulesForListing, allInFigures, buyerTotalCapCents, priceCeilingCents, feeBearerForListing, ilImportantNotice, isDirectedShare, directedShareConfig, salesClosed, performanceStarted, NY_OBSTRUCTED_VIEW_DISCLOSURE } = require('./_lib/state-rules');
 
 exports.handler = async () => {
   try {
@@ -67,6 +67,28 @@ exports.handler = async () => {
         const capCents = buyerTotalCapCents(l);
         if (capCents !== null) {
           out.state_rules = { ...(out.state_rules || {}), state, buyer_total_cap_cents: capCents };
+        }
+        // Price ceiling states (Illinois, Route C): the ceiling
+        // travels with the listing too, so the checkout page can
+        // state the most these tickets may sell for. Enforcement is
+        // at intake, in the price engine, in the haggle window, and
+        // at checkout; this figure is the display of the same fact.
+        const ceilingCents = priceCeilingCents(l);
+        if (ceilingCents !== null) {
+          out.state_rules = { ...(out.state_rules || {}), state, price_ceiling_cents: ceilingCents };
+        }
+        // Illinois IMPORTANT NOTICE (section 1.5(f-5)): the four
+        // disclosures, composed in _lib/state-rules.js, travel with
+        // the listing so the checkout page can show them together,
+        // before payment, with the acknowledgment the subsection
+        // requires. Surfaced for Illinois listings only, with the
+        // listing's fee bearer, which the checkout page needs to
+        // present a seller-fee listing's total as the price alone,
+        // with no buyer fee line.
+        const ilNotice = ilImportantNotice(l);
+        if (ilNotice) {
+          out.il_notice = ilNotice;
+          out.fee_bearer = feeBearerForListing(l);
         }
         // All-in states (Colorado, HB24-1378): the FIRST price a buyer
         // sees is the total, buyer fee included, so the feed carries the
