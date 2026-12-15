@@ -237,6 +237,7 @@
       <h3 style="margin:4px 0">${l.event_name}</h3>
       <p class="meta">${new Date(l.event_date).toLocaleString()} · ${l.venue} · ${l.seats}</p>
       <div class="restrictions"><strong>Good to know before you buy:</strong> ${l.restrictions}</div>
+      ${l.obstructed_view_disclosure ? `<div class="restrictions">${l.obstructed_view_disclosure}</div>` : ''}
       <div class="qty-row"><span>${l.qty} ticket(s) × ${l.price}</span><span>${money(priceTotal)}</span></div>
       <div class="fee-row"><span>Face value total</span><span>${money(l.face_value_cents * l.qty)}</span></div>
       ${split.buyer_bps === 0
