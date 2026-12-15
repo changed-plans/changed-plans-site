@@ -33,7 +33,7 @@ const { dollarsToCents, validatePriceVsFace, formatCents, normalizeFeeSplit, min
 const { partnerGroup, feeSplitDefaultForGroup } = require('./_lib/partner-groups');
 const auth = require('./_lib/auth');
 const { transitionListing } = require('./_lib/state');
-const { normalizeState, rulesForState } = require('./_lib/state-rules');
+const { normalizeState, rulesForState, priceCeilingCheck } = require('./_lib/state-rules');
 
 /** Channel measurement fields, read from the body or its utm object. */
 function utmFields(b) {
@@ -167,6 +167,38 @@ exports.handler = async (event) => {
     );
   }
 
+  // --- Fee bearer, and the Illinois price ceiling (section 1.5(a)) ----
+  // Who carries the fee, recorded on the listing beside the split it
+  // is derived from: the seller covers choice (the buyer's share is
+  // zero) is the seller bearer; every other split is the buyer
+  // bearer. The flag and the split can never disagree, because the
+  // flag is computed from the split, here, once.
+  const feeBearer = feeSplit.buyerBps === 0 ? 'seller' : 'buyer';
+  // Illinois (Route C, _lib/state-rules.js): section 1.5(a) caps the
+  // total a buyer pays at the price printed on the ticket. In
+  // buyer-fee mode the fee counts inside that total, so the price
+  // may not pass face / 1.14, rounded down to the cent, computed
+  // with the full fee for every buyer (a first transaction's waiver
+  // does not loosen it, because a later buyer pays the fee). In
+  // seller-fee mode the buyer pays the price alone, so any price at
+  // or under face qualifies and the general check above has already
+  // enforced it. The buyer-mode refusal names both ways in, so the
+  // seller can choose on the spot.
+  const ilCeiling = priceCeilingCheck(
+    { event_state: eventState, location: b.location, face_price_cents: faceCents, fee_bearer: feeBearer },
+    priceCents);
+  if (!ilCeiling.ok) {
+    return badRequest(
+      `We cannot list these tickets at ${formatCents(priceCents)} for an Illinois event: Illinois law ` +
+      '(the Ticket Sale and Resale Act, section 1.5) caps the total a buyer pays at the price printed ' +
+      'on the ticket, and when the buyer pays our 14% fee it counts inside that total. At a face value ' +
+      `of ${formatCents(faceCents)}, the most we can list these at with the buyer paying the fee is ` +
+      `${formatCents(ilCeiling.ceilingCents)} per ticket. Lower your price to that figure or less, or ` +
+      'take the fee as a seller fee instead: the buyer then pays your price alone, which is at or ' +
+      'under face, and you net 86% of your price.'
+    );
+  }
+
   // (eventState was resolved above, before the section 25.06 bar.)
 
   // --- Seller postal address (section 185E records) -------------------
@@ -270,16 +302,16 @@ exports.handler = async (event) => {
          initial_price_cents, pocket_floor_cents, endgame_floor_cents, endgame_authorized,
          price_drops_enabled, event_state, delivery_method, wallet_name, wallet_account_email,
          seller_postal_address, source_channel, obstructed_view,
-         fee_split_key, fee_buyer_bps, fee_seller_bps, partner_group,
+         fee_split_key, fee_buyer_bps, fee_seller_bps, fee_bearer, partner_group,
          utm_source, utm_medium, utm_campaign, utm_content, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       id, seller.id, b.event_name.trim(), b.event_date, b.venue.trim(), b.location.trim(),
       (b.category || 'Concerts').trim(), b.seats.trim(), qty, faceCents, priceCents,
       b.restrictions.trim(), 'draft', 'not_transferred',
       priceCents, pocketFloorCents, endgameFloorCents, endgameAuthorized ? 1 : 0,
       dropsEnabled ? 1 : 0, eventState, deliveryMethod, walletName, walletAccountEmail,
       sellerPostalAddress, sourceChannel, obstructedView,
-      feeSplit.key, feeSplit.buyerBps, feeSplit.sellerBps, groupSlug,
+      feeSplit.key, feeSplit.buyerBps, feeSplit.sellerBps, feeBearer, groupSlug,
       utm.utm_source, utm.utm_medium, utm.utm_campaign, utm.utm_content, ts, ts
     );
     // The desk's inbound work item (Code #4: nothing is buyable yet).
@@ -312,6 +344,7 @@ exports.handler = async (event) => {
       delivery_method: deliveryMethod,
       wallet_name: walletName,
       partner_group: groupSlug,
+      fee_bearer: feeBearer,
       fee_split: {
         key: feeSplit.key,
         buyer_percent: feeSplit.buyerBps / 100,
