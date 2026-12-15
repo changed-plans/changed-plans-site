@@ -18,7 +18,15 @@
  * final until the request window resolves). A Massachusetts order
  * (added 2026-12-13) answers to the four M.G.L. c. 140, section
  * 185D(b) triggers, where the purchaser-fault exception rides on
- * non-delivery rather than non-admission. An order whose state has
+ * non-delivery rather than non-admission. A New York order (added
+ * 2026-12-14) answers to the Arts & Cult. Aff. Law section 25.07(2)
+ * triggers (cancelled; no admission, with counterfeit and
+ * issuer-canceled tickets folded into it and the purchaser-fault
+ * exception on that trigger; description mismatch, with the
+ * buyer-approved-substitution exception), plus the section 25.10(2)
+ * trigger (the ticket cannot be supplied at the contracted price),
+ * which carries a 10 business day clock from the purchaser's
+ * request. An order whose state has
  * no statutory refund entry falls back to the Colorado trigger set,
  * which is the Code-remedy vocabulary the desk already uses.
  *
@@ -65,21 +73,26 @@ function refundError(message, httpStatus) {
 
 /**
  * Issue the refund. `order` is the full orders row. `actor` is the named
- * admin. `purchaserFault` is the admin's assertion, for the no_admission
- * trigger only, that the venue turned the buyer away because of the
- * buyer's own act or omission: section 6-1-718(2)(b) writes that case
- * OUT of the refund duty, so the statutory path refuses it (the desk
- * may still decide a Code remedy separately, on the record).
+ * admin. `purchaserFault` is the admin's assertion, for a trigger that
+ * carries the purchaser-fault exception, that the venue turned the
+ * buyer away because of the buyer's own act or omission: section
+ * 6-1-718(2)(b) writes that case OUT of the refund duty, so the
+ * statutory path refuses it (the desk may still decide a Code remedy
+ * separately, on the record). `substitutionApproved` is the parallel
+ * assertion for New York's description trigger: section 25.07(2)
+ * writes a substitution the purchaser approved in advance OUT of the
+ * description duty, and the statutory path refuses that too.
  *
  * Returns { refund_id, amount_cents, trigger, recovery, refund_due_by,
  * payout_finality, seller_fee_returned_cents } where recovery is null
  * unless the seller had already been paid out, refund_due_by is set
- * only for a trigger with a day-count clock (California's cancelled
- * event, 30 days), payout_finality is set only for California's
- * postponed trigger, and seller_fee_returned_cents is set only on a
- * cancellation where the seller carried a share of the fee.
+ * only for a trigger with a clock (California's cancelled event, 30
+ * calendar days; New York's cannot-supply trigger, 10 business days),
+ * payout_finality is set only for California's postponed trigger, and
+ * seller_fee_returned_cents is set only on a cancellation where the
+ * seller carried a share of the fee.
  */
-async function issueRefund({ order, trigger, actor, note, purchaserFault }) {
+async function issueRefund({ order, trigger, actor, note, purchaserFault, substitutionApproved }) {
   // The order's own state rules name the trigger set. The listing is
   // fetched for its state; an order with no resolvable state rules
   // falls back to the Colorado set, as before.
@@ -103,6 +116,14 @@ async function issueRefund({ order, trigger, actor, note, purchaserFault }) {
       `${t.label} excepts non-admission due to the purchaser\u2019s own act or omission ` +
       'from the refund duty, so the statutory refund does not issue on that assertion. ' +
       'Record the facts on the dispute instead.',
+      409
+    );
+  }
+  if (t.buyerApprovedSubstitutionException && substitutionApproved) {
+    throw refundError(
+      `${t.label} excepts a ticket that does not conform to its description where ` +
+      'the purchaser approved the substitution in advance, so the statutory refund ' +
+      'does not issue on that assertion. Record the facts on the dispute instead.',
       409
     );
   }
@@ -164,9 +185,11 @@ async function issueRefund({ order, trigger, actor, note, purchaserFault }) {
   }
 
   // The statutory clock, when the trigger carries one (California's
-  // cancelled event: full refund due within 30 days). Recorded on the
-  // order's transition note so the deadline is on the record, and
-  // returned to the desk with the refund.
+  // cancelled event: full refund due within 30 days; New York's
+  // cannot-supply trigger: all monies due within 10 business days of
+  // the purchaser's request). Recorded on the order's transition
+  // note so the deadline is on the record, and returned to the desk
+  // with the refund.
   const dueBy = refundDueBy(listing, trigger);
 
   await db.run(
