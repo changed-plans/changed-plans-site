@@ -66,6 +66,7 @@
       <div><label for="f-face">Face value per ticket ($)</label><input id="f-face" required placeholder="355.00" /></div>
       <div><label for="f-price">Your starting price per ticket ($, face or less)</label><input id="f-price" required placeholder="355.00" /></div>
     </div>
+    <p class="meta" id="il-note" hidden style="margin:0"></p>
     <div class="two">
       <div>
         <label for="f-category">Category</label>
@@ -214,6 +215,40 @@ function syncListingRules() {
 }
 stateSel.addEventListener('change', syncListingRules);
 syncListingRules();
+// Illinois price ceiling (Ticket Sale and Resale Act, section 1.5;
+// Route C): the total a buyer pays may not pass the price printed
+// on the ticket. With the buyer paying the fee, the most we can
+// list at is the face value divided by 1.14, rounded down to the
+// cent; with the seller taking the fee instead, any price at or
+// under face value works and the buyer pays the price alone. The
+// note states the figure from the face value typed above, and the
+// submit check below refuses the same way the server does (the
+// server enforces the rule either way; this only saves the trip).
+const ilNote = el('il-note');
+function ilParseCents(v) {
+  const m = String(v || '').trim().match(/^(\d+)(?:\.(\d{1,2}))?$/);
+  if (!m) return null;
+  return parseInt(m[1], 10) * 100 + parseInt((m[2] || '0').padEnd(2, '0'), 10);
+}
+function ilCeilingCents(faceCents) {
+  if (faceCents === null || faceCents <= 0) return null;
+  return Math.floor((faceCents * 100) / 114);
+}
+function ilMoney(cents) { return '$' + (cents / 100).toFixed(2); }
+function syncIlNote() {
+  const il = stateSel.value === 'IL';
+  ilNote.hidden = !il;
+  if (!il) return;
+  const ceiling = ilCeilingCents(ilParseCents(el('f-face').value));
+  ilNote.textContent = 'Illinois law caps the total a buyer pays at the price printed on the ticket, our fee included. ' +
+    (ceiling !== null
+      ? `With the buyer paying the fee, the most we can list these at is ${ilMoney(ceiling)} per ticket. `
+      : 'With the buyer paying the fee, the most we can list these at is the face value divided by 1.14. ') +
+    'Or take the fee as a seller fee instead (under Who pays the fee, below): the buyer then pays your price alone, any price at or under face value works, and you net 86% of your price.';
+}
+stateSel.addEventListener('change', syncIlNote);
+el('f-face').addEventListener('input', syncIlNote);
+syncIlNote();
 const sellForm = el('sell-form');
 const createBtn = sellForm.querySelector('button[type="submit"]');
 // Draft persistence: save entries as the seller types and restore
@@ -245,6 +280,7 @@ function restoreSellDraft() {
   syncDelivery();
   syncAddress();
   syncListingRules();
+  syncIlNote();
 }
 sellForm.addEventListener('input', () => {
   try { localStorage.setItem(SELL_DRAFT_KEY, serializeSellDraft(collectSellDraft())); } catch { /* best effort */ }
@@ -274,6 +310,21 @@ sellForm.addEventListener('submit', async (e) => {
     if (emailInput) emailInput.focus({ preventScroll: true });
     out.textContent = '';
     return;
+  }
+  // Illinois ceiling, checked here the way the server checks it:
+  // in buyer-fee mode the price may not pass face / 1.14; in
+  // seller-fee mode (the seller covers choice) any price at or
+  // under face value is fine, and the general face check is the
+  // server's. The refusal names both ways in, as the server's does.
+  if (stateSel.value === 'IL') {
+    const splitChoice = (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard';
+    const faceC = ilParseCents(el('f-face').value);
+    const priceC = ilParseCents(el('f-price').value);
+    const ceiling = ilCeilingCents(faceC);
+    if (splitChoice !== 'seller_covers' && ceiling !== null && priceC !== null && priceC > ceiling) {
+      out.innerHTML = `<p class="err">We cannot list these tickets at ${ilMoney(priceC)} for an Illinois event: Illinois law caps the total a buyer pays at the price printed on the ticket, and when the buyer pays our 14% fee it counts inside that total. At a face value of ${ilMoney(faceC)}, the most we can list these at with the buyer paying the fee is ${ilMoney(ceiling)} per ticket. Lower your price to that figure or less, or take the fee as a seller fee instead (choose "I cover it" under Who pays the fee): the buyer then pays your price alone, and you net 86% of your price.</p>`;
+      return;
+    }
   }
   createBtn.disabled = true;
   out.textContent = 'Creating…';
