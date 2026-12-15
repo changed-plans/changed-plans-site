@@ -151,11 +151,14 @@ exports.handler = async (event) => {
 
   // --- Seller postal address (section 185E records) -------------------
   // Massachusetts licensees keep the names and addresses of sellers.
-  // The address is collected here at intake, stored on the listing,
-  // and snapshotted onto the order at checkout, so the record of the
-  // sale carries it. Required for a Massachusetts event; optional
-  // elsewhere (a seller elsewhere may still give it, and it is kept
-  // the same way).
+  // New York keeps the same record set from day one, on the section
+  // 185E pattern, against section 25.25's retention of not less than
+  // 10 years (gate memo hidden_files/gate-new-york-2026-12-14.md,
+  // launch condition 4). The address is collected here at intake,
+  // stored on the listing, and snapshotted onto the order at
+  // checkout, so the record of the sale carries it. Required for a
+  // Massachusetts or New York event; optional elsewhere (a seller
+  // elsewhere may still give it, and it is kept the same way).
   let sellerPostalAddress = null;
   if (b.seller_postal_address != null && String(b.seller_postal_address).trim() !== '') {
     sellerPostalAddress = String(b.seller_postal_address).trim().replace(/\s+/g, ' ');
@@ -165,6 +168,9 @@ exports.handler = async (event) => {
   }
   if (eventState === 'MA' && (!sellerPostalAddress || sellerPostalAddress.length < 8)) {
     return badRequest('For a Massachusetts event, we need your postal address: Massachusetts law (M.G.L. c. 140, section 185E) requires us to keep the names and addresses of sellers in our records.');
+  }
+  if (eventState === 'NY' && (!sellerPostalAddress || sellerPostalAddress.length < 8)) {
+    return badRequest('For a New York event, we need your postal address: we keep the names and addresses of sellers with the record of every New York sale (Arts and Cultural Affairs Law section 25.25).');
   }
 
   // --- Seller source channel (2026-12-13) ------------------------------
