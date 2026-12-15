@@ -378,6 +378,16 @@ const DDL = `
   -- 0 = answered no, NULL = not answered. Same idempotent ALTER
   -- pattern.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS obstructed_view INTEGER;
+  -- Illinois fee bearer (2026-12-15, Route C seller-fee mode):
+  -- who carries the 14% fee on the listing, 'buyer' or 'seller',
+  -- derived at intake from the seller's fee split (the seller
+  -- covers choice makes it 'seller') and stored beside the split
+  -- so the two can never disagree. It decides the Illinois price
+  -- ceiling in _lib/state-rules.js: a seller-fee Illinois listing
+  -- may price up to face value itself, because the buyer pays the
+  -- price alone. Rows written before this build carry NULL and
+  -- read through the split (feeBearerForListing).
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS fee_bearer TEXT;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
