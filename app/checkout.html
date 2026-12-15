@@ -94,6 +94,10 @@
     const { listings } = await api('/api/listings');
     const l = listings.find((x) => x.id === id);
     if (!l) { summary.innerHTML = '<p class="err">This listing is no longer available.</p>'; return; }
+    // Arriving from a haggle window with a price on its way to
+    // locked: the haggle is the path already taken, so the Haggle
+    // button below is not offered again on this page.
+    const fromHaggle = !!(qs('negotiation') && qs('t'));
     const priceTotal = l.price_cents * l.qty;
     const allIn = !!(l.state_rules && l.state_rules.all_in_first_display);
     // The fee split on this listing: one 14% fee, shared as the seller
@@ -173,7 +177,11 @@
       </div>` : ''}
       ${l.directed_share && l.directed_share.sales_closed
         ? '<p class="err">Sales for this listing have closed: the performance has ended.</p>'
-        : '<button class="primary" id="pay-btn">Continue to secure payment</button>'}`;
+        : `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+             <button class="primary" id="pay-btn" type="button">Buy Now</button>
+             ${fromHaggle ? '' : '<button class="secondary" id="haggle-btn" type="button">Haggle</button>'}
+           </div>
+           ${fromHaggle ? '' : '<p class="meta" id="haggle-out" role="status" aria-live="polite" style="margin-top:10px"></p>'}`}`;
     // Barter window arrival (2026-12-09): a locked barter price rides
     // along to checkout, which prices the order at the locked price
     // (enforced server-side in checkout-create.js). The note tells the
@@ -185,7 +193,7 @@
         if (bv && bv.locked) {
           const note = document.createElement('div');
           note.className = 'notice';
-          note.innerHTML = `<strong>Barter window price locked at ${money(bv.locked.per_ticket_cents)} per ticket.</strong> Your total at payment uses the locked price, not the listing price shown above.`;
+          note.innerHTML = `<strong>Haggle window price locked at ${money(bv.locked.per_ticket_cents)} per ticket.</strong> Your total at payment uses the locked price, not the listing price shown above.`;
           summary.appendChild(note);
         }
       } catch { /* display only: the server enforces the lock either way */ }
@@ -205,6 +213,53 @@
         setTimeout(() => { location.href = data.checkout_url; }, 900);
       } catch (err) { showError(out, err); }
     });
+    // Haggle button (2026-12-14): opens a haggle window on this
+    // listing for the signed-in buyer and takes them into it, or
+    // explains in place why none can open (no room under the
+    // seller's floor, or a haggle already open). The server decides
+    // which; this page only carries the buyer there. Signed out,
+    // the click routes through the sign in or join box first: the
+    // intent is stashed, and when the fan lands back here signed in
+    // the open continues on its own (the pending check below).
+    const haggleOut = el('haggle-out');
+    async function openHaggle() {
+      const btn = el('haggle-btn');
+      if (btn) btn.disabled = true;
+      if (haggleOut) haggleOut.textContent = 'Opening the haggle window…';
+      try {
+        const data = await api('/api/barter/open', { method: 'POST', body: JSON.stringify({ listing_id: l.id }) });
+        if (data.buyer_link) { location.href = data.buyer_link; return; }
+        if (haggleOut) haggleOut.textContent = data.message || 'A haggle is already open on these tickets.';
+      } catch (err) { if (haggleOut) showError(haggleOut, err); }
+      const btn2 = el('haggle-btn');
+      if (btn2) btn2.disabled = false;
+    }
+    const haggleBtn = el('haggle-btn');
+    if (haggleBtn) haggleBtn.addEventListener('click', async () => {
+      let me = null;
+      try { me = (await api('/api/auth/me')).user; } catch { /* offline reads as signed out */ }
+      if (!me) {
+        try { localStorage.setItem('mpc_pending_haggle', l.id); } catch { /* storage unavailable: the button still works after a manual sign-in */ }
+        if (haggleOut) haggleOut.textContent = 'Sign in or join first, with the box at the top of this page. When you come back to this listing signed in, the haggle opens from here.';
+        const card = el('join-card');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      openHaggle();
+    });
+    // Continue a haggle a signed-out click started: the fan asked
+    // for it, signed in through the email link, and landed back on
+    // this listing. The stored intent is this listing's alone and
+    // is spent the moment it is used.
+    try {
+      if (localStorage.getItem('mpc_pending_haggle') === l.id) {
+        const me = (await api('/api/auth/me')).user;
+        if (me) {
+          localStorage.removeItem('mpc_pending_haggle');
+          if (el('haggle-btn')) openHaggle();
+        }
+      }
+    } catch { /* no stored intent, or still signed out: the button waits for a click */ }
   } catch (err) { showError(summary, err); }
 })();
 </script>
