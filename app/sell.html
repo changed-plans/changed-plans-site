@@ -84,7 +84,7 @@
     <div>
       <label for="f-address">Your postal address</label>
       <input id="f-address" placeholder="Street, city, state, ZIP" autocomplete="street-address" />
-      <p class="meta" style="margin:4px 0 0">We keep your name and address with the record of the sale. For a Massachusetts event, Massachusetts law requires us to keep sellers' names and addresses (M.G.L. c. 140, section 185E), so the address is required there. For events elsewhere it is optional.</p>
+      <p class="meta" style="margin:4px 0 0">We keep your name and address with the record of the sale. For a Massachusetts event, Massachusetts law requires us to keep sellers' names and addresses (M.G.L. c. 140, section 185E), and for a New York event we keep the same record under New York law (Arts and Cultural Affairs Law section 25.25), so the address is required in both places. For events elsewhere it is optional.</p>
     </div>
     <div>
       <label for="f-hear">How did you hear about us?</label>
@@ -174,10 +174,11 @@ deliverySel.addEventListener('change', syncDelivery);
 syncDelivery();
 const addressInput = el('f-address');
 function syncAddress() {
-  // Section 185E: the seller's postal address is required for a
-  // Massachusetts event, optional elsewhere (the server enforces the
-  // same rule; this only saves the round trip).
-  addressInput.required = stateSel.value === 'MA';
+  // Section 185E (Massachusetts) and section 25.25 (New York): the
+  // seller's postal address is required for a Massachusetts or New
+  // York event, optional elsewhere (the server enforces the same
+  // rule; this only saves the round trip).
+  addressInput.required = stateSel.value === 'MA' || stateSel.value === 'NY';
 }
 stateSel.addEventListener('change', syncAddress);
 syncAddress();
