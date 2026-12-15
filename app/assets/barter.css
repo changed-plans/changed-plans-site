@@ -137,9 +137,19 @@ button.bw-middle-btn:hover{background:#ffd97a}
    apply only while the demo is active (startDemo puts demo-mode on
    the body), so no other page and no live window changes. The demo
    is shown on Zoom calls: the header shrinks to one short row, the
-   sign-up card and intro copy step aside, and the tracks shorten,
-   so both haggle columns plus the status and move messages fit a
-   laptop screen without scrolling. */
+   sign-up card and intro copy step aside, and the page chrome
+   compresses, so both haggle columns plus the status and move
+   messages fit a laptop screen without scrolling.
+   Follow-up the same day: the first pass crushed the tracks to
+   80px and the columns stopped reading as columns. The columns
+   are the heart of the demo, so the gauges are tall again (230px)
+   and the column type is scaled back up; the vertical room comes
+   out of the chrome around them (demo bar, fee line, and the
+   listing preamble inside the card), not out of the columns.
+   Scott's fold rule for the demo: the compact header, the Good
+   to know block, and the two columns themselves must fit the
+   first screen; the status line and the haggle record below the
+   columns may fall below the fold. */
 body.demo-mode .nav{flex-wrap:nowrap;padding:6px 22px;gap:2px;overflow:hidden}
 body.demo-mode .nav a{padding:5px 9px;white-space:nowrap}
 body.demo-mode .nav .nav-more{display:none}
@@ -150,30 +160,35 @@ body.demo-mode .wrap{padding-top:8px}
    heading and intro copy step aside so the window owns the screen. */
 body.demo-mode h1{display:none}
 body.demo-mode .lead{display:none}
-body.demo-mode .fee-line{margin-top:6px;padding:6px 10px;font-size:.88rem}
-body.demo-mode #demo-bar .notice{margin:6px 0;padding:7px 10px;font-size:.8rem;line-height:1.25}
+body.demo-mode .fee-line{margin-top:4px;padding:4px 10px;font-size:.88rem}
+body.demo-mode #demo-bar .notice{margin:4px 0;padding:5px 10px;font-size:.8rem;line-height:1.2}
 body.demo-mode #demo-bar .micro{display:none}
-body.demo-mode .demo-seats{margin:0 0 6px}
-body.demo-mode .demo-seats button{padding:5px}
-body.demo-mode #bw-main{margin-top:6px !important;padding:10px 14px}
-body.demo-mode #bw-main h3{font-size:1.05rem;margin:4px 0}
+body.demo-mode .demo-seats{margin:0 0 4px}
+body.demo-mode .demo-seats button{padding:3px}
+body.demo-mode #bw-main{margin-top:6px !important;padding:6px 14px 10px}
+body.demo-mode #bw-main h3{font-size:1.05rem;margin:2px 0}
 body.demo-mode #bw-main>p.meta,body.demo-mode #bw-main .meta{font-size:.82rem}
-body.demo-mode #bw-main .restrictions{font-size:.8rem;margin:6px 0;padding:7px 10px}
+body.demo-mode #bw-main>p{margin:2px 0}
+body.demo-mode #bw-main .restrictions{font-size:.8rem;margin:3px 0;padding:4px 10px}
 body.demo-mode .bw-demo-row{display:flex;gap:12px;align-items:flex-start}
 body.demo-mode .bw-demo-main{flex:1.4}
-body.demo-mode .bw-demo-main .bw-status{margin-top:8px}
+body.demo-mode .bw-demo-main .bw-status{margin-top:6px}
 body.demo-mode .bw-demo-row .bw-moves{flex:1}
 body.demo-mode .bw-listing-line{font-size:.85rem}
-body.demo-mode .bw-cols{margin-top:8px;gap:12px}
-body.demo-mode .bw-col{padding:8px 10px}
+body.demo-mode .bw-cols{margin-top:6px;gap:12px}
+body.demo-mode .bw-col{padding:12px 10px}
+body.demo-mode .bw-col h3{font-size:1.2rem}
 body.demo-mode .bw-col .who{font-size:.95rem}
 body.demo-mode .bw-col .price{font-size:1.2rem;margin:1px 0}
 body.demo-mode .bw-col .sub{font-size:.78rem;margin-top:2px}
-body.demo-mode .bw-track{height:80px;margin:6px 4px 2px}
-body.demo-mode .bw-readout{font-size:.9rem;min-height:2.2em;margin-top:2px}
+body.demo-mode .bw-track{height:230px;margin:8px 4px 4px}
+body.demo-mode .bw-mark .band{height:44px;top:-22px;font-size:1.3rem}
+body.demo-mode .bw-tick{font-size:.8rem}
+body.demo-mode .bw-readout{font-size:.95rem;min-height:2.2em;margin-top:2px}
+body.demo-mode .bw-readout strong{font-size:1.25rem}
 body.demo-mode .bw-btnpair{margin-top:6px}
 body.demo-mode .bw-btnpair button{min-height:40px;padding:8px 4px}
-body.demo-mode .bw-under{margin-top:8px}
+body.demo-mode .bw-under{margin-top:6px}
 body.demo-mode .bw-under .bw-middle-btn{min-height:40px;padding:8px 18px}
 body.demo-mode .bw-status{margin:8px 0;padding:8px 11px;font-size:.92rem}
 body.demo-mode .bw-moves{margin:8px 0;padding:8px 12px}
