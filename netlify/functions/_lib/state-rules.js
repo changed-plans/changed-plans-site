@@ -47,6 +47,25 @@
  * 185D(b) writes ("including all service charges"), so statute and
  * Code promise coincide. Section 185E records are addressed in the MA
  * entry below, including the one gap found (seller postal addresses).
+ *
+ * NEW YORK (added 2026-12-14, Scott's build order; gate memo
+ * hidden_files/gate-new-york-2026-12-14.md, launch conditions 2, 3,
+ * and 4): Arts and Cultural Affairs Law section 25.07(2) binds any
+ * person who resells tickets or facilitates a resale, licensed or
+ * not, to a FULL refund of the amount paid, all fees included
+ * regardless of how characterized, on three triggers (the event is
+ * canceled; the ticket does not grant admission, counterfeit and
+ * issuer-canceled tickets included; the ticket does not conform to
+ * its description), with section 25.07(3)'s good faith dispute step
+ * before a refund is paid, and section 25.10(2) adds a refund of all
+ * monies within 10 business days of the purchaser's request when a
+ * contracted ticket cannot be supplied at the contracted price.
+ * Section 25.07(4) requires the all-in total and the dollar fee
+ * portion in the listing before the ticket is selected for
+ * purchase, nothing shown more prominently than the total, and no
+ * price increase during the purchase process. Section 25.13
+ * licensing versus the platform exemption is a counsel question
+ * and is NOT resolved by this build.
  */
 const { quoteOrder, feeSplitForListing } = require('./money');
 
@@ -218,6 +237,82 @@ const MA_REFUND_COMMITMENT =
   'comparable location, at no extra cost to you, also meets this commitment. ' +
   'The one exception the law itself writes: if the ticket was not delivered ' +
   'because of your own act or omission, the delivery refund does not apply.';
+
+/**
+ * The refund triggers of Arts and Cultural Affairs Law section
+ * 25.07(2), verbatim in substance, in the order the gate memo
+ * enumerates them, plus the section 25.10(2) duty as a fourth
+ * trigger so the desk's one refund action carries it. `label` is
+ * what lands on the order (refund_reason) and in the audit log. Two
+ * deliberate differences from the Colorado set, both from the
+ * statute as the memo reads it: there is no separate counterfeit
+ * trigger (section 25.07(2) folds a counterfeit ticket, and one
+ * canceled by the issuer, into the admission trigger), and the
+ * description trigger carries its own exception, a substitution
+ * the purchaser approved in advance, which the admin refund action
+ * takes explicitly (the purchaser-fault exception rides on the
+ * admission trigger, as in Colorado: a ticket canceled due to the
+ * purchaser's own act or omission sits outside the duty). The
+ * section 25.10(2) trigger is a clock, not just a trigger: all
+ * monies are refunded within 10 business days of the purchaser's
+ * request, and refundDueBy below counts it.
+ */
+const NY_REFUND_TRIGGERS = {
+  event_cancelled: {
+    clause: '(a)',
+    label: 'Event canceled (N.Y. Arts & Cult. Aff. Law section 25.07(2))',
+    buyerText: 'the event is canceled',
+  },
+  no_admission: {
+    clause: '(b)',
+    label: 'Ticket did not grant admission (N.Y. Arts & Cult. Aff. Law section 25.07(2))',
+    buyerText: 'your ticket does not get you into the event, including because it is counterfeit or was canceled by the issuer',
+    purchaserFaultException: true,
+  },
+  description_mismatch: {
+    clause: '(c)',
+    label: 'Ticket did not conform to its description (N.Y. Arts & Cult. Aff. Law section 25.07(2))',
+    buyerText: 'the ticket is not what its listing described',
+    buyerApprovedSubstitutionException: true,
+  },
+  not_supplied_at_price: {
+    statute: 'section 25.10(2)',
+    label: 'Ticket could not be supplied at the contracted price (N.Y. Arts & Cult. Aff. Law section 25.10(2))',
+    buyerText: 'we cannot supply the ticket at the price you agreed',
+    onPurchaserRequest: true,
+    refundClockBusinessDays: 10,
+  },
+};
+
+/**
+ * The posted New York commitment. Buyer-facing, stated before
+ * purchase. Plain words only, no em dashes, and never the word the
+ * copy rule bars; the section 25.07(2) duty is implemented in the
+ * terms and the order flow, as the gate memo directs. The refund is
+ * of EVERYTHING the buyer paid, the ticket price and every fee
+ * alike, regardless of how the fee is characterized: section
+ * 25.07(2) writes that figure expressly, so statute and Code
+ * promise (Code #6/#7) coincide. The commitment also states the
+ * section 25.07(3) good faith dispute step and the section
+ * 25.10(2) clock, both of which the memo counts among what a New
+ * York listing triggers.
+ */
+const NY_REFUND_COMMITMENT =
+  'For this New York event, our refund commitment is set by New York law ' +
+  '(Arts and Cultural Affairs Law section 25.07), and we state it here, ' +
+  'before you pay: if the event is canceled, if your ticket does not get ' +
+  'you into the event (including because it is counterfeit or was canceled ' +
+  'by the issuer), or if the ticket is not what its listing described, you ' +
+  'receive a full refund of everything you paid, the ticket price and every ' +
+  'fee alike. Two exceptions the law itself writes: if a ticket was canceled ' +
+  'because of your own act or omission, the admission refund does not apply, ' +
+  'and if you approved a substitute ticket in advance, the description ' +
+  'refund does not apply. If something goes wrong, the first step is the ' +
+  'dispute process in our terms, where seller and buyer work in good faith ' +
+  'to put it right; the refund above is yours when that step does not ' +
+  'resolve it. And if we cannot supply the ticket at the price you agreed, ' +
+  'all of your money is refunded within 10 business days of your asking ' +
+  '(section 25.10).';
 
 /**
  * Hours after a performance's start time at which the performance is
@@ -467,6 +562,62 @@ const STATE_RULES = {
       sellerAddressesKept: 'the listing record (seller_postal_address, collected at intake and required for Massachusetts listings), snapshotted onto the order at checkout',
     },
   },
+  NY: {
+    state: 'NY',
+    // Arts & Cult. Aff. Law section 25.07(4): the total cost
+    // inclusive of all ancillary fees that must be paid to purchase
+    // the ticket, and the portion representing a fee stated clearly
+    // and conspicuously in dollars, both disclosed in the listing
+    // before the ticket is selected for purchase; subtotals, fees,
+    // and charges never shown more prominently than, or in the same
+    // or larger size as, the total; and the price never increased
+    // during the purchase process, outside reasonable fees for
+    // delivery of non-electronic tickets disclosed before payment.
+    // We charge no delivery fee at all (section 25.29(2) bars one
+    // on electronically delivered tickets, and the model delivers
+    // electronically), so the lock below is absolute, as in
+    // Colorado. The pages render this from the same all-in figures
+    // the Colorado and Massachusetts builds use; the fee portion in
+    // dollars travels on the listing as all_in_buyer_fee (see
+    // listings-list.js), visible in the listing itself with no
+    // hover, tap, or other interaction needed to see it, on the
+    // Cammayo facts (gate memo finding 7: hover-only or
+    // checkout-late fee disclosure is the fact pattern that
+    // survives dismissal under section 25.33). A first transaction,
+    // whose fee is waived, shows the fee-less total from the first
+    // step of checkout.
+    allInFirstDisplay: true,
+    totalLock: true,
+    statutoryRefund: {
+      statute: 'N.Y. Arts & Cult. Aff. Law section 25.07(2)',
+      triggers: NY_REFUND_TRIGGERS,
+      commitment: NY_REFUND_COMMITMENT,
+    },
+    // Section 25.25(1) runs its records duty to licensees; the
+    // rollout keeps the records either way, from day one, on the
+    // Massachusetts section 185E pattern (gate memo finding 9 and
+    // launch condition 4): prices bought and sold, and seller names
+    // and postal addresses, retained not less than 10 years.
+    // Prices ARE kept, on the listing, order, and payout records
+    // the system already keeps; seller names ride the user record;
+    // seller POSTAL addresses are collected at intake and REQUIRED
+    // for a New York listing, as for Massachusetts (see
+    // listings-create.js), stored on the listing as
+    // seller_postal_address and snapshotted onto the order at
+    // checkout. Whether the exchange needs the section 25.13
+    // reseller license or sits inside the platform exemption is a
+    // counsel question (gate memo launch condition 1) and is NOT
+    // resolved by this build; if the license is taken, the section
+    // 25.25(2) twice annual report to the Department of State
+    // (June 30 and December 31) joins the compliance calendar then.
+    records: {
+      statute: 'N.Y. Arts & Cult. Aff. Law section 25.25(1)',
+      retentionYears: 10,
+      pricesKept: 'the listing, order, and payout records the system already keeps',
+      sellerNamesKept: 'the user record (email, and display name when given)',
+      sellerAddressesKept: 'the listing record (seller_postal_address, collected at intake and required for New York listings), snapshotted onto the order at checkout',
+    },
+  },
   VT: {
     state: 'VT',
     // Act 109 (gate memo hidden_files/gate-vermont, Scott's record):
@@ -540,7 +691,8 @@ function displayCeilingCents(listing) {
  *  split, unwaived, for first-display rendering in states with the
  *  all-in rule. The buyer-fee figures ride along (added 2026-12-13
  *  for Massachusetts, whose section 185D(c) requires the fee portion
- *  stated in dollars); existing consumers read only the totals. */
+ *  stated in dollars; New York's section 25.07(4) requires the same,
+ *  added 2026-12-14); existing consumers read only the totals. */
 function allInFigures(listing) {
   const feeSplit = feeSplitForListing(listing);
   const perTicket = quoteOrder({
@@ -649,18 +801,36 @@ function payoutReleaseAt(listing) {
 
 /**
  * The date a statutory refund is due by, for a trigger that carries a
- * clock (California's cancelled-event trigger: the full refund is due
- * within 30 days, section 22507). `fromDate` is when the duty arose
- * (in practice, when the desk issues the refund). Returns an ISO date
- * string, or null when the trigger has no day-count clock (an
- * on-request trigger is due when the purchaser asks, not on a count).
+ * clock. Two clock shapes exist: a calendar-day count (California's
+ * cancelled-event trigger: the full refund is due within 30 days,
+ * section 22507) and a business-day count (New York's section
+ * 25.10(2) trigger: all monies refunded within 10 business days of
+ * the purchaser's request). `fromDate` is when the duty arose (in
+ * practice, when the desk issues the refund; for the section
+ * 25.10(2) trigger the desk acts on the purchaser's request, so the
+ * count runs from the request as the statute writes it). Business
+ * days skip Saturdays and Sundays only; holidays are not netted
+ * out, so the recorded deadline can only fall earlier than a
+ * holiday-aware count, never later. Returns an ISO date string, or
+ * null when the trigger has no clock (an on-request trigger without
+ * a count is due when the purchaser asks).
  */
 function refundDueBy(listing, trigger, fromDate = new Date()) {
   const rules = rulesForListing(listing);
   const t = rules && rules.statutoryRefund ? rules.statutoryRefund.triggers[trigger] : null;
-  if (!t || !t.refundClockDays) return null;
+  if (!t) return null;
   const d = new Date(fromDate);
   if (!Number.isFinite(d.getTime())) return null;
+  if (t.refundClockBusinessDays) {
+    let remaining = t.refundClockBusinessDays;
+    while (remaining > 0) {
+      d.setUTCDate(d.getUTCDate() + 1);
+      const day = d.getUTCDay();
+      if (day !== 0 && day !== 6) remaining -= 1;
+    }
+    return d.toISOString();
+  }
+  if (!t.refundClockDays) return null;
   d.setUTCDate(d.getUTCDate() + t.refundClockDays);
   return d.toISOString();
 }
@@ -702,6 +872,8 @@ module.exports = {
   CA_REFUND_COMMITMENT,
   MA_REFUND_TRIGGERS,
   MA_REFUND_COMMITMENT,
+  NY_REFUND_TRIGGERS,
+  NY_REFUND_COMMITMENT,
   STATE_RULES,
   parseStateFromLocation,
   normalizeState,
