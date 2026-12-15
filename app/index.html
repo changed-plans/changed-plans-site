@@ -163,7 +163,7 @@
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px">
           <a class="btn" href="/app/checkout.html?demo=egyptian">Buy Now</a>
-          <a class="btn demo-haggle-link" href="/app/barter.html?demo=1" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">Haggle</a>
+          <a class="btn demo-haggle-link" href="/app/haggle.html?demo=1" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">Haggle</a>
           <a class="btn" href="/app/seatmap.html?demo=egyptian" style="background:#17243a">Seat Map</a>
         </div>
       </article>`);
@@ -202,7 +202,7 @@
         // simulation (it sends nothing), and Go Ahead carries the
         // fan into the demo window, where the link pointed.
         e.preventDefault();
-        askHaggleConfirm(() => { location.href = '/app/barter.html?demo=1'; });
+        askHaggleConfirm(() => { location.href = '/app/haggle.html?demo=1'; });
         return;
       }
       const btn = e.target && e.target.closest ? e.target.closest('.haggle-btn') : null;
