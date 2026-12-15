@@ -106,6 +106,19 @@ button.bw-offer:disabled,button.bw-accept:disabled{opacity:.45;cursor:not-allowe
   padding:10px;border:1px solid var(--line);border-radius:8px;
   background:var(--paper);color:var(--ink);font:inherit;
 }
+/* The buyer's alert step (Scott, 2026-12-14): set and forget, so
+   it renders at the top of the window, above the columns. The form
+   shows until an address is on file; then the step collapses to
+   one quiet line naming what is on file, with a Change link that
+   reopens the form in place. No panel chrome: nothing here may
+   compete with the haggle below it. */
+.bw-alerts{margin:14px 0 0}
+.bw-alerts>*+*{margin-top:10px}
+.bw-alerts-line{margin:0}
+.bw-alerts-change{
+  background:none;border:0;padding:0;margin-left:8px;font:inherit;
+  font-size:.88em;color:inherit;text-decoration:underline;cursor:pointer;
+}
 /* Meet in the middle sits between the two columns. */
 .bw-middle{display:flex;justify-content:center;margin:14px 0 2px}
 button.bw-middle-btn{
@@ -155,27 +168,34 @@ body.demo-mode .nav a{padding:5px 9px;white-space:nowrap}
 body.demo-mode .nav .nav-more{display:none}
 body.demo-mode .nav .signin-wrap{display:none}
 body.demo-mode .join-card{display:none}
-body.demo-mode .wrap{padding-top:8px}
+body.demo-mode .wrap{padding-top:6px}
 /* The demo bar already titles the page in demo mode; the big
    heading and intro copy step aside so the window owns the screen. */
 body.demo-mode h1{display:none}
 body.demo-mode .lead{display:none}
-body.demo-mode .fee-line{margin-top:4px;padding:4px 10px;font-size:.88rem}
-body.demo-mode #demo-bar .notice{margin:4px 0;padding:5px 10px;font-size:.8rem;line-height:1.2}
+body.demo-mode .fee-line{margin-top:2px;padding:3px 10px;font-size:.88rem}
+body.demo-mode #demo-bar .notice{margin:2px 0;padding:3px 10px;font-size:.8rem;line-height:1.2}
 body.demo-mode #demo-bar .micro{display:none}
-body.demo-mode .demo-seats{margin:0 0 4px}
-body.demo-mode .demo-seats button{padding:3px}
-body.demo-mode #bw-main{margin-top:6px !important;padding:6px 14px 10px}
+body.demo-mode .demo-seats{margin:0 0 2px}
+body.demo-mode .demo-seats button{padding:2px}
+body.demo-mode #bw-main{margin-top:4px !important;padding:4px 14px 8px}
 body.demo-mode #bw-main h3{font-size:1.05rem;margin:2px 0}
 body.demo-mode #bw-main>p.meta,body.demo-mode #bw-main .meta{font-size:.82rem}
-body.demo-mode #bw-main>p{margin:2px 0}
-body.demo-mode #bw-main .restrictions{font-size:.8rem;margin:3px 0;padding:4px 10px}
+body.demo-mode #bw-main>p{margin:1px 0}
+body.demo-mode #bw-main .restrictions{font-size:.8rem;margin:2px 0;padding:4px 10px}
+/* The alert strip at the top of the window (Scott, 2026-12-14)
+   spends its one collapsed line out of this same chrome budget:
+   tighter margins here and above keep the columns and the
+   Offer/Accept row on the first screen in the set state too. */
+body.demo-mode .bw-alerts{margin:3px 0 0}
+body.demo-mode .bw-alerts>*+*{margin-top:4px}
+body.demo-mode .bw-alerts-line{line-height:1.2}
 body.demo-mode .bw-demo-row{display:flex;gap:12px;align-items:flex-start}
 body.demo-mode .bw-demo-main{flex:1.4}
 body.demo-mode .bw-demo-main .bw-status{margin-top:6px}
 body.demo-mode .bw-demo-row .bw-moves{flex:1}
 body.demo-mode .bw-listing-line{font-size:.85rem}
-body.demo-mode .bw-cols{margin-top:6px;gap:12px}
+body.demo-mode .bw-cols{margin-top:4px;gap:12px}
 body.demo-mode .bw-col{padding:12px 10px}
 body.demo-mode .bw-col h3{font-size:1.2rem}
 body.demo-mode .bw-col .who{font-size:.95rem}
@@ -188,7 +208,7 @@ body.demo-mode .bw-readout{font-size:.95rem;min-height:2.2em;margin-top:2px}
 body.demo-mode .bw-readout strong{font-size:1.25rem}
 body.demo-mode .bw-btnpair{margin-top:6px}
 body.demo-mode .bw-btnpair button{min-height:40px;padding:8px 4px}
-body.demo-mode .bw-under{margin-top:6px}
+body.demo-mode .bw-under{margin-top:3px}
 body.demo-mode .bw-under .bw-middle-btn{min-height:40px;padding:8px 18px}
 body.demo-mode .bw-status{margin:8px 0;padding:8px 11px;font-size:.92rem}
 body.demo-mode .bw-moves{margin:8px 0;padding:8px 12px}

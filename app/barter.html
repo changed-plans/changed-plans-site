@@ -84,6 +84,12 @@
   let modalAction = null;    // when set, the popup's Yes runs this instead of the accept flow
   let fieldDrafts = {};      // demo: unsaved text in the panel inputs, kept across re-renders
   const sliderBySeat = { buyer: null, seller: null }; // demo: each seat's own slider position
+  // The buyer's alert step sits at the top of the page (Scott,
+  // 2026-12-14): set once on arrival, then collapsed to one line.
+  // These flags reopen its forms in place when the buyer taps
+  // Change on the collapsed line.
+  let alertsEditEmail = false;
+  let alertsEditPhone = false;
 
   const dollars = (cents) => Math.round(cents / 100);
   const moneyD = (d) => '$' + d.toLocaleString('en-US');
@@ -330,6 +336,7 @@
         can_offer: sim.status === 'open' && !mine && (standing != null || sim.turn === role),
         can_accept: theirs && !belowFloor,
         email_on_file: role === 'seller' ? true : !!sim.buyerEmail,
+        email: role === 'buyer' ? (sim.buyerEmail || null) : null,
         phone_on_file: role === 'buyer' ? !!sim.buyerPhone : false,
         phone: role === 'buyer' ? (sim.buyerPhone || null) : null,
       },
@@ -345,7 +352,15 @@
   function demoScheduleBot(ms) {
     if (!sim) return;
     if (sim.botTimer) clearTimeout(sim.botTimer);
-    sim.botTimer = setTimeout(() => { if (sim) { sim.botTimer = null; demoBotAct(); } }, ms || 2200);
+    // Six seconds, not two: a presenter offers in one seat, then
+    // switches seats to answer their own offer, and the switch
+    // cancels this timer. The fuse has to be long enough for the
+    // switch to beat it comfortably. At 2200ms it did not: Scott
+    // offered $50 as the buyer, switched to the Seller seat, and
+    // found a $70 counter already standing instead of his $50
+    // (live report, 2026-12-14). A viewer who stays in one seat
+    // still gets the simulated side's answer, just less hastily.
+    sim.botTimer = setTimeout(() => { if (sim) { sim.botTimer = null; demoBotAct(); } }, ms || 6000);
   }
 
   function demoScheduleMandate() { setTimeout(demoMandateAct, 1600); }
@@ -482,7 +497,7 @@
             sim.offerExpiresAt = null;
             sim.turn = demoBotSide();
             recordMove('You let the accepted offer lapse. The haggle goes on.');
-            demoScheduleBot(2400);
+            demoScheduleBot(6000);
           }
         }
       } else if (action === 'floor') {
@@ -813,6 +828,62 @@
     }
   }
 
+  // The buyer's alert step (Scott, 2026-12-14): the email address,
+  // and in the demo the text number, are set and forget for this
+  // page. The buyer sets them once on arrival and never looks at
+  // them again once the haggling starts, so the step renders at the
+  // TOP of the window, above the columns, not down among the
+  // settings panels. Until an address is on file it is the form, as
+  // it has always worked; once one is on file it collapses to a
+  // single quiet line naming what is on file, with a Change link
+  // that reopens the form in place. Buyer seat only, as before; the
+  // seller seat has no alert step.
+  function alertsStrip() {
+    if (!S || S.role !== 'buyer' || S.status !== 'open') return '';
+    const esc = (s) => String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const emailSet = S.you.email_on_file && !alertsEditEmail;
+    const phoneSet = DEMO && S.you.phone_on_file && !alertsEditPhone;
+    const emailClause = `Alerts on: we will email you at ${esc(S.you.email || '')} when the seller answers.<button class="bw-alerts-change" id="alerts-change-email" type="button">Change</button>`;
+    const phoneClause = `Text alerts are set for this demo window: ${esc(S.you.phone || '')}. No text is sent from the demo.<button class="bw-alerts-change" id="alerts-change-phone" type="button">Change</button>`;
+    let inner = '';
+    if (emailSet && phoneSet) {
+      // Both on file: the whole step is one quiet line.
+      inner += `<p class="meta bw-alerts-line">${emailClause} ${phoneClause}</p>`;
+    } else {
+      if (!emailSet) {
+        inner += `<form class="app" id="identify-form" style="max-width:440px">
+        <label for="buyer-email">Email me when the seller answers</label>
+        <div class="bw-inputrow" style="margin-top:0">
+          <input id="buyer-email" type="email" placeholder="you@example.com" required value="${esc(S.you.email || '')}" style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)" />
+          <button class="primary" type="submit">Save</button>
+        </div></form>`;
+      } else {
+        inner += `<p class="meta bw-alerts-line">${emailClause}</p>`;
+      }
+      if (DEMO) {
+        // Text alerts option, demo only (Scott, 2026-12-14): the live
+        // window does not offer texting until a messaging service
+        // exists, so this renders only in demo mode. The number is
+        // kept in page state and no text is sent.
+        if (phoneSet) {
+          inner += `<p class="meta bw-alerts-line">${phoneClause}</p>`;
+        } else {
+          inner += `<form class="app" id="identify-phone-form" style="max-width:440px">
+          <label for="buyer-phone">Text me when the seller answers</label>
+          <div class="bw-inputrow" style="margin-top:0">
+            <input id="buyer-phone" type="tel" placeholder="(555) 123-4567" required value="${esc(S.you.phone || '')}" style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)" />
+            <button class="primary" type="submit">Save</button>
+          </div>
+          <p class="meta" style="margin:0">Demo only: the number stays on this page, and no text is sent.</p>
+        </form>`;
+        }
+      }
+    }
+    return `<div class="bw-alerts">${inner}</div>`;
+  }
+
   function render() {
     if (!S) return;
     // Demo: remember which panel input held the focus before the
@@ -837,6 +908,9 @@
       <p class="meta">${new Date(L.event_date).toLocaleString()} · ${L.venue}</p>
       <p class="meta" id="bw-clock">${timeText()}</p>
       <div class="restrictions"><strong>Good to know:</strong> ${L.restrictions}</div>`;
+    // The buyer's alert step rides directly under the listing line,
+    // above the columns (Scott, 2026-12-14; see alertsStrip()).
+    html += alertsStrip();
     // Scott's layout (2026-12-11): the state-of-things text and the
     // confirm/locked blocks live BELOW the columns and their buttons,
     // so the communication and the mechanics share one viewing area.
@@ -967,32 +1041,6 @@
         </div>
         <p class="meta" style="margin:8px 0 0">Leave a box empty to clear that floor. The endgame floor is the lower floor that takes over near the show, and it cannot sit above your floor.</p>
       </div>`;
-    }
-    if (S.role === 'buyer' && !S.you.email_on_file && S.status === 'open') {
-      html += `<form class="app" id="identify-form" style="max-width:440px">
-        <label for="buyer-email">Email me when the seller answers</label>
-        <div class="bw-inputrow" style="margin-top:0">
-          <input id="buyer-email" type="email" placeholder="you@example.com" required style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)" />
-          <button class="primary" type="submit">Save</button>
-        </div></form>`;
-    }
-    if (DEMO && S.role === 'buyer' && S.status === 'open') {
-      // Text alerts option, demo only (Scott, 2026-12-14): the live
-      // window does not offer texting until a messaging service
-      // exists, so this renders only in demo mode. The number is
-      // kept in page state and no text is sent.
-      if (S.you.phone_on_file) {
-        html += `<p class="meta" style="margin:12px 0 0">Text alerts are set for this demo window: ${S.you.phone}. No text is sent from the demo.</p>`;
-      } else {
-        html += `<form class="app" id="identify-phone-form" style="max-width:440px;margin-top:12px">
-          <label for="buyer-phone">Text me when the seller answers</label>
-          <div class="bw-inputrow" style="margin-top:0">
-            <input id="buyer-phone" type="tel" placeholder="(555) 123-4567" required style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)" />
-            <button class="primary" type="submit">Save</button>
-          </div>
-          <p class="meta" style="margin:0">Demo only: the number stays on this page, and no text is sent.</p>
-        </form>`;
-      }
     }
     main.innerHTML = html;
     wire();
@@ -1180,6 +1228,7 @@
       try {
         S = await api(`/api/barter/${token}/identify`, { method: 'POST', body: JSON.stringify({ email: el('buyer-email').value }) });
         delete fieldDrafts['buyer-email'];
+        alertsEditEmail = false;
         render();
       } catch (err) { showError(out, err); }
     });
@@ -1189,9 +1238,16 @@
       try {
         S = await api(`/api/barter/${token}/identify`, { method: 'POST', body: JSON.stringify({ phone: el('buyer-phone').value }) });
         delete fieldDrafts['buyer-phone'];
+        alertsEditPhone = false;
         render();
       } catch (err) { showError(out, err); }
     });
+    // The collapsed alert line's Change links reopen their forms in
+    // place at the top of the page (Scott, 2026-12-14).
+    const ace = el('alerts-change-email');
+    if (ace) ace.addEventListener('click', () => { alertsEditEmail = true; render(); });
+    const acp = el('alerts-change-phone');
+    if (acp) acp.addEventListener('click', () => { alertsEditPhone = true; render(); });
     if (DEMO) {
       // Keep unsaved typing in the panel inputs across re-renders:
       // the poll rebuilds the card whenever the simulated side

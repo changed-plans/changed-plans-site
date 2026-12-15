@@ -1116,6 +1116,10 @@ async function view(neg, listing, side, viewer) {
       // be accepted, so the page does not offer the button as live.
       can_accept: theirs && !belowFloor,
       email_on_file: side === 'seller' ? true : !!neg.buyer_email,
+      // The buyer's own address comes back to the buyer's own view
+      // so the alert line at the top of their page can name it
+      // (Scott, 2026-12-14). The seller's view never carries it.
+      email: side === 'buyer' ? (neg.buyer_email || null) : null,
     },
     fees: {
       buyer_bps: split.buyerBps,
