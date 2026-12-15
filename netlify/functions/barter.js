@@ -6,6 +6,14 @@
  *   POST /api/barter                     create a window for a listing
  *                                        (signed-in seller who owns it);
  *                                        returns both private links.
+ *   POST /api/barter/open                buyer-initiated open (the
+ *                                        Haggle button on the buy
+ *                                        page): a signed-in buyer
+ *                                        opens a window on a live,
+ *                                        transfer-verified listing
+ *                                        and gets their buyer link;
+ *                                        the seller is emailed. See
+ *                                        the branch below.
  *   GET  /api/barter/:token              the window's state, from the
  *                                        side the token belongs to.
  *   POST /api/barter/:token/offer        { price_cents } make or
@@ -68,14 +76,14 @@ exports.handler = async (event) => {
     if (!token) {
       if (event.httpMethod !== 'POST') return badRequest('POST only.');
       const seller = await auth.userFromEvent(event);
-      if (!seller) return unauthorized('Sign in to open a barter window.');
+      if (!seller) return unauthorized('Sign in to open a haggle window.');
       const body = parseBody(event);
       if (!body || !body.listing_id) return badRequest('listing_id is required.');
       const listing = await loadListing(body.listing_id);
       if (!listing) return notFound('Listing not found.');
       if (listing.seller_id !== seller.id) return forbidden('This listing belongs to someone else.');
       if (listing.status !== 'active' || listing.transfer_status !== 'verified') {
-        return conflict('Only a live, transfer-verified listing can open a barter window.');
+        return conflict('Only a live, transfer-verified listing can open a haggle window.');
       }
       const floorOpt = (key) => {
         if (!Object.prototype.hasOwnProperty.call(body, key)) return undefined;
@@ -103,9 +111,89 @@ exports.handler = async (event) => {
       });
     }
 
+    // ---- buyer-initiated open (the Haggle button on the buy page) --
+    // POST /api/barter/open { listing_id }: a signed-in buyer opens a
+    // window on a listing from its buy page, instead of waiting for a
+    // desk-sent private link. The desk flow is unchanged (the token
+    // is the credential there and no account is needed); here the
+    // account is the credential, because an anonymous public button
+    // that creates windows and emails sellers would be a spam door.
+    // The token 'open' can never collide with a real window token:
+    // tokens are 24 random bytes, base64url.
+    if (token === 'open') {
+      if (event.httpMethod !== 'POST') return badRequest('POST only.');
+      const buyer = await auth.userFromEvent(event);
+      if (!buyer) return unauthorized('Sign in or join first, and then the haggle can open.');
+      const obody = parseBody(event);
+      if (!obody || !obody.listing_id) return badRequest('listing_id is required.');
+      const olisting = await loadListing(obody.listing_id);
+      if (!olisting) return notFound('Listing not found.');
+      if (olisting.seller_id === buyer.id) {
+        return forbidden('These are your own tickets, so there is no haggle to open.');
+      }
+      if (olisting.status !== 'active' || olisting.transfer_status !== 'verified') {
+        return conflict('Only a live, transfer-verified listing can open a haggle window.');
+      }
+      // One live window per listing (the model's grain, see
+      // createNegotiation in _lib/barter.js): a window already open
+      // is answered from the record, never duplicated. The buyer who
+      // opened it gets their link back; any other buyer is told a
+      // haggle is already open, and no token changes hands.
+      const existing = await barter.liveNegotiationForListing(olisting.id);
+      if (existing) {
+        if (existing.buyer_id === buyer.id) {
+          return ok({
+            haggling: true, already_open: true, yours: true,
+            negotiation_id: existing.id,
+            buyer_link: barter.pageLink(existing.buyer_token),
+          });
+        }
+        return ok({
+          haggling: true, already_open: true,
+          message: 'A haggle is already open on these tickets.',
+        });
+      }
+      // The one floor fact the buy side ever learns, as a boolean:
+      // the seller's floor sits at the sale price, so there is no
+      // room to haggle. The floor itself never leaves the server.
+      if (!barter.hagglingPossible(olisting)) {
+        return ok({ haggling: false, message: 'No haggling possible on these tickets.' });
+      }
+      const sellerRow = (await db.get('SELECT * FROM users WHERE id = ?', olisting.seller_id))
+        || { id: olisting.seller_id };
+      let outcome;
+      try {
+        outcome = await barter.createNegotiation(olisting, sellerRow, { buyerId: buyer.id });
+      } catch (err) { return conflict(err.message); }
+      const fresh = outcome.negotiation;
+      if (!outcome.created) {
+        // A window opened between the check above and the create;
+        // answer from the record, exactly as the pre-check would.
+        if (fresh.buyer_id === buyer.id) {
+          return ok({
+            haggling: true, already_open: true, yours: true,
+            negotiation_id: fresh.id,
+            buyer_link: barter.pageLink(fresh.buyer_token),
+          });
+        }
+        return ok({
+          haggling: true, already_open: true,
+          message: 'A haggle is already open on these tickets.',
+        });
+      }
+      await db.audit('negotiation', fresh.id, null, 'open', buyer.id,
+        'Buyer opened this haggle from the listing page.');
+      await barter.notifyBuyerOpened(fresh, olisting);
+      return created({
+        haggling: true,
+        negotiation_id: fresh.id,
+        buyer_link: barter.pageLink(fresh.buyer_token),
+      });
+    }
+
     // ---- everything below is token-side ------------------------------
     const found = await barter.byToken(token);
-    if (!found) return notFound('This barter window link is not one of ours.');
+    if (!found) return notFound('This haggle window link is not one of ours.');
     const { negotiation, side } = found;
     const listing = await loadListing(negotiation.listing_id);
     if (!listing) return notFound('The listing behind this window is gone.');
@@ -197,6 +285,6 @@ exports.handler = async (event) => {
       const fresh = await db.get('SELECT * FROM negotiations WHERE id = ?', negotiation.id);
       return ok(await barter.view(fresh, listing, side, viewer));
     }
-    return notFound('Unknown barter action.');
+    return notFound('Unknown haggle action.');
   } catch (err) { return serverError(err); }
 };
