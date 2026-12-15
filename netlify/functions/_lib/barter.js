@@ -245,8 +245,8 @@ function floorLogWith(neg, entry) {
 
 /** Whole-dollar, in-range price check (Code #1 lives here too). */
 function validateOffer(priceCents, faceCents) {
-  if (!Number.isInteger(priceCents)) return { ok: false, error: 'Prices in the barter window move in whole dollars.' };
-  if (priceCents % 100 !== 0) return { ok: false, error: 'Prices in the barter window move in whole dollars.' };
+  if (!Number.isInteger(priceCents)) return { ok: false, error: 'Prices in the haggle window move in whole dollars.' };
+  if (priceCents % 100 !== 0) return { ok: false, error: 'Prices in the haggle window move in whole dollars.' };
   if (priceCents < 0) return { ok: false, error: 'A price cannot go below $0.' };
   if (priceCents > faceCents) {
     return { ok: false, error: `That is above face value (${formatCents(faceCents)}). Face value or less, never above.` };
@@ -335,6 +335,37 @@ async function settle(neg, listing) {
 }
 
 /**
+ * The listing's live window (open, being confirmed, or locked), if
+ * one exists. The model carries ONE live window per listing:
+ * createNegotiation returns it rather than opening a second, and the
+ * buyer-initiated open path answers from it the same way.
+ */
+async function liveNegotiationForListing(listingId) {
+  return db.get(
+    "SELECT * FROM negotiations WHERE listing_id = ? AND status IN ('open','confirm_pending','locked') ORDER BY created_at DESC",
+    listingId
+  );
+}
+
+/**
+ * Whether a NEW window on this listing would have any room to move:
+ * the floor it would start with (the intake defaults, at their
+ * effective value right now) sits below the asking price. A floor at
+ * or above the ask leaves no room, so no haggle is possible. This is
+ * the only floor fact the buy side ever learns, and it is a boolean:
+ * the floor itself is computed here and never returned.
+ */
+function hagglingPossible(listing) {
+  if (!listing) return false;
+  const pocket = defaultFloorForListing(listing);
+  if (pocket == null) return true;
+  const endgame = defaultEndgameFloorForListing(listing, pocket);
+  const eff = effectiveFloor(
+    { floor_price_cents: pocket, endgame_floor_price_cents: endgame }, listing).cents;
+  return eff == null || eff < listing.price_cents;
+}
+
+/**
  * Open a window for a listing. opts.floorCents and
  * opts.endgameFloorCents decide the floors the window starts with:
  *   undefined  -> the intake defaults (the pocket floor from the
@@ -344,14 +375,14 @@ async function settle(neg, listing) {
  *   null or 0  -> that floor is not set;
  *   a price    -> the seller's own value, validated like any price.
  * The endgame floor may not sit above the pocket floor.
+ * opts.buyerId binds a known buyer to the window at creation (the
+ * buyer-initiated open path, where the buyer is signed in); absent,
+ * the buyer binds later by visiting their link, as before.
  * An already-open window for the listing is returned as it stands;
  * the floors on it are the seller's to change through setFloor.
  */
 async function createNegotiation(listing, seller, opts = {}) {
-  const existing = await db.get(
-    "SELECT * FROM negotiations WHERE listing_id = ? AND status IN ('open','confirm_pending','locked') ORDER BY created_at DESC",
-    listing.id
-  );
+  const existing = await liveNegotiationForListing(listing.id);
   if (existing) return { negotiation: existing, created: false };
   let floorCents;
   let floorSource;
@@ -398,13 +429,13 @@ async function createNegotiation(listing, seller, opts = {}) {
        floor_price_cents, endgame_floor_price_cents, floor_log, seller_mark_cents,
        created_at, updated_at)
      VALUES (?,?,?,?,?, ?,?,?,?, 'open', ?,?,?, ?, 'seller', NULL, 'buyer', ?,?,?,?, ?,?)`,
-    id, listing.id, seller.id, null, null,
+    id, listing.id, seller.id, opts.buyerId || null, null,
     sellerToken, buyerToken, hashToken(sellerToken), hashToken(buyerToken),
     listing.price_cents, listing.face_price_cents, listing.qty,
     listing.price_cents, floorCents, endgameCents, floorLog, listing.price_cents, ts, ts
   );
   await db.audit('negotiation', id, null, 'open', seller.id,
-    `Barter window opened at the asking price ${formatCents(listing.price_cents)} per ticket.` +
+    `Haggle window opened at the asking price ${formatCents(listing.price_cents)} per ticket.` +
     (floorCents != null ? ` Seller floor set at ${formatCents(floorCents)} per ticket (${floorSource})` : '') +
     (endgameCents != null ? ` with an endgame floor of ${formatCents(endgameCents)} per ticket.` : (floorCents != null ? '.' : '')));
   const row = await db.get('SELECT * FROM negotiations WHERE id = ?', id);
@@ -529,7 +560,7 @@ async function maybeAutoCounter(neg, listing) {
           to: fresh.buyer_email,
           subject: `Your automatic counter offered ${formatCents(price)} per ticket for ${listing.event_name}`,
           text: `Your automatic counter is on. It offered ${formatCents(price)} per ticket for ${listing.event_name}.\n\n` +
-            `Watch or answer in the barter window: ${pageLink(fresh.buyer_token)}\n\n` +
+            `Watch or answer in the haggle window: ${pageLink(fresh.buyer_token)}\n\n` +
             'If the seller accepts it, the price locks at once under your mandate, with no second confirmation needed from you.',
         });
       } catch (err) { console.error('[barter:auto] buyer notice failed:', err); }
@@ -884,12 +915,12 @@ async function notify(neg, listing, kind) {
       if (by === 'buyer') {
         await send(sellerEmail, `A buyer offered ${price} per ticket for your ${listing.event_name} tickets`,
           `A buyer has offered ${price} per ticket for your tickets to ${head}.\n\n` +
-          `Answer in the barter window, where you can accept or counter: ${pageLink(neg.seller_token)}\n\n` +
+          `Answer in the haggle window, where you can accept or counter: ${pageLink(neg.seller_token)}\n\n` +
           'The offer stands for five minutes. Face value or less, never above.');
       } else {
         await send(buyerEmail, `The seller answered with ${price} per ticket for ${listing.event_name}`,
           `The seller has offered ${price} per ticket for ${head}.\n\n` +
-          `Answer in the barter window, where you can accept or counter: ${pageLink(neg.buyer_token)}\n\n` +
+          `Answer in the haggle window, where you can accept or counter: ${pageLink(neg.buyer_token)}\n\n` +
           'The offer stands for five minutes. Face value or less, never above.');
       }
     } else if (kind === 'accepted') {
@@ -899,7 +930,7 @@ async function notify(neg, listing, kind) {
       const link = offerer === 'seller' ? pageLink(neg.seller_token) : pageLink(neg.buyer_token);
       await send(to, `Your offer of ${price} per ticket was accepted for ${listing.event_name}`,
         `Good news: your offer of ${price} per ticket for ${head} was accepted.\n\n` +
-        `One last step, so both sides say yes to the same number: confirm in the barter window to lock the price in.\n\n${link}`);
+        `One last step, so both sides say yes to the same number: confirm in the haggle window to lock the price in.\n\n${link}`);
     } else if (kind === 'locked') {
       const price = formatCents(neg.locked_price_cents);
       const text = (link, tail) =>
@@ -919,6 +950,34 @@ async function notify(neg, listing, kind) {
   } catch (err) {
     // A failed email must never break the haggle itself; the page polls.
     console.error('[barter:notify] failed:', err);
+  }
+}
+
+/**
+ * Tell the seller a buyer opened a haggle from the listing page
+ * (the buyer-initiated open path in functions/barter.js). The email
+ * carries the seller's own window link, in the same style as the
+ * turn notifications above. A failed email never breaks the open:
+ * the window exists either way, and the seller also sees it the
+ * next time they open their link.
+ */
+async function notifyBuyerOpened(neg, listing) {
+  try {
+    const seller = await db.get('SELECT email FROM users WHERE id = ?', neg.seller_id);
+    if (!seller || !seller.email) return;
+    const when = new Date(listing.event_date).toLocaleString('en-US');
+    const head = `${listing.event_name}, ${when}, ${listing.venue}`;
+    const r = await mailer.sendMail({
+      to: seller.email,
+      subject: `A buyer has opened a haggle on your ${listing.event_name} tickets`,
+      text: `A buyer has opened a haggle on your tickets to ${head}. ` +
+        `Your asking price of ${formatCents(listing.price_cents)} per ticket stands as the first offer.\n\n` +
+        `Answer in the haggle window, where you can accept or counter: ${pageLink(neg.seller_token)}\n\n` +
+        'Face value or less, never above.',
+    });
+    console.log(`[barter:notify] buyer_opened -> ${seller.email}: ${JSON.stringify(r)}`);
+  } catch (err) {
+    console.error('[barter:notify] buyer_opened failed:', err);
   }
 }
 
@@ -1077,5 +1136,6 @@ module.exports = {
   floorOf, endgameFloorOf, defaultFloorForListing, defaultEndgameFloorForListing,
   endgameStartsAtMs, effectiveFloor, offerTtlMs, offerClock,
   maxPriceForAllIn, buyerFirstTransaction, midpointFor,
-  createNegotiation, byToken, settle, makeOffer, acceptOffer, confirmAcceptance, setFloor, setCeiling, view,
+  createNegotiation, liveNegotiationForListing, hagglingPossible, notifyBuyerOpened,
+  byToken, settle, makeOffer, acceptOffer, confirmAcceptance, setFloor, setCeiling, view,
 };
