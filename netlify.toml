@@ -86,10 +86,6 @@
   to = "/.netlify/functions/admin-verify-transfer"
   status = 200
 [[redirects]]
-  from = "/api/admin/fix-event-dates"
-  to = "/.netlify/functions/admin-fix-event-dates"
-  status = 200
-[[redirects]]
   from = "/api/admin/mark-paid-out"
   to = "/.netlify/functions/admin-mark-paid-out"
   status = 200
