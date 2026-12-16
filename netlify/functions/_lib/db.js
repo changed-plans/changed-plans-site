@@ -388,6 +388,26 @@ const DDL = `
   -- price alone. Rows written before this build carry NULL and
   -- read through the split (feeBearerForListing).
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS fee_bearer TEXT;
+  -- Reviews (2026-12-16): public reviews of the exchange, written on
+  -- the Reviews page by anyone we helped with tickets (the thank-you
+  -- emails ask for one). A review is born 'pending' and is never
+  -- public until the desk approves it. The desk can also hide (pull
+  -- down) an approved review, edit any review's text, or delete it
+  -- outright (see functions/reviews.js and functions/admin-reviews.js).
+  -- moderated_by carries the acting admin's name, the Code #8 pattern.
+  CREATE TABLE IF NOT EXISTS reviews (
+    id TEXT PRIMARY KEY,
+    author_name TEXT NOT NULL,
+    rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+    body TEXT NOT NULL,
+    event_name TEXT,
+    reviewer_role TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    moderated_by TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_reviews_status ON reviews (status, created_at);
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
