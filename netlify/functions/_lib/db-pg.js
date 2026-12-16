@@ -276,6 +276,24 @@ const DDL = `
   -- the Illinois price ceiling in _lib/state-rules.js. Kept in
   -- step with _lib/db.js, where the dated block sits.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS fee_bearer TEXT;
+  -- Reviews (2026-12-16): public reviews of the exchange. A review
+  -- is born 'pending' and is never public until the desk approves
+  -- it. The desk can hide, edit, or delete any review.
+  -- moderated_by carries the acting admin's name. Kept in step with
+  -- _lib/db.js, where the dated block sits.
+  CREATE TABLE IF NOT EXISTS reviews (
+    id TEXT PRIMARY KEY,
+    author_name TEXT NOT NULL,
+    rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+    body TEXT NOT NULL,
+    event_name TEXT,
+    reviewer_role TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    moderated_by TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_reviews_status ON reviews (status, created_at);
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
