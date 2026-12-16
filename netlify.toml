@@ -77,6 +77,24 @@
   from = "/api/interest"
   to = "/.netlify/functions/interest-create"
   status = 200
+
+# Reviews (2026-12-16): one function dispatches on method, the
+# /api/listings pattern. POST stores a review as pending; GET reads
+# approved reviews only. Moderation is the admin function below.
+[[redirects]]
+  from = "/api/reviews"
+  to = "/.netlify/functions/reviews"
+  status = 200
+[[redirects]]
+  from = "/api/admin/reviews"
+  to = "/.netlify/functions/admin-reviews"
+  status = 200
+
+# The Reviews page also answers at the clean address, like haggle.
+[[redirects]]
+  from = "/app/reviews"
+  to = "/app/reviews.html"
+  status = 200
 [[redirects]]
   from = "/api/admin/queue"
   to = "/.netlify/functions/admin-queue"
