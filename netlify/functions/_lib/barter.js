@@ -102,6 +102,7 @@ const mailer = require('./mailer');
 const { quoteOrder, feeSplitForListing, formatCents, minPriceForNetCents } = require('./money');
 const { inEndgameWindow } = require('./pricing');
 const { priceCeilingCents } = require('./state-rules');
+const { eventStartMs, eventEndAnchorMs, formatEventWhen } = require('./event-time');
 
 const OFFER_TTL_MS = 5 * 60 * 1000;
 /** The offer clock tightens as the show nears (Scott's ruling,
@@ -118,7 +119,7 @@ const OFFER_CLOCK_NEAR_MINUTES = 60;
 
 /** The offer lifetime for an offer made at nowMs on this listing. */
 function offerTtlMs(listing, nowMs = Date.now()) {
-  const eventMs = Date.parse(listing && listing.event_date);
+  const eventMs = eventStartMs(listing);
   if (!Number.isFinite(eventMs)) return OFFER_TTL_FAR_MS;
   const msLeft = eventMs - nowMs;
   if (msLeft > OFFER_CLOCK_NEAR_MINUTES * 60 * 1000) return OFFER_TTL_FAR_MS;
@@ -213,7 +214,7 @@ function defaultEndgameFloorForListing(listing, pocketPriceFloor) {
 
 /** When this listing's endgame window opens, in epoch ms (or null). */
 function endgameStartsAtMs(listing) {
-  const eventMs = Date.parse(listing && listing.event_date);
+  const eventMs = eventEndAnchorMs(listing);
   if (!Number.isFinite(eventMs)) return null;
   return eventMs - ((listing.endgame_window_hours || 12) * 3600 * 1000);
 }
@@ -339,7 +340,7 @@ async function settle(neg, listing) {
     await db.audit('negotiation', neg.id, neg.status, 'open', 'barter',
       'Offer lapsed after five minutes without an acceptance; the turn stays with the side that was due to answer.');
   }
-  const eventMs = Date.parse(listing.event_date);
+  const eventMs = eventEndAnchorMs(listing);
   if ((status === 'open' || status === 'confirm_pending') && Number.isFinite(eventMs) && nowMs >= eventMs + PERFORMANCE_TAIL_MS) {
     // The window closes when the performance has ended, and not one
     // minute before: there is no sales cutoff (Scott's ruling,
@@ -957,7 +958,7 @@ async function notify(neg, listing, kind) {
     const seller = await db.get('SELECT email FROM users WHERE id = ?', neg.seller_id);
     const sellerEmail = seller && seller.email;
     const buyerEmail = neg.buyer_email || null;
-    const when = new Date(listing.event_date).toLocaleString('en-US');
+    const when = formatEventWhen(listing);
     const head = `${listing.event_name}, ${when}, ${listing.venue}`;
     const send = async (to, subject, text) => {
       if (!to) return;
@@ -1020,7 +1021,7 @@ async function notifyBuyerOpened(neg, listing) {
   try {
     const seller = await db.get('SELECT email FROM users WHERE id = ?', neg.seller_id);
     if (!seller || !seller.email) return;
-    const when = new Date(listing.event_date).toLocaleString('en-US');
+    const when = formatEventWhen(listing);
     const head = `${listing.event_name}, ${when}, ${listing.venue}`;
     const r = await mailer.sendMail({
       to: seller.email,
@@ -1062,7 +1063,7 @@ async function view(neg, listing, side, viewer) {
   const live = neg.current_offer_cents != null && neg.status === 'open';
   const mine = live && neg.current_offer_by === side;
   const theirs = live && neg.current_offer_by !== side;
-  const eventMs = Date.parse(listing.event_date);
+  const eventMs = eventEndAnchorMs(listing);
   // The seller floors, from THIS side's chair. The seller sees the
   // effective floor (with its step-down schedule), and sees whether
   // the standing buyer offer sits below it (acceptance would be
