@@ -70,6 +70,21 @@
   </div>
 </div>
 
+<script>
+function fmtEventDate(v, state) {
+  if (!v) return '';
+  var s = String(v);
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m && (!m[4] || (m[4] === '00' && m[5] === '00' && (!m[6] || m[6] === '00') && /(Z|[+-]00:?00)$/.test(s)))) {
+    var d0 = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d0.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  }
+  var dt = new Date(s);
+  if (isNaN(dt)) return s;
+  var tz = { CO: 'America/Denver', CA: 'America/Los_Angeles', NY: 'America/New_York', MA: 'America/New_York', IL: 'America/Chicago' }[state];
+  try { return tz ? dt.toLocaleString('en-US', { timeZone: tz }) : dt.toLocaleString(); } catch (e) { return dt.toLocaleString(); }
+}
+</script>
 <script src="/app/assets/app.js"></script>
 <script>
 (async () => {
@@ -156,7 +171,7 @@
       <div class="notice"><strong>Demo listing.</strong> A mockup for the Egyptian Theatre: a real upcoming show, with two demo seats for sale so the seat map flow can be tried end to end. Nothing here touches a real listing, an order, or a person.</div>
       <p class="micro">CONCERT · ${l.location}</p>
       <h3 style="margin:4px 0">${l.event_name}</h3>
-      <p class="meta">${new Date(l.event_date).toLocaleString()} · ${l.venue} · ${l.seats}</p>
+      <p class="meta">${fmtEventDate(l.event_date, l.event_state)} · ${l.venue} · ${l.seats}</p>
       <div class="restrictions"><strong>Good to know before you buy:</strong> ${l.restrictions}</div>
       <div class="qty-row"><span>${l.qty} ticket(s) × ${money(l.price_cents)}</span><span>${money(priceTotal)}</span></div>
       <div class="fee-row"><span>Face value total</span><span>${money(l.face_value_cents * l.qty)}</span></div>
@@ -244,7 +259,7 @@
     summary.innerHTML = `
       <p class="micro">${l.category.toUpperCase()} · ${l.location}</p>
       <h3 style="margin:4px 0">${l.event_name}</h3>
-      <p class="meta">${new Date(l.event_date).toLocaleString()} · ${l.venue} · ${l.seats}</p>
+      <p class="meta">${fmtEventDate(l.event_date, l.event_state)} · ${l.venue} · ${l.seats}</p>
       <div class="restrictions"><strong>Good to know before you buy:</strong> ${l.restrictions}</div>
       ${l.obstructed_view_disclosure ? `<div class="restrictions">${l.obstructed_view_disclosure}</div>` : ''}
       <div class="qty-row"><span>${l.qty} ticket(s) × ${l.price}</span><span>${money(priceTotal)}</span></div>
