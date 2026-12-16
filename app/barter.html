@@ -110,6 +110,21 @@
   </div>
 </div>
 
+<script>
+function fmtEventDate(v, state) {
+  if (!v) return '';
+  var s = String(v);
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m && (!m[4] || (m[4] === '00' && m[5] === '00' && (!m[6] || m[6] === '00') && /(Z|[+-]00:?00)$/.test(s)))) {
+    var d0 = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d0.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  }
+  var dt = new Date(s);
+  if (isNaN(dt)) return s;
+  var tz = { CO: 'America/Denver', CA: 'America/Los_Angeles', NY: 'America/New_York', MA: 'America/New_York', IL: 'America/Chicago' }[state];
+  try { return tz ? dt.toLocaleString('en-US', { timeZone: tz }) : dt.toLocaleString(); } catch (e) { return dt.toLocaleString(); }
+}
+</script>
 <script src="/app/assets/app.js"></script>
 <script>
 (() => {
@@ -970,7 +985,7 @@
     }
     if (S.status === 'closed' || S.performance.ended) {
       main.innerHTML = infoRowHtml() + `<h3>${S.listing.event_name}</h3>
-        <p class="meta">${new Date(S.listing.event_date).toLocaleString()} · ${S.listing.venue} · ${S.listing.seats}</p>
+        <p class="meta">${fmtEventDate(S.listing.event_date, S.listing.event_state)} · ${S.listing.venue} · ${S.listing.seats}</p>
         <p><strong>This performance has ended</strong>, so this haggle window has closed. If the seats never sold, they simply stay with the seller, exactly as they were.</p>`;
       wireInfoButton();
       stopPoll();
@@ -980,7 +995,7 @@
     let html = `
       <p class="micro">${L.location} · ${L.qty} ticket(s) · ${L.seats}</p>
       <h3 style="margin:4px 0">${L.event_name}</h3>
-      <p class="meta">${new Date(L.event_date).toLocaleString()} · ${L.venue}</p>
+      <p class="meta">${fmtEventDate(L.event_date, L.event_state)} · ${L.venue}</p>
       <p class="meta" id="bw-clock">${timeText()}</p>
       <div class="restrictions"><strong>Good to know:</strong> ${L.restrictions}</div>`;
     html += infoRowHtml();
