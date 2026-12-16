@@ -324,7 +324,7 @@ function fmtEventDate(v, state) {
       </div>` : ''}
       ${l.directed_share ? `
       <div class="restrictions"><strong>How delivery works for this listing: a wallet share, not a transfer.</strong>
-        These tickets live in the seller's ${l.directed_share.wallet_name}. After you pay, your money is held by the exchange, and the seller shares the tickets to you in the wallet. You accept the share in your own wallet account, and that acceptance is the delivery verification. The seller is paid after the performance.
+        These tickets live in the seller's ${l.directed_share.wallet_name}. After you pay, your money is held by the exchange, and the seller shares the tickets to you in the wallet. There is no Accept button to look for. Follow the share link, log in with the wallet email you give below, and the tickets will already be in your account. The tickets standing in your wallet are the delivery verification. The seller is paid after the performance.
         <div style="margin-top:12px">
           <label for="buyer-name">Your full name, exactly as it appears on your DCPA account</label>
           <input id="buyer-name" autocomplete="name" placeholder="Full name" />
@@ -333,7 +333,7 @@ function fmtEventDate(v, state) {
           <label for="buyer-wallet-email">Email on your DCPA Ticket Wallet account</label>
           <input id="buyer-wallet-email" type="email" autocomplete="email" placeholder="you@example.com" />
         </div>
-        <p class="meta" style="margin-top:10px">Accept the share from the DCPA Ticket Wallet itself, not Apple or Google Wallet: the entry code appears in the wallet three hours before the performance. Wallet share listings stay open right up to the show and into it, because a share and its acceptance take minutes.</p>
+        <p class="meta" style="margin-top:10px">Use the DCPA Ticket Wallet itself, not Apple or Google Wallet. The QR code appears in the wallet three hours before the performance. Wallet share listings stay open right up to the show and into it, because a share takes minutes to reach your account.</p>
         ${l.directed_share.performance_started && !l.directed_share.sales_closed ? '<p class="meta" style="margin-top:10px"><strong>This performance has already started.</strong> You can still buy, and the share can still reach your wallet in minutes, but late seating is the house\'s call: the venue decides if and when latecomers are seated. Your money stays held until you are in the theatre, so if you are not seated, you are refunded.</p>' : ''}
       </div>` : ''}
       ${l.directed_share && l.directed_share.sales_closed
