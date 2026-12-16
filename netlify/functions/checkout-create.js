@@ -296,7 +296,7 @@ exports.handler = async (event) => {
         steps: [
           'Your money is held by the exchange, not released to the seller.',
           `The seller shares the ticket to ${buyerFullName} in the ${dsConfig ? dsConfig.walletName : 'venue wallet'}.`,
-          'You accept the share in your own wallet account. That acceptance is the delivery verification.',
+          'There is no Accept button to look for. Follow the share link, log in with your wallet email, and the tickets will already be in your account. The QR code appears three hours before the performance.',
           'The seller is paid after the performance.',
         ],
       } : collectIdentity ? {
