@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Accessibility · myplanschanged.com</title>
+<link rel="stylesheet" href="/app/assets/app.css" />
+</head>
+<body>
+<header class="top"><nav class="nav">
+  <a class="brand" href="/app/index.html">myplanschanged<em>.com</em></a>
+  <a href="/app/index.html">Buy</a>
+  <a href="/app/sell.html">Sell tickets</a>
+  <a class="join-jump" href="#join-card">Sign in or join</a>
+  <span class="nav-more">
+    <a href="/">Home</a>
+    <a href="/#browse">Browse</a>
+    <a href="/#venues">For Venues</a>
+    <a href="/#about">About</a>
+    <a href="/app/how-it-works.html">How it works</a>
+    <a href="/app/faq.html">FAQ</a>
+    <a href="/app/contact.html">Contact</a>
+    <a href="/app/order.html">My order</a>
+    <a href="/app/dispute.html">Help / dispute</a>
+    <a href="/app/admin.html">Desk</a>
+    <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
+  </span>
+  <div class="signin-wrap">
+    <form class="signin join-form" id="signin-form">
+      <input id="signin-email" class="join-email" type="email" placeholder="Your email" required />
+      <button class="primary" type="submit">Sign in or join</button>
+    </form>
+    <span class="signin-note">New here? This box creates your free account.</span>
+    <span id="signin-out" class="micro join-out"></span>
+  </div>
+</nav></header>
+
+<main class="wrap">
+  <section class="card join-card" id="join-card">
+    <h2 class="join-title">Sign in or join</h2>
+    <p class="join-body">Enter your email and we will send you a sign-in link. New here? This box creates your free account. We email you a link, and that is the whole sign up. No password, and nothing to remember.</p>
+    <form class="join-form join-card-form">
+      <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
+      <button class="primary join-btn" type="submit">Sign in or join</button>
+    </form>
+    <p class="join-out micro" role="status" aria-live="polite"></p>
+  </section>
+  <h1>Accessibility</h1>
+  <p class="lead">We want every fan to be able to use this exchange, including fans who navigate by keyboard, by screen reader, or by voice.</p>
+
+  <section class="card" style="margin-top:18px">
+    <h2>What we have done</h2>
+    <p>We write in plain language, because clear words are the first accessibility feature. Our pages use headings that say what follows them, links that describe where they go, and forms whose fields are named out loud, not just shown. Pages are built to work at small sizes and at large text, and the main tasks on the site, browsing, buying, and selling, can be worked by keyboard. We are a small team and the site is young, so this list is honest rather than long. It grows as the site does.</p>
+
+    <h2>If a page is not working for you</h2>
+    <p>Tell us. Email <a href="mailto:scott@myplanschanged.com">scott@myplanschanged.com</a> or call <a href="tel:+19784906650">(978) 490-6650</a>, and tell us which page and what got in your way. We will help you finish what you came to do, by another route if needed, while we fix the page. The <a href="/app/contact.html">Contact page</a> has every way to reach us.</p>
+  </section>
+
+  <p class="meta" style="margin-top:18px"><a href="/app/terms.html">Terms of service</a> · <a href="/app/refund.html">Refund policy</a> · <a href="/app/privacy.html">Privacy</a> · <a href="/app/faq.html">FAQ</a> · <a href="/app/how-it-works.html">How it works</a> · <a href="/app/contact.html">Contact</a> · <a href="/app/accessibility.html">Accessibility</a> · <a href="https://myplanschanged.com/#code">The myplanschanged.com Code</a></p>
+</main>
+
+<script src="/app/assets/app.js"></script>
+<script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
