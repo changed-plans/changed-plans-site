@@ -43,9 +43,9 @@ exports.handler = async (event) => {
     // the seller is paid after the performance.
     let explainer = STATUS_EXPLAINER[order.status] || '';
     if (directed && order.status === 'transfer_pending') {
-      explainer = 'Paid and held. The seller is sharing the tickets to your DCPA Ticket Wallet account. Accept the share in your own wallet; your money stays held until that acceptance is verified, and the seller is paid after the performance.';
+      explainer = 'Paid and held. The seller is sharing the tickets to your DCPA Ticket Wallet account. There is no Accept button to look for. Follow the share link, log in with your wallet email, and the tickets will already be in your account. Your money stays held until the tickets standing in your wallet are verified, and the seller is paid after the performance. The QR code appears three hours before the performance.';
     } else if (directed && (order.status === 'verified' || order.status === 'payout_ready')) {
-      explainer = 'Share accepted in your wallet and verified. The seller is paid after the performance, which is the term that keeps a wallet share honest.';
+      explainer = 'The tickets are in your wallet and delivery is verified. The QR code appears three hours before the performance. The seller is paid after the performance, which is the term that keeps a wallet share honest.';
     }
     return ok({
       order: {
