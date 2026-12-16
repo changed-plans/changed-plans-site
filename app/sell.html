@@ -56,7 +56,7 @@
   <form class="app card" id="sell-form">
     <div class="two">
       <div><label for="f-event">Event</label><input id="f-event" required placeholder="Kansas State at Colorado" /></div>
-      <div><label for="f-date">Date &amp; time</label><input id="f-date" type="datetime-local" required /></div>
+      <div><label for="f-date">Show date and time (venue's local time)</label><input id="f-date" type="datetime-local" required /><p class="meta" id="f-date-echo" style="margin:4px 0 0"></p></div>
     </div>
     <div class="two">
       <div><label for="f-venue">Venue</label><input id="f-venue" required placeholder="Folsom Field" /></div>
@@ -253,6 +253,35 @@ function syncIlNote() {
 stateSel.addEventListener('change', syncIlNote);
 el('f-face').addEventListener('input', syncIlNote);
 syncIlNote();
+// The date and time a seller types are the venue's local time. Echo
+// the entry back with the venue's timezone named, so there is no
+// doubt about whose 7 PM it is before the listing is created.
+const SELL_STATE_TZ = { AL: 'America/Chicago', AK: 'America/Anchorage', AZ: 'America/Phoenix', AR: 'America/Chicago', CA: 'America/Los_Angeles', CO: 'America/Denver', CT: 'America/New_York', DE: 'America/New_York', DC: 'America/New_York', FL: 'America/New_York', GA: 'America/New_York', HI: 'Pacific/Honolulu', ID: 'America/Boise', IL: 'America/Chicago', IN: 'America/Indiana/Indianapolis', IA: 'America/Chicago', KS: 'America/Chicago', KY: 'America/Kentucky/Louisville', LA: 'America/Chicago', ME: 'America/New_York', MD: 'America/New_York', MA: 'America/New_York', MI: 'America/Detroit', MN: 'America/Chicago', MS: 'America/Chicago', MO: 'America/Chicago', MT: 'America/Denver', NE: 'America/Chicago', NV: 'America/Los_Angeles', NH: 'America/New_York', NJ: 'America/New_York', NM: 'America/Denver', NY: 'America/New_York', NC: 'America/New_York', ND: 'America/Chicago', OH: 'America/New_York', OK: 'America/Chicago', OR: 'America/Los_Angeles', PA: 'America/New_York', RI: 'America/New_York', SC: 'America/New_York', SD: 'America/Chicago', TN: 'America/Chicago', TX: 'America/Chicago', UT: 'America/Denver', VT: 'America/New_York', VA: 'America/New_York', WA: 'America/Los_Angeles', WV: 'America/New_York', WI: 'America/Chicago', WY: 'America/Denver' };
+function wallTimeInstant(tz, y, mo, d, h, mi) {
+  // The UTC instant whose wall-clock reading in tz is the given time.
+  const target = Date.UTC(y, mo - 1, d, h, mi);
+  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  let guess = target;
+  for (let i = 0; i < 2; i++) {
+    const parts = {};
+    for (const p of fmt.formatToParts(new Date(guess))) parts[p.type] = p.value;
+    const asUTC = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour % 24, +parts.minute, +parts.second);
+    guess -= asUTC - target;
+  }
+  return new Date(guess);
+}
+function syncDateEcho() {
+  const out = el('f-date-echo');
+  const v = el('f-date').value;
+  const tz = SELL_STATE_TZ[stateSel.value];
+  const m = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m || !tz) { out.textContent = ''; return; }
+  const inst = wallTimeInstant(tz, +m[1], +m[2], +m[3], +m[4], +m[5]);
+  out.textContent = 'At the venue that is ' + inst.toLocaleString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) + '.';
+}
+el('f-date').addEventListener('change', syncDateEcho);
+stateSel.addEventListener('change', syncDateEcho);
+syncDateEcho();
 const sellForm = el('sell-form');
 const createBtn = sellForm.querySelector('button[type="submit"]');
 // Draft persistence: save entries as the seller types and restore
@@ -285,6 +314,7 @@ function restoreSellDraft() {
   syncAddress();
   syncListingRules();
   syncIlNote();
+  syncDateEcho();
 }
 sellForm.addEventListener('input', () => {
   try { localStorage.setItem(SELL_DRAFT_KEY, serializeSellDraft(collectSellDraft())); } catch { /* best effort */ }
