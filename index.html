@@ -284,7 +284,7 @@
           <div><label for="sellCategory">Category</label><select id="sellCategory" name="category" required><option value="">Choose one</option><option>Sports</option><option>Concerts</option><option>Theater & Arts</option><option>Festivals</option></select></div>
           <div><label for="sellVenue">Venue</label><input id="sellVenue" name="venue" required placeholder="Venue name" /></div>
           <div><label for="sellLocation">City</label><input id="sellLocation" name="city" required placeholder="City, ST" /></div>
-          <div><label for="sellDate">Date & time</label><input id="sellDate" name="event_date_time" type="datetime-local" required /></div>
+          <div><label for="sellDate">Date & time (venue's local time)</label><input id="sellDate" name="event_date_time" type="datetime-local" required /></div>
           <div><label for="sellQty">Number of tickets</label><select id="sellQty" name="ticket_count"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
           <div><label for="sellPrice">Price per ticket</label><input id="sellPrice" name="price_per_ticket" type="number" min="1" required placeholder="$" /></div>
           <div><label for="sellerEmail">Your email</label><input id="sellerEmail" name="seller_email" type="email" autocomplete="email" required placeholder="you@example.com" /></div>
@@ -332,7 +332,7 @@
 <script>
 (function(){
   var listings=[
-    {id:1001,title:'Mannheim Steamroller',category:'Concerts',venue:'Buell Theatre',location:'Denver, CO',date:'Sat, Dec 19 · 2:00 AM',dateGroup:'weekend',price:75,qty:2,seats:'Orchestra C, Row J, Seats 8-9',facePrice:100,real:true,note:'Tickets are held in the seller\'s DCPA Ticket Wallet and delivered by wallet share to the buyer after purchase; the buyer accepts the share in their own DCPA Ticket Wallet account. The seller\'s payout is held until after the performance, because a wallet share can be taken back until the ticket is used. Entry is by mobile ticket in the DCPA Ticket Wallet only.'},
+    {id:1001,title:'Mannheim Steamroller',category:'Concerts',venue:'Buell Theatre',location:'Denver, CO',date:'Fri, Dec 18 · 7:00 PM MST',dateGroup:'weekend',price:75,qty:2,seats:'Orchestra C, Row J, Seats 8-9',facePrice:100,real:true,note:'Tickets are held in the seller\'s DCPA Ticket Wallet and delivered by wallet share to the buyer after purchase; the buyer accepts the share in their own DCPA Ticket Wallet account. The seller\'s payout is held until after the performance, because a wallet share can be taken back until the ticket is used. Entry is by mobile ticket in the DCPA Ticket Wallet only.'},
   ];
   var activeListing=null,faceOnly=false,returnPage='browse',serviceFeeRate=.14;
   function slugCat(c){return c==='Sports'?'sports':c==='Concerts'?'concerts':c==='Festivals'?'festivals':'theater'}
