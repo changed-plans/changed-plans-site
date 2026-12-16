@@ -68,6 +68,7 @@
   <div id="tool-out" style="margin-top:12px"></div>
 </main>
 
+<script src="/app/assets/app.js"></script>
 <script>
 function fmtEventDate(v, state) {
   if (!v) return '';
@@ -82,9 +83,6 @@ function fmtEventDate(v, state) {
   var tz = { CO: 'America/Denver', CA: 'America/Los_Angeles', NY: 'America/New_York', MA: 'America/New_York', IL: 'America/Chicago' }[state];
   try { return tz ? dt.toLocaleString('en-US', { timeZone: tz }) : dt.toLocaleString(); } catch (e) { return dt.toLocaleString(); }
 }
-</script>
-<script src="/app/assets/app.js"></script>
-<script>
 const out = el('desk-out');
 const toolOut = el('tool-out');
 
