@@ -60,6 +60,7 @@
   </div>
 </div>
 
+<script src="/app/assets/app.js"></script>
 <script>
 function fmtEventDate(v, state) {
   if (!v) return '';
@@ -74,9 +75,6 @@ function fmtEventDate(v, state) {
   var tz = { CO: 'America/Denver', CA: 'America/Los_Angeles', NY: 'America/New_York', MA: 'America/New_York', IL: 'America/Chicago' }[state];
   try { return tz ? dt.toLocaleString('en-US', { timeZone: tz }) : dt.toLocaleString(); } catch (e) { return dt.toLocaleString(); }
 }
-</script>
-<script src="/app/assets/app.js"></script>
-<script>
 (async () => {
   const host = el('listings');
   // The haggle start confirmation (2026-12-15): opening a haggle
