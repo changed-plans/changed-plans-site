@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Reviews — Changed Plans</title>
+<link rel="stylesheet" href="/app/assets/app.css" />
+<style>
+  .stars{color:var(--yellow);font-size:1.15rem;letter-spacing:.12em;text-shadow:0 0 1px var(--ink)}
+  .stars .off{color:var(--line);text-shadow:none}
+  .review-card{margin-top:14px}
+  .review-card blockquote{margin:8px 0 0;font-size:1.02rem}
+  .summary{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .summary .big{font-size:2rem;font-weight:700}
+  .star-pick{display:flex;gap:6px}
+  .star-pick button{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:9px;padding:9px 13px;font:inherit;font-weight:700;cursor:pointer}
+  .star-pick button.on{background:var(--yellow);color:#17243a;border-color:var(--yellow)}
+</style>
+</head>
+<body>
+<header class="top"><nav class="nav">
+  <a class="brand" href="/app/index.html">myplanschanged<em>.com</em></a>
+  <a href="/app/index.html">Buy</a>
+  <a href="/app/sell.html">Sell tickets</a>
+  <a class="join-jump" href="#join-card">Sign in or join</a>
+  <span class="nav-more">
+    <a href="/">Home</a>
+    <a href="/#browse">Browse</a>
+    <a href="/#venues">For Venues</a>
+    <a href="/#about">About</a>
+    <a href="/app/order.html">My order</a>
+    <a href="/app/dispute.html">Help / dispute</a>
+    <a href="/app/reviews.html" class="active">Reviews</a>
+    <a href="/app/admin.html">Desk</a>
+    <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
+  </span>
+  <div class="signin-wrap">
+    <form class="signin join-form" id="signin-form">
+      <input id="signin-email" class="join-email" type="email" placeholder="Your email" required />
+      <button class="primary" type="submit">Sign in or join</button>
+    </form>
+    <span class="signin-note">New here? This box creates your free account.</span>
+    <span id="signin-out" class="micro join-out"></span>
+  </div>
+</nav></header>
+
+<main class="wrap">
+  <section class="card join-card" id="join-card">
+    <h2 class="join-title">Sign in or join</h2>
+    <p class="join-body">Enter your email and we will send you a sign-in link. New here? This box creates your free account. We email you a link, and that is the whole sign up. No password, and nothing to remember.</p>
+    <form class="join-form join-card-form">
+      <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
+      <button class="primary join-btn" type="submit">Sign in or join</button>
+    </form>
+    <p class="join-out micro" role="status" aria-live="polite"></p>
+  </section>
+
+  <h1>Reviews</h1>
+  <p class="lead">What fans say after buying or selling through myplanschanged.com. Every review here was written by a real customer and checked by a person on our side before it appeared. Nothing is posted the moment it is written, and nothing here is paid for.</p>
+
+  <div id="reviews-summary"></div>
+  <div id="reviews-list"></div>
+
+  <h2 style="margin-top:38px">Write a review</h2>
+  <p class="lead">Did we help you buy or sell tickets? A few honest words help the next fan decide whether to trust the exchange.</p>
+  <form class="app card" id="review-form">
+    <div class="two">
+      <div><label for="r-name">Your name</label><input id="r-name" required maxlength="80" placeholder="First name and last initial is fine" /></div>
+      <div><label for="r-event">Show or event (optional)</label><input id="r-event" maxlength="120" placeholder="The Book of Mormon" /></div>
+    </div>
+    <div><label>Your rating</label>
+      <div class="star-pick" id="r-stars" role="radiogroup" aria-label="Star rating">
+        <button type="button" data-rating="1">1 star</button>
+        <button type="button" data-rating="2">2 stars</button>
+        <button type="button" data-rating="3">3 stars</button>
+        <button type="button" data-rating="4">4 stars</button>
+        <button type="button" data-rating="5" class="on">5 stars</button>
+      </div>
+    </div>
+    <div><label for="r-role">You were the (optional)</label>
+      <select id="r-role">
+        <option value="">Rather not say</option>
+        <option value="buyer">Buyer</option>
+        <option value="seller">Seller</option>
+      </select>
+    </div>
+    <div><label for="r-body">Your review</label><textarea id="r-body" required maxlength="2000" placeholder="How did it go, from finding the tickets to getting through the door?"></textarea></div>
+    <button class="primary" type="submit">Send my review</button>
+    <div id="review-out"></div>
+  </form>
+</main>
+
+<script src="/app/assets/app.js"></script>
+<script>
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function stars(rating) {
+  let out = '';
+  for (let i = 1; i <= 5; i++) out += i <= rating ? '★' : '<span class="off">★</span>';
+  return `<span class="stars" aria-label="${rating} out of 5 stars">${out}</span>`;
+}
+
+let pickedRating = 5;
+el('r-stars').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-rating]');
+  if (!btn) return;
+  pickedRating = Number(btn.dataset.rating);
+  el('r-stars').querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.rating) === pickedRating));
+});
+
+async function loadReviews() {
+  const summary = el('reviews-summary');
+  const list = el('reviews-list');
+  let data;
+  try {
+    data = await api('/api/reviews');
+  } catch (err) {
+    summary.innerHTML = '';
+    list.innerHTML = '<p class="empty" style="color:var(--muted)">Reviews are not loading right now. The form below still works.</p>';
+    return;
+  }
+  if (!data.count) {
+    summary.innerHTML = '';
+    list.innerHTML = `<div class="card review-card"><p style="margin:0"><strong>No reviews yet.</strong></p><p class="meta">The exchange is new, and the first transactions are just completing. If we helped you buy or sell tickets, yours could be the first review here.</p></div>`;
+    return;
+  }
+  summary.innerHTML = `<div class="card summary"><span class="big">${esc(data.average_rating)} out of 5</span>${stars(Math.round(data.average_rating))}<span class="meta">from ${data.count} review${data.count === 1 ? '' : 's'}</span></div>`;
+  list.innerHTML = data.reviews.map((r) => `
+    <article class="card review-card">
+      ${stars(r.rating)}
+      <blockquote>${esc(r.body)}</blockquote>
+      <p class="meta">${esc(r.author_name)}${r.reviewer_role ? ` · ${r.reviewer_role === 'buyer' ? 'Buyer' : 'Seller'}` : ''}${r.event_name ? ` · ${esc(r.event_name)}` : ''} · ${new Date(r.created_at).toLocaleDateString()}</p>
+    </article>`).join('');
+}
+
+el('review-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = el('review-out');
+  out.textContent = 'Sending…';
+  try {
+    const data = await api('/api/reviews', {
+      method: 'POST',
+      body: JSON.stringify({
+        author_name: el('r-name').value.trim(),
+        rating: pickedRating,
+        body: el('r-body').value,
+        event_name: el('r-event').value.trim() || undefined,
+        reviewer_role: el('r-role').value || undefined,
+      }),
+    });
+    e.target.reset();
+    out.innerHTML = `<p class="ok">${esc(data.message)}</p>`;
+  } catch (err) { showError(out, err); }
+});
+
+loadReviews();
+</script>
+<script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
