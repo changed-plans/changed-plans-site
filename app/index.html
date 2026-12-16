@@ -60,6 +60,21 @@
   </div>
 </div>
 
+<script>
+function fmtEventDate(v, state) {
+  if (!v) return '';
+  var s = String(v);
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m && (!m[4] || (m[4] === '00' && m[5] === '00' && (!m[6] || m[6] === '00') && /(Z|[+-]00:?00)$/.test(s)))) {
+    var d0 = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d0.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  }
+  var dt = new Date(s);
+  if (isNaN(dt)) return s;
+  var tz = { CO: 'America/Denver', CA: 'America/Los_Angeles', NY: 'America/New_York', MA: 'America/New_York', IL: 'America/Chicago' }[state];
+  try { return tz ? dt.toLocaleString('en-US', { timeZone: tz }) : dt.toLocaleString(); } catch (e) { return dt.toLocaleString(); }
+}
+</script>
 <script src="/app/assets/app.js"></script>
 <script>
 (async () => {
@@ -121,7 +136,7 @@
       <article class="card listing">
         <p class="micro">${l.category.toUpperCase()} · ${l.location}</p>
         <h3>${l.event_name}</h3>
-        <p class="meta">${new Date(l.event_date).toLocaleString()} · ${l.venue}</p>
+        <p class="meta">${fmtEventDate(l.event_date, l.event_state)} · ${l.venue}</p>
         <p class="meta">${l.seats} · ${l.qty} ticket(s)</p>
         <div class="restrictions"><strong>Good to know before you buy:</strong> ${l.restrictions}</div>
         ${l.obstructed_view_disclosure ? `<div class="restrictions">${l.obstructed_view_disclosure}</div>` : ''}
