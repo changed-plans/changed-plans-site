@@ -51,6 +51,21 @@
   <div id="order-out" style="margin-top:18px"></div>
 </main>
 
+<script>
+function fmtEventDate(v, state) {
+  if (!v) return '';
+  var s = String(v);
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m && (!m[4] || (m[4] === '00' && m[5] === '00' && (!m[6] || m[6] === '00') && /(Z|[+-]00:?00)$/.test(s)))) {
+    var d0 = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d0.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  }
+  var dt = new Date(s);
+  if (isNaN(dt)) return s;
+  var tz = { CO: 'America/Denver', CA: 'America/Los_Angeles', NY: 'America/New_York', MA: 'America/New_York', IL: 'America/Chicago' }[state];
+  try { return tz ? dt.toLocaleString('en-US', { timeZone: tz }) : dt.toLocaleString(); } catch (e) { return dt.toLocaleString(); }
+}
+</script>
 <script src="/app/assets/app.js"></script>
 <script>
 if (qs('id')) el('oid').value = qs('id');
@@ -63,7 +78,7 @@ async function lookup(id) {
       <section class="card">
         <p class="micro">ORDER <code>${order.id}</code></p>
         <h3 style="margin:4px 0">${listing.event_name}</h3>
-        <p class="meta">${new Date(listing.event_date).toLocaleString()} · ${listing.venue} · ${listing.seats}</p>
+        <p class="meta">${fmtEventDate(listing.event_date, listing.event_state)} · ${listing.venue} · ${listing.seats}</p>
         <div class="notice"><strong>Status: ${order.status.replace(/_/g, ' ')}</strong><br/>${order.status_explainer}</div>
         <div class="qty-row"><span>${order.qty} ticket(s)</span><span>${order.price_total}</span></div>
         <div class="fee-row"><span>Face value total</span><span>${order.face_total}</span></div>
