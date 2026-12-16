@@ -31,6 +31,7 @@ const { ok, badRequest, forbidden, notFound, parseBody, serverError } = require(
 const { transitionOrder, transitionListing } = require('./_lib/state');
 const { isDirectedShare, payoutReleaseAt } = require('./_lib/state-rules');
 const auth = require('./_lib/auth');
+const mailer = require('./_lib/mailer');
 
 const INBOUND_FLOW = { mark_received: ['requested', 'received'], verify: ['received', 'verified'] };
 const OUTBOUND_FLOW = { mark_sent: ['queued', 'sent'], confirm: ['sent', 'confirmed'] };
@@ -146,6 +147,28 @@ exports.handler = async (event) => {
       result.payout_id = payoutId;
       result.payout_cents = payoutCents;
       result.payout_hold_until = holdUntil;
+
+      // Buyer thank-you (2026-12-16): delivery is confirmed, so the
+      // buyer's side of the transaction is complete. This is the
+      // site's post-transaction thank-you to the buyer, and it carries
+      // the review ask. A failed email never fails the confirmation:
+      // the mailer never throws, and the send is logged either way,
+      // the barter notify pattern.
+      try {
+        const buyer = await db.get('SELECT email FROM users WHERE id = ?', order.buyer_id);
+        if (buyer && buyer.email) {
+          const r = await mailer.sendMail({
+            to: buyer.email,
+            subject: `Thank you. Your ${listing.event_name} tickets are delivered`,
+            text:
+              `Thank you for buying through myplanschanged.com. Your tickets for ${listing.event_name} are confirmed delivered, and your order is complete.\n\n` +
+              'If we did right by you, would you write a short review? It takes a minute, and a few honest words from a real buyer help the next fan trust the exchange.\n\n' +
+              'Write a review: https://myplanschanged.com/app/reviews.html\n\n' +
+              'Face value or less, never above.',
+          });
+          console.log(`[thankyou] buyer -> ${buyer.email}: ${JSON.stringify(r)}`);
+        }
+      } catch (mailErr) { console.error('[thankyou] buyer send failed:', mailErr); }
     }
 
     return ok(result);
