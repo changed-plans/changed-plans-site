@@ -49,6 +49,7 @@
 const db = require('./db');
 const { formatCents, feeSplitForListing, minPriceForNetCents } = require('./money');
 const { PERFORMANCE_END_HOURS_AFTER_EVENT_START, priceCeilingCents } = require('./state-rules');
+const { eventEndAnchorMs } = require('./event-time');
 
 /**
  * The moment this listing's performance is over, in epoch ms: the
@@ -60,7 +61,7 @@ const { PERFORMANCE_END_HOURS_AFTER_EVENT_START, priceCeilingCents } = require('
  * and a drop still never crosses the applicable floor.
  */
 function performanceEndMs(listing) {
-  const eventMs = Date.parse(listing.event_date);
+  const eventMs = eventEndAnchorMs(listing);
   if (!Number.isFinite(eventMs)) return NaN;
   return eventMs + PERFORMANCE_END_HOURS_AFTER_EVENT_START * 3600 * 1000;
 }
@@ -78,7 +79,7 @@ const LADDER = [
  *  2026-12-09 ruling, closes at performance end rather than at the
  *  start, so the endgame floor governs the into-the-show drops too. */
 function inEndgameWindow(listing, nowMs) {
-  const eventMs = Date.parse(listing.event_date);
+  const eventMs = eventEndAnchorMs(listing);
   if (!Number.isFinite(eventMs)) return false;
   const windowMs = (listing.endgame_window_hours || 12) * 3600 * 1000;
   return nowMs >= eventMs - windowMs && nowMs < performanceEndMs(listing);
@@ -111,7 +112,7 @@ function applicableFloor(listing, nowMs) {
 function computeTargetPrice(listing, nowMs = Date.now()) {
   if (!listing.price_drops_enabled) return null;
   if (listing.pocket_floor_cents == null) return null;
-  const eventMs = Date.parse(listing.event_date);
+  const eventMs = eventEndAnchorMs(listing);
   if (!Number.isFinite(eventMs) || nowMs >= performanceEndMs(listing)) return null;
 
   const anchor = listing.initial_price_cents != null ? listing.initial_price_cents : listing.price_cents;
