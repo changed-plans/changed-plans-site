@@ -102,6 +102,7 @@
  * value itself. Both modes live in the IL entry below.
  */
 const { quoteOrder, feeSplitForListing, TOTAL_FEE_BPS } = require('./money');
+const { eventStartMs, eventEndAnchorMs } = require('./event-time');
 
 const US_STATES = [
   'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA', 'HI',
@@ -1130,7 +1131,7 @@ function directedShareConfig(listing) {
 function salesClosed(listing, nowMs = Date.now()) {
   const cfg = directedShareConfig(listing);
   if (!cfg) return false;
-  const eventMs = Date.parse(listing.event_date);
+  const eventMs = eventEndAnchorMs(listing);
   if (!Number.isFinite(eventMs)) return false;
   return nowMs >= eventMs + cfg.salesCloseHoursAfterEventStart * 3600 * 1000;
 }
@@ -1144,7 +1145,7 @@ function salesClosed(listing, nowMs = Date.now()) {
 function performanceStarted(listing, nowMs = Date.now()) {
   const cfg = directedShareConfig(listing);
   if (!cfg) return false;
-  const eventMs = Date.parse(listing.event_date);
+  const eventMs = eventStartMs(listing);
   if (!Number.isFinite(eventMs)) return false;
   return nowMs >= eventMs;
 }
@@ -1157,7 +1158,7 @@ function performanceStarted(listing, nowMs = Date.now()) {
 function payoutReleaseAt(listing) {
   const cfg = directedShareConfig(listing);
   if (!cfg) return null;
-  const eventMs = Date.parse(listing.event_date);
+  const eventMs = eventEndAnchorMs(listing);
   if (!Number.isFinite(eventMs)) return null;
   return new Date(eventMs + cfg.payoutReleaseHoursAfterEventStart * 3600 * 1000).toISOString();
 }
