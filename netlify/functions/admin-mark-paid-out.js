@@ -16,6 +16,7 @@ const db = require('./_lib/db');
 const { ok, badRequest, forbidden, notFound, conflict, parseBody, serverError } = require('./_lib/http');
 const { transitionOrder, transitionListing } = require('./_lib/state');
 const auth = require('./_lib/auth');
+const mailer = require('./_lib/mailer');
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return badRequest('POST only.');
@@ -53,6 +54,30 @@ exports.handler = async (event) => {
     await transitionOrder(order.id, 'paid_out', actor, `Seller paid manually (ref ${b.external_ref})`);
     await transitionListing(order.listing_id, 'closed', actor, 'Order complete');
     await db.run('UPDATE users SET first_transaction_completed = 1 WHERE id = ?', order.buyer_id);
+
+    // Seller thank-you (2026-12-16): the payout is recorded, so the
+    // seller's side of the transaction is complete. This is the
+    // site's post-transaction thank-you to the seller, and it carries
+    // the review ask. A failed email never fails the payout record:
+    // the mailer never throws, and the send is logged either way,
+    // the barter notify pattern.
+    try {
+      const seller = await db.get('SELECT email FROM users WHERE id = ?', order.seller_id);
+      const listing = await db.get('SELECT event_name FROM listings WHERE id = ?', order.listing_id);
+      if (seller && seller.email && listing) {
+        const r = await mailer.sendMail({
+          to: seller.email,
+          subject: `Thank you. Your ${listing.event_name} payout is recorded`,
+          text:
+            `Thank you for selling through myplanschanged.com. Your payout for ${listing.event_name} has been recorded (reference ${b.external_ref}), and your order is complete.\n\n` +
+            'If we did right by you, would you write a short review? It takes a minute, and a few honest words from a real seller help the next fan trust the exchange.\n\n' +
+            'Write a review: https://myplanschanged.com/app/reviews.html\n\n' +
+            'Face value or less, never above.',
+        });
+        console.log(`[thankyou] seller -> ${seller.email}: ${JSON.stringify(r)}`);
+      }
+    } catch (mailErr) { console.error('[thankyou] seller send failed:', mailErr); }
+
     return ok({ order_id: order.id, status: 'paid_out', payout_id: payout.id, external_ref: b.external_ref });
   } catch (err) { return serverError(err); }
 };
