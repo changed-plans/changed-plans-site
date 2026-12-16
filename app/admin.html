@@ -62,6 +62,7 @@
   <p class="lead">Every queue here is work a named human owes: verify the tickets we hold, move tickets to buyers, pay sellers only after delivery checks out, and answer disputes inside two business days. That's the Changed Plans Code, run as a desk.</p>
   <div id="who" class="notice">Checking your sign-in…</div>
   <div id="desk-out"></div>
+  <div id="reviews-out"></div>
 
   <div class="tools">
     <button class="primary secondary" id="btn-sweep" type="button">Release expired reservations</button>
@@ -310,7 +311,75 @@ async function load() {
       <h3 style="margin:16px 0 6px">Recoveries owed by sellers</h3>
       ${table(['Order', 'Amount due', 'Note'], recoveryRows)}
     </section>`;
+  renderReviews();
 }
+
+// Reviews moderation (2026-12-16): the public Reviews page shows
+// approved reviews only. New reviews land as pending and wait here.
+// Hide pulls a live review down at once; the row is kept, so it can
+// be approved again. Every action is recorded under the admin's name.
+const reviewById = {};
+async function renderReviews() {
+  const box = el('reviews-out');
+  let data;
+  try {
+    data = await api('/api/admin/reviews');
+  } catch { box.innerHTML = ''; return; }
+  const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  const row = (r) => {
+    reviewById[r.id] = r;
+    return `<tr>
+      <td><strong>${esc(r.author_name)}</strong> <span class="meta">${r.reviewer_role ? esc(r.reviewer_role) + ' · ' : ''}${r.event_name ? esc(r.event_name) + ' · ' : ''}${new Date(r.created_at).toLocaleDateString()}</span><br/>${esc(r.body)}${r.moderated_by ? `<br/><span class="meta">last moderated by ${esc(r.moderated_by)}</span>` : ''}</td>
+      <td>${stars(r.rating)}</td>
+      <td><div class="desk-actions">
+        ${r.status !== 'approved' ? `<button class="primary small" onclick="reviewApprove('${r.id}')">Approve</button>` : ''}
+        ${r.status !== 'hidden' ? `<button class="primary small secondary" onclick="reviewHide('${r.id}')">Hide</button>` : ''}
+        <button class="primary small secondary" onclick="reviewEdit('${r.id}')">Edit</button>
+        <button class="primary small secondary" onclick="reviewDelete('${r.id}')">Delete</button>
+      </div></td></tr>`;
+  };
+  const g = data.reviews;
+  box.innerHTML = `
+    <section class="desk-section"><h2>6 · Reviews</h2>
+      <p class="meta">The public Reviews page shows approved reviews only. A new review waits as pending until it is approved here, so nothing from a random passerby ever appears on its own. Hide pulls a live review down at once. Edits and every other action are recorded under your name.</p>
+      <h3 style="margin:16px 0 6px">Pending (${g.pending.length})</h3>
+      ${table(['Review', 'Rating', 'Action'], g.pending.map(row))}
+      <h3 style="margin:16px 0 6px">Approved, live now (${g.approved.length})</h3>
+      ${table(['Review', 'Rating', 'Action'], g.approved.map(row))}
+      <h3 style="margin:16px 0 6px">Hidden (${g.hidden.length})</h3>
+      ${table(['Review', 'Rating', 'Action'], g.hidden.map(row))}
+    </section>`;
+}
+async function reviewModerate(body, okMsg) {
+  try {
+    await post('/api/admin/reviews', body);
+    toolOut.innerHTML = `<p class="ok">${okMsg}</p>`;
+    await renderReviews();
+  } catch (err) { showError(toolOut, err); }
+}
+window.reviewApprove = (id) => reviewModerate({ review_id: id, action: 'approve' }, 'Review approved. It is live on the Reviews page.');
+window.reviewHide = (id) => reviewModerate({ review_id: id, action: 'hide' }, 'Review hidden. It no longer appears on the Reviews page.');
+window.reviewDelete = async (id) => {
+  if (!confirm('Delete this review permanently?\n\nHiding only pulls it down and keeps the row. Delete removes it for good.')) return;
+  await reviewModerate({ review_id: id, action: 'delete' }, 'Review deleted.');
+};
+window.reviewEdit = async (id) => {
+  const r = reviewById[id];
+  if (!r) return;
+  const name = prompt('Author name:', r.author_name);
+  if (name === null) return;
+  const rating = prompt('Rating (1 to 5):', String(r.rating));
+  if (rating === null) return;
+  const body = prompt('Review text:', r.body);
+  if (body === null) return;
+  const eventName = prompt('Show or event (leave empty for none):', r.event_name || '');
+  if (eventName === null) return;
+  await reviewModerate({
+    review_id: id, action: 'edit',
+    author_name: name, rating: Number(rating), body,
+    event_name: eventName.trim() ? eventName : '',
+  }, 'Review edited.');
+};
 
 window.issueStatutoryRefund = async function () {
   const out = el('rf-out');
