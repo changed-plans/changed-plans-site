@@ -333,7 +333,7 @@ sellForm.addEventListener('submit', async (e) => {
       method: 'POST',
       body: JSON.stringify({
         event_name: el('f-event').value,
-        event_date: new Date(el('f-date').value).toISOString(),
+        event_date: el('f-date').value,
         venue: el('f-venue').value,
         location: el('f-location').value,
         event_state: el('f-state').value || undefined,
