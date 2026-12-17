@@ -45,6 +45,16 @@
   .err{color:var(--red-dark);font-weight:700}
   footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:.86rem;margin-top:20px}
   footer a{font-weight:700;color:var(--ink);text-decoration:none}
+
+  .hero-join{background:#17243a;color:#fffaf2;padding:20px;border-radius:15px;box-shadow:var(--shadow);margin:0 0 20px;max-width:600px}
+  .hero-join-note{margin:0 0 12px;font-weight:600}
+  .hero-join-form{display:grid;grid-template-columns:1fr auto;gap:8px}
+  .hero-join-form input{border:0;background:#ffffff;color:#17243a;min-width:0;padding:12px 14px;border-radius:10px;outline:none}
+  .hero-join .join-out{display:block;margin-top:10px;color:#f5cb5c}
+  .hero-join .join-out:empty{margin-top:0}
+  .join-btn{background:#f5cb5c;color:#17243a;border:0;font-weight:700;padding:12px 18px;border-radius:10px;cursor:pointer;white-space:nowrap}
+  .hero-join input,.hero-join button{font:inherit}
+  @media(max-width:560px){.hero-join-form{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -60,6 +70,14 @@
     <p class="micro">San Francisco, California · the Orpheum Theatre</p>
     <h1>Hadestown at <em>face value</em> or less.</h1>
     <p class="lead">Hadestown plays the Orpheum Theatre for six performances only, January 7 to 10, 2027. Box office face prices run $64.35 to $216.45 a ticket. When we checked on December 2, the cheapest resale ask was $210 for the January 9 evening performance, above all but the top box office tiers, while the box office still sells seats from $64.35.</p>
+    <div class="hero-join" id="hero-join">
+      <p class="hero-join-note">New here? This creates your free account. We email you a link. No password.</p>
+      <form class="join-form hero-join-form">
+        <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
+        <button class="join-btn" type="submit">Sign in or join</button>
+      </form>
+      <span class="join-out micro" role="status" aria-live="polite"></span>
+    </div>
     <div class="cta-row">
       <a class="primary" href="/app/sell.html?utm_source=showpage&amp;utm_medium=onsite&amp;utm_campaign=hadestown&amp;utm_content=list-cta">List seats you cannot use</a>
       <a class="secondary" href="/app/index.html?utm_source=showpage&amp;utm_medium=onsite&amp;utm_campaign=hadestown&amp;utm_content=buy-cta">See what is listed</a>
@@ -199,6 +217,37 @@
     } catch (err) {
       out.innerHTML = '<span class="err">' + err.message + '</span>';
     }
+  });
+})();
+</script>
+<script>
+(function () {
+  // The shared sign in or join component: every .join-form on this
+  // page posts to /api/auth/request-link, which creates the account
+  // for a new visitor and signs in a returning one.
+  document.querySelectorAll('form.join-form').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var out = form.parentElement.querySelector('.join-out');
+      var email = form.querySelector('.join-email').value;
+      if (out) out.textContent = 'Sending your link...';
+      fetch('/api/auth/request-link', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: email }),
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (!r.ok) throw new Error(d.error || 'Request failed');
+          return d;
+        });
+      }).then(function (d) {
+        if (out) out.innerHTML = d.dev_link
+          ? 'Local dev link (in production this is emailed): <a href="' + d.dev_link + '">sign in</a>'
+          : 'Check your email for a sign-in link.';
+      }).catch(function (err) {
+        if (out) out.textContent = err.message;
+      });
+    });
   });
 })();
 </script>
