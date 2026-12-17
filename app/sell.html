@@ -131,6 +131,10 @@
         <option value="transfer_in">Transfer the tickets to the exchange first (standard: Ticketmaster and similar)</option>
         <option value="dcpa_ticket_wallet">DCPA Ticket Wallet, Colorado (directed share: the wallet only shares, it does not transfer)</option>
       </select>
+      <div id="ticket-email-field">
+        <label for="f-ticket-email">Email of your Ticket Account</label>
+        <input id="f-ticket-email" type="email" placeholder="you@example.com" required />
+      </div>
       <div id="wallet-fields" hidden>
         <p class="meta">A DCPA Ticket Wallet ticket cannot be transferred to us, and a share can be taken back until the ticket is used. So this listing works differently: you keep the tickets in your wallet. When a buyer purchases, we direct you to share them to that named buyer in the wallet. The buyer's acceptance is the delivery verification, and your payout is released after the performance. Read the seats off your wallet event screen when you fill in the seats above, and list only tickets on a fully paid order: will call tickets never appear in the wallet and cannot be listed here.</p>
         <div>
@@ -191,7 +195,10 @@ for (const st of US_STATES) {
 }
 const deliverySel = el('f-delivery');
 function syncDelivery() {
-  el('wallet-fields').hidden = deliverySel.value !== 'dcpa_ticket_wallet';
+  const isDcpa = deliverySel.value === 'dcpa_ticket_wallet';
+  el('wallet-fields').hidden = !isDcpa;
+  el('ticket-email-field').hidden = isDcpa;
+  el('f-ticket-email').required = !isDcpa;
 }
 deliverySel.addEventListener('change', syncDelivery);
 syncDelivery();
@@ -388,7 +395,7 @@ sellForm.addEventListener('submit', async (e) => {
         endgame_authorized: el('f-endgame-auth').checked,
         delivery_method: deliverySel.value === 'dcpa_ticket_wallet' ? 'directed_share' : 'transfer_in',
         wallet_delivery: deliverySel.value === 'dcpa_ticket_wallet' ? 'dcpa_ticket_wallet' : undefined,
-        wallet_account_email: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-wallet-email').value : undefined,
+        wallet_account_email: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-wallet-email').value : el('f-ticket-email').value,
         payout_hold_ack: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-payout-ack').checked : undefined,
         utm: mpcUtm(),
       }),
