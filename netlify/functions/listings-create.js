@@ -290,6 +290,16 @@ exports.handler = async (event) => {
     }
     deliveryMethod = 'directed_share';
     walletName = rules.directedShare.walletName;
+  } else if (b.wallet_account_email != null && String(b.wallet_account_email).trim() !== '') {
+    // Standard (transfer in) listings: the Sell form asks for the email
+    // on the ticket account that holds the tickets, so the desk can
+    // match the incoming transfer to this listing. Stored in the same
+    // column the directed share flow uses. Optional at the API so older
+    // clients keep working; the form requires it.
+    walletAccountEmail = String(b.wallet_account_email).trim().toLowerCase();
+    if (!EMAIL_RE.test(walletAccountEmail)) {
+      return badRequest('That ticket account email does not look like an email address. Check it and try again.');
+    }
   }
   const utm = utmFields(b);
 
