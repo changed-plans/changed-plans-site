@@ -8,7 +8,8 @@
  *         allow_price_drops?,
  *         delivery_method?, wallet_delivery?, wallet_account_email?,
  *         payout_hold_ack?, seller_postal_address?, hear_about?, utm?,
- *         ticket_free_or_comp?, obstructed_view? }   (prices as dollar strings)
+ *         ticket_free_or_comp?, obstructed_view?,
+ *         phone?, sms_opt_in? }   (prices as dollar strings)
  *
  * delivery_method 'directed_share' (or wallet_delivery
  * 'dcpa_ticket_wallet') selects the Colorado wallet flow described
@@ -63,6 +64,29 @@ exports.handler = async (event) => {
   if (!seller) return unauthorized('Sign in to list tickets.');
   const b = parseBody(event);
   if (!b) return badRequest('Invalid JSON.');
+
+  // --- Text alert number (opt-in capture, 2026-12-17) ----------------
+  // Optional. The seller's mobile number is stored on their account
+  // ONLY when sms_opt_in is true in the same request, with the
+  // consent timestamp written in the same update, so the record can
+  // never hold a number without the consent that admitted it.
+  // A number offered without the opt-in is refused outright rather
+  // than stored silently; a listing never waits on this field.
+  // NOTE: this captures consent only. No SMS is sent from anywhere
+  // yet; the sending layer ships separately once the Twilio A2P
+  // campaign clears.
+  if (b.phone != null && String(b.phone).trim() !== '') {
+    if (b.sms_opt_in !== true) {
+      return badRequest('Text alerts need your OK first: tick the box that says you agree to receive them, or leave the phone number out.');
+    }
+    const digits = String(b.phone).replace(/\D/g, '');
+    const national = (digits.length === 11 && digits.startsWith('1')) ? digits.slice(1) : digits;
+    if (national.length !== 10) {
+      return badRequest('That phone number does not look right. Use a 10-digit US mobile number.');
+    }
+    await db.run('UPDATE users SET phone = ?, sms_consent_at = ?, sms_opt_out_at = NULL WHERE id = ?',
+      `+1${national}`, db.now(), seller.id);
+  }
 
   const required = ['event_name', 'event_date', 'venue', 'location', 'seats', 'restrictions'];
   for (const f of required) {
