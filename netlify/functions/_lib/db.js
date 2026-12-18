@@ -388,6 +388,13 @@ const DDL = `
   -- price alone. Rows written before this build carry NULL and
   -- read through the split (feeBearerForListing).
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS fee_bearer TEXT;
+  -- Pricing guidance choice (2026-12-18, Phase 1): which basis the
+  -- seller picked on the Sell form's illustrative calculator,
+  -- 'face', 'parity' (face / 1.14), or 'own_price' (their own price
+  -- under face), stored on the listing so the desk can see the
+  -- basis the price was set on. NULL on rows written before this
+  -- build. Kept in step with _lib/db-pg.js.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS pricing_choice TEXT;
   -- Reviews (2026-12-16): public reviews of the exchange, written on
   -- the Reviews page by anyone we helped with tickets (the thank-you
   -- emails ask for one). A review is born 'pending' and is never
