@@ -139,7 +139,7 @@ const SELL_DRAFT_FIELDS = [
   'f-pocket', 'f-endgame',
 ];
 const SELL_DRAFT_BOOLS = ['f-drops', 'f-payout-ack', 'f-endgame-auth'];
-const SELL_DRAFT_CHOICES = ['fee-split'];
+const SELL_DRAFT_CHOICES = ['fee-split', 'pricing_choice'];
 
 function serializeSellDraft(values) {
   const out = {};
