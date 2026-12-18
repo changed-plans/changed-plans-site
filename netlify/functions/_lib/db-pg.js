@@ -276,6 +276,11 @@ const DDL = `
   -- the Illinois price ceiling in _lib/state-rules.js. Kept in
   -- step with _lib/db.js, where the dated block sits.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS fee_bearer TEXT;
+  -- Pricing guidance choice (2026-12-18, Phase 1): 'face',
+  -- 'parity', or 'own_price', the basis the seller picked on the
+  -- Sell form's illustrative calculator, stored on the listing.
+  -- Kept in step with _lib/db.js, where the dated block sits.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS pricing_choice TEXT;
   -- Reviews (2026-12-16): public reviews of the exchange. A review
   -- is born 'pending' and is never public until the desk approves
   -- it. The desk can hide, edit, or delete any review.
