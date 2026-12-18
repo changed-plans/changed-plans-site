@@ -408,6 +408,15 @@ const DDL = `
     updated_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_reviews_status ON reviews (status, created_at);
+  -- Text alert opt-in capture (2026-12-17): a seller's mobile
+  -- number, collected on the Sell form, is stored ONLY with a
+  -- consent timestamp beside it (the seller ticked the opt-in and
+  -- left the number in the same step), and an opt-out timestamp,
+  -- once set, wins over both. Capture only: no SMS sends yet.
+  -- Kept in step with _lib/db-pg.js.
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS sms_consent_at TEXT;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS sms_opt_out_at TEXT;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
