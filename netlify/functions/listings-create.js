@@ -9,7 +9,7 @@
  *         delivery_method?, wallet_delivery?, wallet_account_email?,
  *         payout_hold_ack?, seller_postal_address?, hear_about?, utm?,
  *         ticket_free_or_comp?, obstructed_view?,
- *         phone?, sms_opt_in? }   (prices as dollar strings)
+ *         phone?, sms_opt_in?, pricing_choice? }   (prices as dollar strings)
  *
  * delivery_method 'directed_share' (or wallet_delivery
  * 'dcpa_ticket_wallet') selects the Colorado wallet flow described
@@ -285,6 +285,23 @@ exports.handler = async (event) => {
     sourceChannel = String(b.hear_about).trim().replace(/\s+/g, ' ').slice(0, 120) || null;
   }
 
+  // --- Pricing guidance choice (2026-12-18, Phase 1) ---------------
+  // The Sell form's illustrative calculator records which pricing
+  // basis the seller picked: 'face' (list at face value), 'parity'
+  // (list at face / 1.14, so the buyer's total under the standard
+  // buyer-paid fee matches the face value), or 'own_price' (the
+  // seller's own price under face). Stored on the listing so the
+  // desk can see the basis the price was set on. Optional at the
+  // API so older clients keep working; an unknown value is refused
+  // rather than silently dropped, the partner-group pattern.
+  let pricingChoice = null;
+  if (b.pricing_choice != null && String(b.pricing_choice).trim() !== '') {
+    pricingChoice = String(b.pricing_choice).trim();
+    if (!['face', 'parity', 'own_price'].includes(pricingChoice)) {
+      return badRequest('pricing_choice must be one of face, parity, own_price.');
+    }
+  }
+
   // --- Delivery method -------------------------------------------------
   // Standard listings transfer the ticket IN to the exchange before they
   // can be sold (Code #4). Colorado wallet venues (the DCPA Ticket
@@ -332,15 +349,15 @@ exports.handler = async (event) => {
     const ts = db.now();
     await db.run(
       `INSERT INTO listings (id, seller_id, event_name, event_date, venue, location, category,
-         seats, qty, face_price_cents, price_cents, restrictions, status, transfer_status,
+         seats, qty, face_price_cents, price_cents, pricing_choice, restrictions, status, transfer_status,
          initial_price_cents, pocket_floor_cents, endgame_floor_cents, endgame_authorized,
          price_drops_enabled, event_state, delivery_method, wallet_name, wallet_account_email,
          seller_postal_address, source_channel, obstructed_view,
          fee_split_key, fee_buyer_bps, fee_seller_bps, fee_bearer, partner_group,
          utm_source, utm_medium, utm_campaign, utm_content, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       id, seller.id, b.event_name.trim(), b.event_date, b.venue.trim(), b.location.trim(),
-      (b.category || 'Concerts').trim(), b.seats.trim(), qty, faceCents, priceCents,
+      (b.category || 'Concerts').trim(), b.seats.trim(), qty, faceCents, priceCents, pricingChoice,
       b.restrictions.trim(), 'draft', 'not_transferred',
       priceCents, pocketFloorCents, endgameFloorCents, endgameAuthorized ? 1 : 0,
       dropsEnabled ? 1 : 0, eventState, deliveryMethod, walletName, walletAccountEmail,
@@ -374,6 +391,7 @@ exports.handler = async (event) => {
         pocket_floor: pocketFloorCents === null ? null : formatCents(pocketFloorCents),
         endgame_floor: endgameFloorCents === null ? null : formatCents(endgameFloorCents),
         endgame_authorized: endgameAuthorized,
+        pricing_choice: pricingChoice,
       },
       delivery_method: deliveryMethod,
       wallet_name: walletName,
