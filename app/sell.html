@@ -71,6 +71,24 @@
       <div><label for="f-price">Your starting price per ticket ($, face or less)</label><input id="f-price" required placeholder="355.00" /></div>
     </div>
     <p class="meta" id="il-note" hidden style="margin:0"></p>
+    <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
+      <legend style="font-weight:700;font-size:.9rem;padding:0 6px">Pricing guidance (illustrative)</legend>
+      <p class="meta" style="margin-top:0">Face value is the cap, but face value is not always the price a ticket sells at. If the house still has comparable seats for sale, a buyer compares totals: a ticket listed at face value costs the buyer more than buying from the house, because the buyer fee sits on top of the price. The illustrative calculator below works from the face value you typed above. It assumes comparable seats, the standard 14% buyer-paid fee, and no additional taxes or charges. It is illustrative math on your own numbers, not a live comparison with the house's seats. If you split the fee or cover it under Who pays the fee, below, the buyer's total will be lower than the figure shown here.</p>
+      <p style="margin:8px 0;font-size:.95rem">At face value, a buyer's total would be <strong id="pg-buyer-total">enter a face value above</strong>. The parity price is <strong id="pg-parity">enter a face value above</strong>: at that price, the buyer's total matches the face value, so your seats compete with the house's own seats on equal terms.</p>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:.92rem;margin-top:10px">
+        <input type="radio" name="pricing_choice" value="face" checked style="width:auto;margin-top:3px" />
+        <span>List at face value<br /><span class="meta" style="font-weight:400">Your starting price stays at face value. This fits a sold out show, or seats clearly better than the seats the house still has.</span></span>
+      </label>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:.92rem;margin-top:10px">
+        <input type="radio" name="pricing_choice" value="parity" style="width:auto;margin-top:3px" />
+        <span>List at the parity price (<span id="pg-parity-amount">enter a face value above</span>)<br /><span class="meta" style="font-weight:400">Choosing this fills your starting price above with the parity price. Nothing is changed unless you choose it.</span></span>
+      </label>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:.92rem;margin-top:10px">
+        <input type="radio" name="pricing_choice" value="own_price" style="width:auto;margin-top:3px" />
+        <span>List at my own price under face<br /><span class="meta" style="font-weight:400">Your starting price stays exactly as you typed it. Pick this when you want a price of your own below face value.</span></span>
+      </label>
+      <p class="meta" style="margin-bottom:0">The choice is yours and it is recorded with your listing, so the desk can see which basis you picked. The calculator never changes a price on its own.</p>
+    </fieldset>
     <div class="two">
       <div>
         <label for="f-category">Category</label>
@@ -270,6 +288,58 @@ function syncIlNote() {
 stateSel.addEventListener('change', syncIlNote);
 el('f-face').addEventListener('input', syncIlNote);
 syncIlNote();
+// Pricing guidance calculator (2026-12-18, Phase 1): illustrative
+// math on the seller's own face value only. It assumes comparable
+// seats, the standard 14% buyer-paid fee, and no additional taxes
+// or charges, and it never claims a live comparison with the
+// house's inventory. Buyer total at face is face x 1.14; the
+// parity price is face / 1.14, the list price at which the
+// buyer's total equals the face value. Nothing changes a price
+// unless the seller picks the parity choice; picking it fills
+// the starting price with the parity figure, and typing a
+// different starting price afterwards moves the choice to
+// "my own price under face", so the submitted pricing_choice
+// always matches the price on the form.
+function pgParityCents(faceCents) {
+  if (faceCents === null || faceCents <= 0) return null;
+  return Math.round((faceCents * 100) / 114);
+}
+function pgBuyerTotalCents(faceCents) {
+  if (faceCents === null || faceCents <= 0) return null;
+  return Math.round((faceCents * 114) / 100);
+}
+function pgChoice() {
+  return (document.querySelector('input[name="pricing_choice"]:checked') || {}).value || 'face';
+}
+let pgFillingPrice = false;
+function syncPricingGuide() {
+  const faceCents = ilParseCents(el('f-face').value);
+  const parity = pgParityCents(faceCents);
+  const total = pgBuyerTotalCents(faceCents);
+  el('pg-buyer-total').textContent = total !== null ? ilMoney(total) : 'enter a face value above';
+  el('pg-parity').textContent = parity !== null ? ilMoney(parity) : 'enter a face value above';
+  el('pg-parity-amount').textContent = parity !== null ? ilMoney(parity) : 'enter a face value above';
+  if (parity !== null && pgChoice() === 'parity') {
+    pgFillingPrice = true;
+    el('f-price').value = (parity / 100).toFixed(2);
+    pgFillingPrice = false;
+  }
+}
+el('f-face').addEventListener('input', syncPricingGuide);
+document.querySelectorAll('input[name="pricing_choice"]').forEach((r) => {
+  r.addEventListener('change', syncPricingGuide);
+});
+el('f-price').addEventListener('input', () => {
+  if (pgFillingPrice) return;
+  if (pgChoice() === 'parity') {
+    const parity = pgParityCents(ilParseCents(el('f-face').value));
+    if (parity === null || ilParseCents(el('f-price').value) !== parity) {
+      const own = document.querySelector('input[name="pricing_choice"][value="own_price"]');
+      if (own) own.checked = true;
+    }
+  }
+});
+syncPricingGuide();
 // The date and time a seller types are the venue's local time. Echo
 // the entry back with the venue's timezone named, so there is no
 // doubt about whose 7 PM it is before the listing is created.
@@ -311,6 +381,8 @@ function collectSellDraft() {
   for (const f of SELL_DRAFT_BOOLS) { const n = el(f); if (n) values[f] = n.checked; }
   const radio = document.querySelector('input[name="fee-split"]:checked');
   if (radio) values['fee-split'] = radio.value;
+  const pgRadio = document.querySelector('input[name="pricing_choice"]:checked');
+  if (pgRadio) values['pricing_choice'] = pgRadio.value;
   return values;
 }
 function restoreSellDraft() {
@@ -327,10 +399,15 @@ function restoreSellDraft() {
     const radio = document.querySelector(`input[name="fee-split"][value="${draft['fee-split']}"]`);
     if (radio) radio.checked = true;
   }
+  if (draft['pricing_choice']) {
+    const pgRadio = document.querySelector(`input[name="pricing_choice"][value="${draft['pricing_choice']}"]`);
+    if (pgRadio) pgRadio.checked = true;
+  }
   syncDelivery();
   syncAddress();
   syncListingRules();
   syncIlNote();
+  syncPricingGuide();
   syncDateEcho();
 }
 sellForm.addEventListener('input', () => {
@@ -367,6 +444,24 @@ sellForm.addEventListener('submit', async (e) => {
   // seller-fee mode (the seller covers choice) any price at or
   // under face value is fine, and the general face check is the
   // server's. The refusal names both ways in, as the server's does.
+  // Pricing guidance choice: parity means the starting price is
+  // the parity figure for the face value typed (the seller picked
+  // that basis, so settle the price to it here); "my own price
+  // under face" must really be under face, or the record would
+  // contradict itself.
+  const pricingChoice = pgChoice();
+  {
+    const faceC2 = ilParseCents(el('f-face').value);
+    const priceC2 = ilParseCents(el('f-price').value);
+    const parityC2 = pgParityCents(faceC2);
+    if (pricingChoice === 'parity' && parityC2 !== null) {
+      el('f-price').value = (parityC2 / 100).toFixed(2);
+    }
+    if (pricingChoice === 'own_price' && faceC2 !== null && priceC2 !== null && priceC2 >= faceC2) {
+      out.innerHTML = '<p class="err">You picked "my own price under face", but your starting price is not below your face value. Lower the starting price, or pick "List at face value" above.</p>';
+      return;
+    }
+  }
   if (stateSel.value === 'IL') {
     const splitChoice = (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard';
     const faceC = ilParseCents(el('f-face').value);
@@ -401,6 +496,7 @@ sellForm.addEventListener('submit', async (e) => {
         phone: el('f-phone').value || undefined,
         sms_opt_in: el('f-sms-optin').checked,
         fee_split: (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard',
+        pricing_choice: pricingChoice,
         allow_price_drops: el('f-drops').checked,
         pocket_floor: el('f-pocket').value || undefined,
         endgame_floor: el('f-endgame').value || undefined,
