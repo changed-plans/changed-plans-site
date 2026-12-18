@@ -177,6 +177,16 @@
         <input type="checkbox" id="f-endgame-auth" style="width:auto" /> 3 · Yes — on the morning of the event, drop to my game-morning floor without checking with me first
       </label>
     </fieldset>
+    <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
+      <legend style="font-weight:700;font-size:.9rem;padding:0 6px">Text alerts (optional)</legend>
+      <p class="meta" style="margin-top:0">A haggle can move in minutes. If you want a text when a buyer opens a haggle on your tickets or answers an offer, leave a mobile number and tick the box. Email alerts keep working either way, and leaving this blank changes nothing about your listing.</p>
+      <div><label for="f-phone">Mobile number for text alerts</label><input id="f-phone" type="tel" autocomplete="tel" placeholder="(555) 123-4567" /></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:.92rem;margin-top:10px">
+        <input type="checkbox" id="f-sms-optin" style="width:auto;margin-top:3px" />
+        <span>Text me about my listings<br /><span class="meta" style="font-weight:400">I agree to receive text messages from myplanschanged.com about my listings and haggles at the number above. Message frequency varies. Message and data rates may apply. Reply STOP to end them at any time, or HELP for help. This is optional: my listing works the same without it.</span></span>
+      </label>
+      <p class="meta" style="margin-bottom:0">How text alerts work is set out in our <a href="/app/terms.html">Terms</a> and <a href="/app/privacy.html">Privacy Policy</a>.</p>
+    </fieldset>
     <button class="primary" type="submit">Create listing</button>
     <div id="sell-out"></div>
   </form>
@@ -388,6 +398,8 @@ sellForm.addEventListener('submit', async (e) => {
         ticket_free_or_comp: el('f-free-comp').value === 'yes',
         obstructed_view: el('f-obstructed').value === '' ? undefined : el('f-obstructed').value === 'yes',
         hear_about: el('f-hear').value || undefined,
+        phone: el('f-phone').value || undefined,
+        sms_opt_in: el('f-sms-optin').checked,
         fee_split: (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard',
         allow_price_drops: el('f-drops').checked,
         pocket_floor: el('f-pocket').value || undefined,
