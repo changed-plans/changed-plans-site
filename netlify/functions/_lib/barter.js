@@ -1193,7 +1193,7 @@ async function view(neg, listing, side, viewer) {
         ? figuresFor(listing, neg.current_offer_cents, firstTransaction === null ? false : firstTransaction) : null,
       ask_figures: figuresFor(listing, neg.asking_price_cents, firstTransaction === null ? false : firstTransaction),
     },
-    fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.',
+    fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.',
   };
 }
 
