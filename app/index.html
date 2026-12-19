@@ -124,6 +124,11 @@ function fmtEventDate(v, state) {
     if (!listings.length) {
       host.innerHTML = '<p class="meta">No verified tickets right now. When a fan lists, the tickets appear here only after we hold and verify them.</p>';
     } else {
+    // The first-transaction fee waiver is a launch offer through
+    // February 2027 (Scott, 2026-12-19); the captions below name it
+    // only while the offer is live, the same cutoff the server
+    // enforces in money.js (midnight Pacific, March 1, 2027).
+    const waiverClause = Date.now() < Date.parse('2027-03-01T08:00:00Z') ? ' and waived on your first transaction' : '';
     host.innerHTML = listings.map((l) => {
       // The all-in caption names the fee share the buyer actually
       // carries on this listing (the seller may split or cover it).
@@ -131,8 +136,8 @@ function fmtEventDate(v, state) {
       let feeCaption = fs.buyer_bps === 0
         ? `${l.price} per ticket, and the seller covers the fee, so the total above is the whole price`
         : fs.seller_bps > 0
-          ? `${l.price} plus your ${fs.buyer_percent}% share of the fee, included above and waived on your first transaction; the seller covers the rest of the fee out of the price`
-          : `${l.price} before the buyer fee, which is included above and waived on your first transaction`;
+          ? `${l.price} plus your ${fs.buyer_percent}% share of the fee, included above${waiverClause}; the seller covers the rest of the fee out of the price`
+          : `${l.price} before the buyer fee, which is included above${waiverClause}`;
       // Massachusetts (M.G.L. c. 140, section 185D(c)) and New York
       // (Arts & Cult. Aff. Law section 25.07(4)): the fee portion is
       // stated in dollars, not only as a percentage, in the listing
@@ -142,8 +147,8 @@ function fmtEventDate(v, state) {
       // the all-in total above.
       if ((l.event_state === 'MA' || l.event_state === 'NY') && l.all_in_buyer_fee && fs.buyer_bps > 0) {
         feeCaption = fs.seller_bps > 0
-          ? `${l.price} plus your share of the buyer fee, ${l.all_in_buyer_fee} per ticket, included in the total above and waived on your first transaction; the seller covers the rest of the fee out of the price`
-          : `${l.price} plus the buyer fee of ${l.all_in_buyer_fee} per ticket, included in the total above and waived on your first transaction`;
+          ? `${l.price} plus your share of the buyer fee, ${l.all_in_buyer_fee} per ticket, included in the total above${waiverClause}; the seller covers the rest of the fee out of the price`
+          : `${l.price} plus the buyer fee of ${l.all_in_buyer_fee} per ticket, included in the total above${waiverClause}`;
       }
       return `
       <article class="card listing">
