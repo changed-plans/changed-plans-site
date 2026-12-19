@@ -11,7 +11,10 @@
  *    seller, or half each. The split always sums to the same 14%.
  *  - The buyer's FIRST completed transaction has the fee waived:
  *    both shares are zero, the buyer pays the price alone and the
- *    seller receives the full price.
+ *    seller receives the full price. The waiver is a dated launch
+ *    offer (Scott, 2026-12-19): it applies only to a first
+ *    transaction before the cutoff below, matching the public line
+ *    "your first transaction is free through February 2027".
  *  - By default the buyer pays the whole fee and the seller receives
  *    100% of the listing price (the standard split, and the split the
  *    locked public fee line describes).
@@ -20,6 +23,34 @@
 
 const BUYER_FEE_BPS = 1400; // 14.00% expressed in basis points
 const TOTAL_FEE_BPS = 1400; // the total fee never moves; only its split does
+
+/**
+ * The first-transaction fee waiver is a dated launch offer (Scott,
+ * 2026-12-19): it applies only to a first transaction that occurs
+ * BEFORE this instant, midnight Pacific at the start of March 1,
+ * 2027. Pacific is on standard time (UTC-8) until March 14, 2027,
+ * so the instant is 2027-03-01T08:00:00Z. In plain words the waiver
+ * covers first transactions through February 28, 2027, Pacific time,
+ * exactly as the public copy promises. After the cutoff the fee is
+ * charged like on any later transaction. The gate lives here, in the
+ * waiver computation, so every caller (checkout, the haggle window,
+ * the mandate conversions) applies it the same way.
+ * users.first_transaction_completed is NOT changed by this gate: it
+ * still records that a first transaction happened, whenever it did.
+ */
+const FIRST_TRANSACTION_WAIVER_CUTOFF_MS = Date.parse('2027-03-01T08:00:00Z');
+
+/**
+ * Whether the first-transaction waiver applies: the buyer must be on
+ * their first transaction AND the moment must be before the launch
+ * offer's cutoff. `nowMs` is injectable for tests; production callers
+ * omit it and get the current time.
+ */
+function firstTransactionWaiverApplies(firstTransaction, nowMs) {
+  if (!firstTransaction) return false;
+  const t = nowMs == null ? Date.now() : nowMs;
+  return t < FIRST_TRANSACTION_WAIVER_CUTOFF_MS;
+}
 
 /**
  * The three splits a seller can choose at listing time (Scott's design,
@@ -146,19 +177,22 @@ function minPriceForNetCents(netCents, feeSplit) {
 }
 
 /**
- * Quote an order. `firstTransaction` = buyer's first completed purchase,
- * which waives the fee entirely (the locked line: "your first transaction
- * is free"): both shares are zero. `feeSplit` = the listing's split
+ * Quote an order. `firstTransaction` = the buyer's first completed
+ * purchase has not happened yet; combined with the launch offer's
+ * date gate (firstTransactionWaiverApplies) that waives the fee
+ * entirely: both shares are zero. `feeSplit` = the listing's split
  * (see feeSplitForListing); absent, the standard split applies.
+ * `nowMs` overrides the moment the gate is judged at (tests only).
  * Returns the full breakdown so the buyer sees the whole price up front
  * (Code #2), including what the seller nets: the price total minus the
  * seller's share of the fee, which is withheld from the payout.
  */
-function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit }) {
+function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit, nowMs }) {
   const split = normalizeFeeSplit(feeSplit) || { ...DEFAULT_FEE_SPLIT };
   const priceTotal = priceCentsPerTicket * qty;
-  const totalFee = firstTransaction ? 0 : Math.round((priceTotal * TOTAL_FEE_BPS) / 10000);
-  const buyerFee = firstTransaction ? 0 : Math.round((totalFee * split.buyerBps) / TOTAL_FEE_BPS);
+  const waived = firstTransactionWaiverApplies(firstTransaction, nowMs);
+  const totalFee = waived ? 0 : Math.round((priceTotal * TOTAL_FEE_BPS) / 10000);
+  const buyerFee = waived ? 0 : Math.round((totalFee * split.buyerBps) / TOTAL_FEE_BPS);
   const sellerFee = totalFee - buyerFee;
   return {
     qty,
@@ -168,7 +202,7 @@ function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit }) {
     totalFeeCents: totalFee,
     buyerFeeCents: buyerFee,
     sellerFeeCents: sellerFee,
-    feeWaived: !!firstTransaction,
+    feeWaived: waived,
     totalCents: priceTotal + buyerFee,
     // The seller's payout: the listing price total minus the seller's
     // share of the fee (zero under the standard split, so the seller
@@ -179,6 +213,7 @@ function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit }) {
 
 module.exports = {
   BUYER_FEE_BPS, TOTAL_FEE_BPS, FEE_SPLITS, DEFAULT_FEE_SPLIT,
+  FIRST_TRANSACTION_WAIVER_CUTOFF_MS, firstTransactionWaiverApplies,
   normalizeFeeSplit, feeSplitForListing, sellerFeeForPrice, netForPrice,
   minPriceForNetCents, dollarsToCents, formatCents, validatePriceVsFace, quoteOrder,
 };
