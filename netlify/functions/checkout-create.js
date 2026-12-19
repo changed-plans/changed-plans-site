@@ -266,7 +266,7 @@ exports.handler = async (event) => {
           seller_percent: feeSplit.sellerBps / 100,
         },
       },
-      fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.',
+      fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.',
       barter: negotiation ? {
         negotiation_id: negotiation.id,
         locked_price_cents: negotiation.locked_price_cents,
