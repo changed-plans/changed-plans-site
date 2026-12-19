@@ -42,7 +42,7 @@ exports.handler = async () => {
           price: formatCents(l.price_cents),
           restrictions: l.restrictions,
           // The locked line, verbatim, for the page to display (Code #2):
-          fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free.',
+          fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.',
           // The fee split this listing runs under (2026-12-05): the
           // total fee is always 14% of the price; these are the shares
           // of it each side carries. The checkout page renders the
