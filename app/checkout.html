@@ -76,6 +76,13 @@
 
 <script src="/app/assets/app.js"></script>
 <script>
+// The first-transaction fee waiver is a launch offer through
+// February 2027 (Scott, 2026-12-19): it applies only before midnight
+// Pacific at the start of March 1, 2027, the same cutoff the server
+// enforces in money.js. Once it passes, this page stops presenting
+// the waiver, exactly as the server stops granting it.
+var FIRST_TX_WAIVER_ACTIVE = Date.now() < Date.parse('2027-03-01T08:00:00Z');
+var WAIVER_IF_FIRST_TX = FIRST_TX_WAIVER_ACTIVE ? ', waived if this is your first transaction' : '';
 var EVENT_STATE_TZ = { AL: 'America/Chicago', AK: 'America/Anchorage', AZ: 'America/Phoenix', AR: 'America/Chicago', CA: 'America/Los_Angeles', CO: 'America/Denver', CT: 'America/New_York', DE: 'America/New_York', DC: 'America/New_York', FL: 'America/New_York', GA: 'America/New_York', HI: 'Pacific/Honolulu', ID: 'America/Boise', IL: 'America/Chicago', IN: 'America/Indiana/Indianapolis', IA: 'America/Chicago', KS: 'America/Chicago', KY: 'America/Kentucky/Louisville', LA: 'America/Chicago', ME: 'America/New_York', MD: 'America/New_York', MA: 'America/New_York', MI: 'America/Detroit', MN: 'America/Chicago', MS: 'America/Chicago', MO: 'America/Chicago', MT: 'America/Denver', NE: 'America/Chicago', NV: 'America/Los_Angeles', NH: 'America/New_York', NJ: 'America/New_York', NM: 'America/Denver', NY: 'America/New_York', NC: 'America/New_York', ND: 'America/Chicago', OH: 'America/New_York', OK: 'America/Chicago', OR: 'America/Los_Angeles', PA: 'America/New_York', RI: 'America/New_York', SC: 'America/New_York', SD: 'America/Chicago', TN: 'America/Chicago', TX: 'America/Chicago', UT: 'America/Denver', VT: 'America/New_York', VA: 'America/New_York', WA: 'America/Los_Angeles', WV: 'America/New_York', WI: 'America/Chicago', WY: 'America/Denver' };
 function fmtEventDate(v, state) {
   if (!v) return '';
@@ -188,7 +195,7 @@ function fmtEventDate(v, state) {
       <div class="restrictions"><strong>Good to know before you buy:</strong> ${l.restrictions}</div>
       <div class="qty-row"><span>${l.qty} ticket(s) × ${money(l.price_cents)}</span><span>${money(priceTotal)}</span></div>
       <div class="fee-row"><span>Face value total</span><span>${money(l.face_value_cents * l.qty)}</span></div>
-      <div class="fee-row"><span>Buyer fee (14%: your share of the 14% fee)</span><span>calculated at payment, waived if this is your first transaction</span></div>
+      <div class="fee-row"><span>Buyer fee (14%: your share of the 14% fee)</span><span>calculated at payment${WAIVER_IF_FIRST_TX}</span></div>
       <div class="total-row"><span>You pay at most</span><span>${money(priceTotal + buyerFeeAtMost)}</span></div>
       <p class="meta">Your exact total (with any first-transaction waiver applied) is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
@@ -265,7 +272,7 @@ function fmtEventDate(v, state) {
     if (isMA || isNY || isIL) {
       try {
         const me = await api('/api/auth/me');
-        firstTx = !!(me.user && !me.user.firstTransactionCompleted);
+        firstTx = !!(me.user && !me.user.firstTransactionCompleted) && FIRST_TX_WAIVER_ACTIVE;
       } catch { /* signed out or offline: the standard display stands */ }
     }
     const buyerFeeShown = firstTx ? 0 : buyerFeeAtMost;
@@ -284,15 +291,15 @@ function fmtEventDate(v, state) {
         : firstTx
           ? `<div class="fee-row"><span>Buyer fee</span><span>$0.00, waived because this is your first transaction</span></div>`
           : (isMA || isNY || isIL)
-            ? `<div class="fee-row"><span>Buyer fee (${split.buyer_percent}%: your share of the 14% fee)</span><span>${money(buyerFeeAtMost)}, waived if this is your first transaction</span></div>`
-            : `<div class="fee-row"><span>Buyer fee (${split.buyer_percent}%: your share of the 14% fee)</span><span>calculated at payment, waived if this is your first transaction</span></div>`}
+            ? `<div class="fee-row"><span>Buyer fee (${split.buyer_percent}%: your share of the 14% fee)</span><span>${money(buyerFeeAtMost)}${WAIVER_IF_FIRST_TX}</span></div>`
+            : `<div class="fee-row"><span>Buyer fee (${split.buyer_percent}%: your share of the 14% fee)</span><span>calculated at payment${WAIVER_IF_FIRST_TX}</span></div>`}
       ${split.seller_bps > 0
         ? `<div class="fee-row"><span>Seller fee (${split.seller_percent}%: the seller's share of the 14% fee)</span><span>paid by the seller out of the ticket price; never added to your total</span></div>`
         : ''}
       <div class="total-row"><span>${allIn ? 'Total, all in' : 'You pay at most'}</span><span>${money(priceTotal + buyerFeeShown)}</span></div>
       ${capCents ? `<p class="meta">State law caps the total a buyer may be charged for these tickets at ${money(capCents)}, the fee counted inside the cap. Your total will not exceed it.</p>` : ''}
       ${allIn
-        ? `<p class="meta">That total is the whole price, buyer fee included, and it is locked: it cannot go up from the total first shown for these tickets. It can only come down, if the seller's price drops before you pay or the fee is waived on your first transaction. Your exact total is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`
+        ? `<p class="meta">That total is the whole price, buyer fee included, and it is locked: it cannot go up from the total first shown for these tickets. It can only come down, if the seller's price drops before you pay${FIRST_TX_WAIVER_ACTIVE ? ' or the fee is waived on your first transaction' : ''}. Your exact total is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`
         : `<p class="meta">Your exact total (with any first-transaction waiver applied) is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`}
       ${firstTx ? `<p class="meta">This is your first transaction, so the buyer fee is waived in full: the total above is the ticket price alone, and it is the total you will pay.</p>` : ''}
       ${l.refund_commitment ? `<div class="restrictions"><strong>Our refund commitment for this ${stateName} event:</strong> ${l.refund_commitment}</div>` : ''}
