@@ -99,7 +99,7 @@
 const crypto = require('node:crypto');
 const db = require('./db');
 const mailer = require('./mailer');
-const { quoteOrder, feeSplitForListing, formatCents, minPriceForNetCents } = require('./money');
+const { quoteOrder, feeSplitForListing, formatCents, minPriceForNetCents, firstTransactionWaiverApplies } = require('./money');
 const { inEndgameWindow } = require('./pricing');
 const { priceCeilingCents } = require('./state-rules');
 const { eventStartMs, eventEndAnchorMs, formatEventWhen } = require('./event-time');
@@ -540,11 +540,17 @@ async function makeOffer(neg, listing, side, priceCents, opts = {}) {
   return fresh;
 }
 
-/** The bound buyer's first-transaction waiver state, when known. */
+/**
+ * The bound buyer's first-transaction waiver state, when known: the
+ * buyer is on their first transaction AND the launch offer's window
+ * is still open (money.js firstTransactionWaiverApplies; the offer
+ * ends at the start of March 1, 2027, Pacific). quoteOrder applies
+ * the same gate again, so the figures agree either way.
+ */
 async function buyerFirstTransaction(neg) {
   if (!neg.buyer_id) return false;
   const buyer = await db.get('SELECT first_transaction_completed FROM users WHERE id = ?', neg.buyer_id);
-  return buyer ? !buyer.first_transaction_completed : false;
+  return buyer ? firstTransactionWaiverApplies(!buyer.first_transaction_completed) : false;
 }
 
 /**
@@ -1050,7 +1056,7 @@ async function view(neg, listing, side, viewer) {
   let firstTransaction = null;
   if (viewer) {
     if (side === 'buyer') {
-      firstTransaction = !viewer.first_transaction_completed;
+      firstTransaction = firstTransactionWaiverApplies(!viewer.first_transaction_completed);
       if (!neg.buyer_id) {
         await db.run('UPDATE negotiations SET buyer_id = ?, updated_at = ? WHERE id = ?', viewer.id, db.now(), neg.id);
         neg = { ...neg, buyer_id: viewer.id };
