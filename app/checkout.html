@@ -249,7 +249,7 @@ function fmtEventDate(v, state) {
     const totalFeeAtMost = Math.round(priceTotal * 0.14);
     const buyerFeeAtMost = Math.round(totalFeeAtMost * (split.buyer_bps / 1400));
     const capCents = l.state_rules && l.state_rules.buyer_total_cap_cents;
-    const stateName = (l.state_rules && { CA: 'California', CO: 'Colorado', IL: 'Illinois', MA: 'Massachusetts', NY: 'New York' }[l.state_rules.state]) || 'Colorado';
+    const stateName = (l.state_rules && { CA: 'California', CO: 'Colorado', FL: 'Florida', IL: 'Illinois', MA: 'Massachusetts', NY: 'New York' }[l.state_rules.state]) || 'Colorado';
     // Massachusetts (M.G.L. c. 140, section 185D(c)) and New York
     // (Arts & Cult. Aff. Law section 25.07(4)): the fee portion is
     // stated in dollars on this page, and a buyer whose first
@@ -258,18 +258,22 @@ function fmtEventDate(v, state) {
     // Illinois (PA 104-0472) takes the same treatment: the total is
     // all in from the first price shown, so the exact fee figure
     // and the exact first-transaction total are shown the same way.
+    // Florida takes the same treatment under its launch conditions
+    // (Fla. Stat. section 817.36(1)(d): the buyer fee is disclosed
+    // in dollars, inside the all-in total, before completion).
     // Sign-in state is what tells us; signed out, the standard all-in
     // figures stand, and the waiver still applies at payment.
     const isMA = l.event_state === 'MA';
     const isNY = l.event_state === 'NY';
     const isIL = l.event_state === 'IL';
+    const isFL = l.event_state === 'FL';
     // Illinois seller-fee mode (Route C): the seller carries the
     // whole fee, so the buyer pays the price alone. No buyer fee
     // line is presented on such a listing at all; the seller fee
     // row below states the arrangement, and the total is the price.
     const ilSellerFee = isIL && l.fee_bearer === 'seller';
     let firstTx = false;
-    if (isMA || isNY || isIL) {
+    if (isMA || isNY || isIL || isFL) {
       try {
         const me = await api('/api/auth/me');
         firstTx = !!(me.user && !me.user.firstTransactionCompleted) && FIRST_TX_WAIVER_ACTIVE;
@@ -290,7 +294,7 @@ function fmtEventDate(v, state) {
         ? `<div class="fee-row"><span>Buyer fee</span><span>none: the seller covers the fee on this listing</span></div>`
         : firstTx
           ? `<div class="fee-row"><span>Buyer fee</span><span>$0.00, waived because this is your first transaction</span></div>`
-          : (isMA || isNY || isIL)
+          : (isMA || isNY || isIL || isFL)
             ? `<div class="fee-row"><span>Buyer fee (${split.buyer_percent}%: your share of the 14% fee)</span><span>${money(buyerFeeAtMost)}${WAIVER_IF_FIRST_TX}</span></div>`
             : `<div class="fee-row"><span>Buyer fee (${split.buyer_percent}%: your share of the 14% fee)</span><span>calculated at payment${WAIVER_IF_FIRST_TX}</span></div>`}
       ${split.seller_bps > 0
@@ -303,6 +307,7 @@ function fmtEventDate(v, state) {
         : `<p class="meta">Your exact total (with any first-transaction waiver applied) is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`}
       ${firstTx ? `<p class="meta">This is your first transaction, so the buyer fee is waived in full: the total above is the ticket price alone, and it is the total you will pay.</p>` : ''}
       ${l.refund_commitment ? `<div class="restrictions"><strong>Our refund commitment for this ${stateName} event:</strong> ${l.refund_commitment}</div>` : ''}
+      ${l.fl_disclosure ? `<div class="restrictions"><strong>Florida disclosure (Fla. Stat. section 817.36(1)(d)2):</strong> ${l.fl_disclosure}</div>` : ''}
       ${l.il_notice ? `
       <div class="restrictions" style="border:2px solid #17243a">
         <p style="font-size:1.2rem;font-weight:800;margin:0 0 8px">${l.il_notice.heading}</p>
