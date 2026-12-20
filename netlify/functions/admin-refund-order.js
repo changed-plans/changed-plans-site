@@ -20,7 +20,10 @@
  * purchaser's-own-act exception on no_admission and the
  * buyer-approved-substitution exception on description_mismatch, or
  * the section 25.10(2) trigger (not_supplied_at_price), with its 10
- * business day clock. The refund is the full amount the buyer paid, buyer fee
+ * business day clock; for a Florida order, one of the Fla. Stat.
+ * section 817.36(1)(d)1 triggers (event_cancelled, no_admission,
+ * delivery_failure), with the purchaser's-own-act exception on
+ * no_admission. The refund is the full amount the buyer paid, buyer fee
  * included, issued through Stripe; the webhook completes the order to
  * REFUNDED when Stripe confirms. If the seller was already paid out,
  * the exchange funds the refund and a recovery against the seller is
