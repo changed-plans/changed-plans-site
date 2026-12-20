@@ -90,6 +90,16 @@ exports.handler = async () => {
           out.il_notice = ilNotice;
           out.fee_bearer = feeBearerForListing(l);
         }
+        // Florida disclosure (Fla. Stat. section 817.36(1)(d)2):
+        // the statement that the operator is not the issuer,
+        // original seller, or reseller and does not control the
+        // pricing travels with the listing so the checkout page can
+        // state it before payment, as the website path requires.
+        // The wording lives in _lib/state-rules.js. Surfaced for
+        // Florida listings only.
+        if (rules && rules.websiteDisclosure) {
+          out.fl_disclosure = rules.websiteDisclosure.statement;
+        }
         // All-in states (Colorado, HB24-1378): the FIRST price a buyer
         // sees is the total, buyer fee included, so the feed carries the
         // all-in figures and the pages render them as the headline
