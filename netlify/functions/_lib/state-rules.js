@@ -132,8 +132,10 @@
  * tickets bearing the statutory notice); the FL entry records the
  * exclusion, and intake enforcement of it is a separate build.
  * The section 212.04 dealer registration and buyer fee tax
- * treatment item is OPEN, owned by Scott and his accountant, and
- * nothing in this build touches or resolves it.
+ * treatment item was ruled on by Scott later on December 20, 2026
+ * (hold lifted on three conditions; settlement gated on the DR-1
+ * dealer registration being recorded as on file); see the FL
+ * entry's taxItem below.
  */
 const { quoteOrder, feeSplitForListing, TOTAL_FEE_BPS } = require('./money');
 const { eventStartMs, eventEndAnchorMs } = require('./event-time');
@@ -1045,17 +1047,29 @@ const STATE_RULES = {
       ],
       singleDayParkTicketsExcluded: false,
     },
-    // Section 212.04 (admissions tax): whether the platform must
-    // register as a dealer and remit, and whether the separately
-    // stated buyer fee sits inside or outside the taxable sales
-    // price, are OPEN questions for Scott and his accountant
-    // (gate memo finding 8, launch condition 4). No Florida
-    // transaction settles until that item is done. This entry
-    // records the posture only; no tax code is built here.
+    // Section 212.04 (admissions tax): Scott ruled on December 20,
+    // 2026 (gate addendum, section 212.04 ruling) that the hold is
+    // lifted on three conditions: (1) Changed Plans LLC registers
+    // as a Florida dealer (Form DR-1) before the first Florida
+    // transaction settles, and files returns reporting resales as
+    // owing no additional tax under section 212.04(1)(c)1 and the
+    // buyer fee as an excluded, separately stated service charge;
+    // (2) the buyer fee stays separately stated at every step of
+    // the Florida flow (built in this build); (3) the one
+    // remaining question, whether the section 212.04(1)(b)
+    // ticketing-service exclusion covers a resale marketplace's
+    // separately stated buyer fee, goes to Scott's accountant in
+    // writing or is closed by a DOR Technical Assistance
+    // Advisement under section 213.22. Florida listing creation is
+    // live; settlement is gated: no Florida transaction settles,
+    // and no seller payout is released, until the DR-1
+    // registration is recorded as on file. This entry records the
+    // posture only; no tax code is built here.
     taxItem: {
       statute: 'Fla. Stat. section 212.04',
-      status: 'open, owned by Scott and his accountant',
-      blocksFirstTransaction: true,
+      status: 'ruled Dec 20, 2026: hold lifted on three conditions; settlement gated on the DR-1 dealer registration being recorded as on file',
+      blocksFirstTransaction: false,
+      settlementGate: 'No Florida transaction settles and no seller payout is released until the Form DR-1 dealer registration is recorded as on file in the Florida build record or an addendum.',
     },
   },
   VT: {
