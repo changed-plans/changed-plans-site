@@ -100,6 +100,40 @@
  * covers choice, recorded on the listing as fee_bearer), in which
  * case the buyer pays the price alone and the ceiling is face
  * value itself. Both modes live in the IL entry below.
+ *
+ * FLORIDA (added 2026-12-20, Scott's ruling of the same day; gate
+ * memo hidden_files/gate-florida-2026-12-20.md, findings 5, 6, and
+ * 7, and hidden_files/gate-florida-addendum-2026-12-20.md): Fla.
+ * Stat. section 817.36(1)(d) lifts the section's $1 resale price
+ * cap for tickets resold through an Internet website whose
+ * operator posts two things, on web pages (or links from pages) a
+ * prospective purchaser is directed to before completing the
+ * transaction: (1) a guarantee of a full refund of the amount paid
+ * for the ticket including any servicing, handling, or processing
+ * fees, on three triggers (the event is canceled; the purchaser is
+ * denied admission, unless the denial is due to the purchaser's
+ * own action or omission; the ticket is not delivered in the
+ * manner requested and pursuant to any delivery guarantees made,
+ * and the failure results in the purchaser's inability to attend),
+ * and (2) the disclosure that the operator is not the issuer,
+ * original seller, or reseller of the ticket or items and does not
+ * control the pricing of the ticket or items, which may be resold
+ * for more than their original value (section 817.36(1)(d)2). The
+ * statute's refund sentence ties the fee-inclusive figure to fees
+ * "if such fees are not disclosed"; the safe build Scott adopted
+ * honors the full refund, ticket price and every fee alike, on all
+ * three triggers regardless of disclosure, and discloses the fee
+ * in dollars inside the all-in total anyway. Florida therefore
+ * takes the all-in first display and the total lock on the same
+ * rails as the other all-in states. Scott's ruling excludes
+ * section 817.36(1)(a), (b), and (c) inventory from Florida
+ * entirely (common carrier passage; multiday or multievent park
+ * and entertainment complex tickets; small charitable event
+ * tickets bearing the statutory notice); the FL entry records the
+ * exclusion, and intake enforcement of it is a separate build.
+ * The section 212.04 dealer registration and buyer fee tax
+ * treatment item is OPEN, owned by Scott and his accountant, and
+ * nothing in this build touches or resolves it.
  */
 const { quoteOrder, feeSplitForListing, TOTAL_FEE_BPS } = require('./money');
 const { eventStartMs, eventEndAnchorMs } = require('./event-time');
@@ -444,6 +478,85 @@ const IL_NOTICE_OPERATOR =
 
 const IL_NOTICE_CONTACT =
   'Questions about an order: email scott@myplanschanged.com.';
+
+/**
+ * The refund triggers of Fla. Stat. section 817.36(1)(d)1, verbatim
+ * in substance, in the order the paragraph enumerates them. `label`
+ * is what lands on the order (refund_reason) and in the audit log.
+ * The purchaser's-own-action-or-omission exception rides on the
+ * DENIAL trigger only, where the paragraph writes it; the delivery
+ * trigger is its own key (delivery_failure), distinct from the
+ * Massachusetts non-delivery trigger, because Florida's duty turns
+ * on delivery in the manner requested and under the delivery
+ * commitments made, with the failure resulting in the purchaser's
+ * inability to attend. No trigger here carries a clock: the
+ * paragraph writes none.
+ */
+const FL_REFUND_TRIGGERS = {
+  event_cancelled: {
+    clause: '(d)1.a',
+    label: 'Event canceled (Fla. Stat. section 817.36(1)(d)1)',
+    buyerText: 'the event is canceled',
+  },
+  no_admission: {
+    clause: '(d)1.b',
+    label: 'Purchaser denied admission (Fla. Stat. section 817.36(1)(d)1)',
+    buyerText: 'you are denied admission to the event',
+    purchaserFaultException: true,
+  },
+  delivery_failure: {
+    clause: '(d)1.c',
+    label: 'Ticket not delivered as requested, purchaser unable to attend (Fla. Stat. section 817.36(1)(d)1)',
+    buyerText: 'the ticket is not delivered in the manner you requested and under the delivery commitments made, and the failure keeps you from attending the event',
+  },
+};
+
+/**
+ * The section 817.36(1)(d)2 disclosure, verbatim in substance, as
+ * the paragraph writes it. It is a statutory condition of the
+ * website path and is posted as written, in the pre-purchase path
+ * for a Florida listing (the listing's checkout page carries it
+ * from the feed, and the Refund policy's Florida section states
+ * it), even though this exchange's own listings never exceed
+ * original value: the sentence describes the general website
+ * market the paragraph addresses, and nothing in the statute
+ * excuses a website from the disclosure because its own prices
+ * are lower (gate memo finding 6).
+ */
+const FL_DISCLOSURE =
+  'myplanschanged.com is not the issuer, original seller, or reseller ' +
+  'of the ticket or items and does not control the pricing of the ' +
+  'ticket or items, which may be resold for more than their original value.';
+
+/**
+ * The posted Florida guarantee. Buyer-facing, stated before
+ * purchase. Unlike the other states' commitments, this one uses
+ * the word "guarantee" on purpose: the section 817.36(1)(d)
+ * mechanism IS a posted guarantee, the statute puts it on the
+ * website, and the gate addendum requires it posted in statutory
+ * substance. The word stays out of outreach and letter copy, as
+ * the standing copy rule directs; it lives here and on the Refund
+ * policy page, where the statute puts it. The refund is of
+ * EVERYTHING the buyer paid, the ticket price and every servicing,
+ * handling, or processing fee alike, on all three triggers,
+ * regardless of whether the fees were disclosed: the memo's safe
+ * build, since the paragraph's "if such fees are not disclosed"
+ * clause does not make grammatically clear whether the guarantee
+ * applies in all three events or only where fees were
+ * undisclosed. The fee is disclosed anyway, in dollars, inside
+ * the all-in total, on the Florida rails above. No em dashes.
+ */
+const FL_REFUND_COMMITMENT =
+  'For this Florida event, Florida law (Fla. Stat. section 817.36(1)(d)) ' +
+  'requires the operator of this website to post a guarantee, and we state ' +
+  'it here, before you pay: we guarantee a full refund of everything you ' +
+  'paid for the ticket, the ticket price and every servicing, handling, or ' +
+  'processing fee alike, if the event is canceled, if you are denied ' +
+  'admission to the event, or if the ticket is not delivered in the manner ' +
+  'you requested and under the delivery commitments made and that failure ' +
+  'keeps you from attending the event. The one exception the law itself ' +
+  'writes: if you are denied admission because of your own action or ' +
+  'omission, the admission refund does not apply.';
 
 
 /**
@@ -885,6 +998,66 @@ const STATE_RULES = {
       },
     },
   },
+  FL: {
+    state: 'FL',
+    // Fla. Stat. section 817.36 contains no all-in display duty
+    // (gate memo finding 7), but the (1)(d)1 guarantee makes an
+    // undisclosed fee refundable, and the launch conditions Scott
+    // adopted require the 14% buyer fee disclosed in dollars,
+    // inside the all-in total, before completion of every Florida
+    // transaction. Florida therefore runs on the same all-in rails
+    // as the other all-in states: the feed carries the all-in
+    // figures and the dollar fee (all_in_buyer_fee,
+    // all_in_order_buyer_fee; see listings-list.js), the browse
+    // page renders the total as the headline with the dollar fee
+    // in the caption, checkout takes the dollar fee row and the
+    // first-step fee-less total for a first transaction, and the
+    // total lock rides with it, as in New York.
+    allInFirstDisplay: true,
+    totalLock: true,
+    statutoryRefund: {
+      statute: 'Fla. Stat. section 817.36(1)(d)1',
+      triggers: FL_REFUND_TRIGGERS,
+      commitment: FL_REFUND_COMMITMENT,
+    },
+    // Section 817.36(1)(d)2: the disclosure posted in the
+    // pre-purchase path for a Florida listing. The feed carries
+    // this statement with the listing (fl_disclosure), the
+    // checkout page states it before payment, and the Refund
+    // policy's Florida section states it as well.
+    websiteDisclosure: {
+      statute: 'Fla. Stat. section 817.36(1)(d)2',
+      statement: FL_DISCLOSURE,
+    },
+    // Scott's ruling (2026-12-20): section 817.36(1)(a), (b), and
+    // (c) inventory is excluded from Florida until a later ruling
+    // on the statute's undefined word "charge" (gate memo finding
+    // 4). Recorded here so the code does not imply those
+    // categories are listable; enforcement at intake is a
+    // separate build, and single-day park tickets are paragraph
+    // (d), not (b), and are NOT excluded.
+    excludedCategories: {
+      statute: 'Fla. Stat. section 817.36(1)(a), (b), and (c)',
+      categories: [
+        'passage or accommodations on a common carrier in this state',
+        'multiday or multievent tickets to a park or entertainment complex, including multiday theme park passes and multiday festival passes within a complex',
+        'tickets for 501(c)(3) charitable events of 3,000 or fewer tickets per performance bearing the statutory $1 notice',
+      ],
+      singleDayParkTicketsExcluded: false,
+    },
+    // Section 212.04 (admissions tax): whether the platform must
+    // register as a dealer and remit, and whether the separately
+    // stated buyer fee sits inside or outside the taxable sales
+    // price, are OPEN questions for Scott and his accountant
+    // (gate memo finding 8, launch condition 4). No Florida
+    // transaction settles until that item is done. This entry
+    // records the posture only; no tax code is built here.
+    taxItem: {
+      statute: 'Fla. Stat. section 212.04',
+      status: 'open, owned by Scott and his accountant',
+      blocksFirstTransaction: true,
+    },
+  },
   VT: {
     state: 'VT',
     // Act 109 (gate memo hidden_files/gate-vermont, Scott's record):
@@ -1245,6 +1418,9 @@ module.exports = {
   IL_NOTICE_REGISTRATION_STATEMENT,
   IL_NOTICE_OPERATOR,
   IL_NOTICE_CONTACT,
+  FL_REFUND_TRIGGERS,
+  FL_REFUND_COMMITMENT,
+  FL_DISCLOSURE,
   STATE_RULES,
   parseStateFromLocation,
   normalizeState,
