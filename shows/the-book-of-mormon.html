@@ -34,6 +34,9 @@
   ol.steps{margin:8px 0 0;padding-left:21px}
   ol.steps li{margin:7px 0}
   .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+  .want-strip{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 16px;margin:18px 0 0}
+  .want-strip p{margin:4px 0}
+  .want-strip a{font-weight:700}
   .primary{display:inline-block;border:0;background:var(--red);color:#fff;font-weight:700;padding:13px 20px;border-radius:10px;cursor:pointer;text-decoration:none}
   .primary:hover{background:var(--red-dark)}
   .secondary{display:inline-block;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;padding:12px 18px;border-radius:10px;cursor:pointer;text-decoration:none}
@@ -83,6 +86,7 @@
       <a class="primary" href="/app/sell.html?utm_source=showpage&amp;utm_medium=onsite&amp;utm_campaign=the-book-of-mormon&amp;utm_content=list-cta">List seats you cannot use</a>
       <a class="secondary" href="/app/index.html?utm_source=showpage&amp;utm_medium=onsite&amp;utm_campaign=the-book-of-mormon&amp;utm_content=buy-cta">See what is listed</a>
     </div>
+    <div class="want-strip" id="want-strip" hidden></div>
     <div class="notice"><strong>Read this first:</strong> myplanschanged.com is an independent fan to fan exchange. It is <strong>not affiliated with or endorsed by the Denver Center for the Performing Arts</strong>, and it is not the box office. For primary tickets from the source, buy at <a href="https://www.denvercenter.org" rel="noopener">denvercenter.org</a>. This page exists for the seats that would otherwise go empty: fans whose plans changed, selling to fans who want in.</div>
     <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.</div>
     <p class="meta" style="margin-top:12px">Colorado buyers see the all in total, buyer fee included, at the first price shown, and that total cannot go up after it is first shown.</p>
@@ -149,7 +153,7 @@
 </main>
 
 <footer><div class="wrap">
-  <p><a href="/">myplanschanged.com</a> · <a href="/wanted.html">Wanted board</a> · <a href="/app/terms.html">Terms</a> · <a href="/app/refund.html">Refund policy</a> · <a href="/app/privacy.html">Privacy</a></p>
+  <p><a href="/">myplanschanged.com</a> · <a href="/app/terms.html">Terms</a> · <a href="/app/refund.html">Refund policy</a> · <a href="/app/privacy.html">Privacy</a></p>
   <p>myplanschanged.com is not affiliated with or endorsed by the Denver Center for the Performing Arts. Event names, venues, and dates on this page identify the event only.</p>
 </div></footer>
 
@@ -251,6 +255,71 @@
       });
     });
   });
+})();
+</script>
+<script>
+(function () {
+  // Wanted board strip (2026-12-25): if a fan has an open request
+  // for this page's show on the wanted board, say so here. Renders
+  // from /wanted.json with the same field handling as the board
+  // itself. The show match is conservative: names must agree
+  // exactly once punctuation, case, and a leading "The" are set
+  // aside (a wanted entry may carry a suffix after a comma, as in
+  // "Smashing Pumpkins, New Year's Eve"). A failed fetch or no
+  // match leaves the strip hidden and the page exactly as it was.
+  var SHOW = 'The Book of Mormon';
+  var strip = document.getElementById('want-strip');
+  if (!strip) return;
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function todayStr() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+  function normShow(s) {
+    return String(s == null ? '' : s).toLowerCase()
+      .replace(/[^a-z0-9 ]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^the /, '');
+  }
+  function showKeys(s) {
+    var raw = String(s == null ? '' : s);
+    var keys = [];
+    [raw, raw.split(',')[0]].forEach(function (v) {
+      var k = normShow(v);
+      if (k && keys.indexOf(k) === -1) keys.push(k);
+    });
+    return keys;
+  }
+  function showsMatch(a, b) {
+    var ka = showKeys(a);
+    var kb = showKeys(b);
+    return ka.some(function (x) { return x.length >= 3 && kb.indexOf(x) !== -1; });
+  }
+  fetch('/wanted.json', { headers: { 'accept': 'application/json' } })
+    .then(function (r) { if (!r.ok) throw new Error('wanted.json ' + r.status); return r.json(); })
+    .then(function (data) {
+      var today = todayStr();
+      var matches = (data.requests || []).filter(function (req) {
+        return (!req.expires || req.expires >= today) && showsMatch(req.show, SHOW);
+      });
+      if (!matches.length) return;
+      strip.innerHTML = matches.map(function (req) {
+        var line = req.count
+          ? 'A fan is looking for ' + req.count + (req.count === 1 ? ' ticket' : ' tickets') + ' to this show'
+          : 'A fan is looking for tickets to this show';
+        if (req.dateLabel) line += ' (' + esc(req.dateLabel) + ')';
+        return '<p>' + line + '.</p>';
+      }).join('') + '<p><a href="/wanted.html">See the wanted board</a></p>';
+      strip.hidden = false;
+    })
+    .catch(function () { /* the strip stays hidden */ });
 })();
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
