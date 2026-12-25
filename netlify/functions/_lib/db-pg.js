@@ -307,6 +307,15 @@ const DDL = `
   ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS sms_consent_at TEXT;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS sms_opt_out_at TEXT;
+  -- Welcome letter (2026-12-25, Scott's approval): the timestamp of
+  -- the one welcome email an account ever receives (see
+  -- _lib/welcome.js). NULL means not sent yet. The automatic send
+  -- fires from upsertUserByEmail in _lib/auth.js when an account is
+  -- created; the accounts that predate it are covered by the
+  -- one-time backfill in functions/admin-welcome-backfill.js, which
+  -- sets the same marker. Same idempotent ALTER pattern. Kept in
+  -- step with _lib/db.js.
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS welcome_sent_at TEXT;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
