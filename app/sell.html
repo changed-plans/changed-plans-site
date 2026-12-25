@@ -13,6 +13,7 @@
   .bw-rows li:first-child{border-top:0}
   .bw-rows .bw-show{font-weight:700}
   .bw-rows .bw-facts{color:var(--muted)}
+  .want-match{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px}
 </style>
 </head>
 <body>
@@ -434,6 +435,81 @@ sellForm.addEventListener('change', () => {
   try { localStorage.setItem(SELL_DRAFT_KEY, serializeSellDraft(collectSellDraft())); } catch { /* best effort */ }
 });
 restoreSellDraft();
+
+// Wanted board match callout (2026-12-25): after a listing is
+// created, if a fan has an open request for the same show on the
+// public wanted board (/wanted.json), the confirmation says so.
+// The match is conservative: show names must agree exactly once
+// punctuation, case, and a leading "The" are set aside. A wanted
+// entry may carry a suffix after a comma ("Smashing Pumpkins, New
+// Year's Eve") and a seller may type a venue after the name
+// ("Eagles at Sphere"), so those heads count as the same show.
+// When the request states a plain dollar budget and the buyer's
+// all in total at the listed price (the price plus the 14%
+// buyer fee) clearly passes it, the callout stays silent for
+// that request: a fan who is not a match at this price is not
+// announced as one. Best effort only: any failure leaves the
+// confirmation exactly as it was.
+function normShowName(s) {
+  return String(s == null ? '' : s).toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^the /, '');
+}
+function showNameKeys(s) {
+  const raw = String(s == null ? '' : s);
+  const keys = [];
+  const add = (v) => { const k = normShowName(v); if (k && !keys.includes(k)) keys.push(k); };
+  add(raw);
+  add(raw.split(',')[0]);
+  add(raw.split(/\s+at\s+/i)[0]);
+  return keys;
+}
+function wantedBudgetFits(req, pricePerTicket, qty) {
+  // Only a budget stated as a plain dollar figure can be checked.
+  // Wording like "a little over face value" cannot, and counts as
+  // no checkable budget.
+  if (!req.budget) return true;
+  const m = String(req.budget).trim().match(/^\$\s*([\d,]+(?:\.\d{1,2})?)\s*(each|per ticket)?$/i);
+  if (!m) return true;
+  const amount = parseFloat(m[1].replace(/,/g, ''));
+  if (!(amount > 0)) return true;
+  const allInPerTicket = pricePerTicket * 1.14;
+  if (m[2]) return allInPerTicket <= amount + 1e-9;
+  const count = req.count || qty || 1;
+  return allInPerTicket * count <= amount + 1e-9;
+}
+function wantedMatchCallout(out, eventName, priceValue, qtyValue) {
+  const price = parseFloat(String(priceValue || '').replace(/[^0-9.]/g, ''));
+  const qty = parseInt(qtyValue, 10) || null;
+  const myKeys = showNameKeys(eventName);
+  if (!myKeys.length || !(price > 0)) return;
+  fetch('/wanted.json', { headers: { 'accept': 'application/json' } })
+    .then((r) => { if (!r.ok) throw new Error('wanted.json ' + r.status); return r.json(); })
+    .then((data) => {
+      const now = new Date();
+      const today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      const match = (data.requests || []).find((req) => {
+        if (req.expires && req.expires < today) return false;
+        const theirs = showNameKeys(req.show);
+        if (!myKeys.some((k) => k.length >= 3 && theirs.includes(k))) return false;
+        return wantedBudgetFits(req, price, qty);
+      });
+      if (!match) return;
+      const facts = [];
+      if (match.dateLabel) facts.push(match.dateLabel);
+      if (match.count) facts.push(match.count + (match.count === 1 ? ' ticket' : ' tickets'));
+      const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const p = document.createElement('p');
+      p.className = 'want-match';
+      p.innerHTML = '<strong>Good news:</strong> a fan is already looking for tickets to ' + esc(match.show)
+        + (facts.length ? ' (' + esc(facts.join(', ')) + ')' : '')
+        + '. We will let them know about your listing.';
+      out.appendChild(p);
+    })
+    .catch(() => { /* the confirmation stands as it was */ });
+}
 sellForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (createBtn.disabled) return;
@@ -526,6 +602,7 @@ sellForm.addEventListener('submit', async (e) => {
       }),
     });
     out.innerHTML = `<p class="ok">Listing created — not live yet.</p><p>${data.next_step}</p><p class="micro">Listing ID: <code>${data.listing_id}</code></p>`;
+    wantedMatchCallout(out, el('f-event').value, el('f-price').value, el('f-qty').value);
     try { localStorage.removeItem(SELL_DRAFT_KEY); } catch { /* best effort */ }
     sellForm.addEventListener('input', () => { createBtn.disabled = false; }, { once: true });
   } catch (err) { createBtn.disabled = false; showError(out, err); }
