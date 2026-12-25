@@ -24,6 +24,7 @@
 const crypto = require('node:crypto');
 const db = require('./db');
 const mailer = require('./mailer');
+const welcome = require('./welcome');
 const { header } = require('./http');
 
 const SESSION_SECRET = process.env.SESSION_SECRET || 'LOCAL-DEV-PLACEHOLDER-CHANGE-ME';
@@ -55,6 +56,20 @@ async function upsertUserByEmail(email, displayName) {
       id, normalized, displayName || null, 'fan', db.now()
     );
     user = await db.get('SELECT * FROM users WHERE id = ?', id);
+  }
+  // Welcome letter (2026-12-25, Scott's approval): exactly once per
+  // person, fired from this one place because every account is born
+  // here — a sign-in link request and a first listing both start at
+  // this upsert. sendWelcomeOnce checks the users.welcome_sent_at
+  // marker itself and sets it only on a confirmed send, so an
+  // existing account asking for another sign-in link is never
+  // re-sent the letter, and a mail failure is retried on a later
+  // touch instead of being lost. Awaited for the same serverless
+  // reason as the magic link below (an un-awaited send can be
+  // frozen mid-flight), and it never throws, so it cannot break
+  // sign-in.
+  if (!user.welcome_sent_at) {
+    try { await welcome.sendWelcomeOnce(user); } catch { /* sign-in proceeds either way */ }
   }
   return user;
 }
