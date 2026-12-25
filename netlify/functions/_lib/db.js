@@ -428,7 +428,7 @@ const DDL = `
   -- the one welcome email an account ever receives (see
   -- _lib/welcome.js). NULL means not sent yet. The automatic send
   -- fires from upsertUserByEmail in _lib/auth.js when an account is
-  -- created; the accounts that predate it are covered by the
+  -- created. The accounts that predate it are covered by the
   -- one-time backfill in functions/admin-welcome-backfill.js, which
   -- sets the same marker. Same idempotent ALTER pattern. Kept in
   -- step with _lib/db-pg.js.
