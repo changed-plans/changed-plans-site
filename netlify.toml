@@ -146,3 +146,10 @@
 [functions."scheduled-pricing"]
   schedule = "*/15 * * * *"
 
+
+# Wanted board (2026-12-25): the public buyer request board also
+# answers at the clean address, like haggle and reviews.
+[[redirects]]
+  from = "/wanted"
+  to = "/wanted.html"
+  status = 200
