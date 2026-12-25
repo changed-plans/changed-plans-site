@@ -180,14 +180,14 @@ async function load() {
   }
   who.innerHTML = `Working the desk as <strong>${esc(q.admin.displayName || q.admin.email)}</strong>. Every action you take is recorded under this name.`;
 
-  // Site totals (counts only, from /api/admin/stats). A stats failure
-  // never closes the desk: the queues above already loaded, so the
-  // card is simply left off.
+  // Site totals (headline counts, from /api/admin/stats). A stats
+  // failure never closes the desk: the queues above already loaded,
+  // so the card is simply left off.
   let stats = null;
   try { stats = await api('/api/admin/stats'); } catch { stats = null; }
   const statsSection = stats ? `
     <section class="desk-section"><h2>Site totals</h2>
-      <p class="meta">The headline counts, read live from the site records. An account is created the first time an email asks for a sign-in link, whether or not the link is ever clicked. Counts only: no account details are shown here.</p>
+      <p class="meta">The headline counts, read live from the site records. An account is created the first time an email asks for a sign-in link, whether or not the link is ever clicked. The counts live here; who each account belongs to is in the Members list just below.</p>
       ${table(['Measure', 'Count'], [
         `<tr><td>Accounts (sign-ups), all time</td><td>${stats.users.total}</td></tr>`,
         `<tr><td>Accounts created in November 2026</td><td>${stats.users.november_2026}</td></tr>`,
@@ -196,6 +196,26 @@ async function load() {
         `<tr><td>Listings ever created</td><td>${stats.listings.total}</td></tr>`,
         `<tr><td>Orders ever created</td><td>${stats.orders.total}</td></tr>`,
       ])}
+    </section>` : '';
+
+  // Members (the sign-up list itself, from /api/admin/users). Like
+  // stats, a failure here never closes the desk: the section is
+  // simply left off. Admin-gated on the server; this page only ever
+  // renders what the signed-in admin's own call returned.
+  let members = null;
+  try { members = await api('/api/admin/users'); } catch { members = null; }
+  const memberRows = members ? members.users.map((u) => `<tr>
+      <td><strong>${esc(u.email)}</strong>${u.display_name ? `<br/><span class="meta">${esc(u.display_name)}</span>` : ''}</td>
+      <td>${new Date(u.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
+      <td>${esc(u.role)}</td>
+      <td>${u.listings}</td>
+      <td>${u.orders_bought}</td>
+      <td>${u.orders_sold}</td>
+      <td>${u.first_transaction_completed ? 'Yes' : 'Not yet'}</td></tr>`).join('') : '';
+  const membersSection = members ? `
+    <section class="desk-section"><h2>Members</h2>
+      <p class="meta">Everyone who has signed up, newest first. An account is created the first time an email asks for a sign-in link, whether or not the link is ever clicked, so a member here may never have bought or sold anything yet.${members.total > members.returned ? ` Showing the newest ${members.returned} of ${members.total} accounts.` : ''}</p>
+      ${table(['Member', 'Joined', 'Role', 'Listings', 'Orders bought', 'Orders sold', 'First transaction'], memberRows)}
     </section>` : '';
 
   const holdRows = (q.holds || []).map((h) => `<tr>
@@ -254,6 +274,7 @@ async function load() {
 
   out.innerHTML = `
     ${statsSection}
+    ${membersSection}
     <section class="desk-section"><h2>Live listings</h2>
       <p class="meta">Everything currently on the Buy page. Take a listing down when the seller pulls it, the show has passed, or it went live by mistake. A listing with orders cannot be taken down here.</p>
       ${table(['Listing', 'Price', ''], liveRows)}
