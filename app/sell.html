@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Sell your tickets — Changed Plans</title>
 <link rel="stylesheet" href="/app/assets/app.css" />
+<style>
+  .buyers-wanting{margin-top:22px}
+  .buyers-wanting h2{margin:0 0 8px;font-size:1.35rem;letter-spacing:-.02em}
+  .bw-rows{list-style:none;margin:10px 0 0;padding:0}
+  .bw-rows li{padding:9px 0;border-top:1px solid var(--line)}
+  .bw-rows li:first-child{border-top:0}
+  .bw-rows .bw-show{font-weight:700}
+  .bw-rows .bw-facts{color:var(--muted)}
+</style>
 </head>
 <body>
 <header class="top"><nav class="nav">
@@ -42,6 +51,13 @@
   <p class="lead">List at face value or less, never above. By default you receive 100% of your price when your ticket sells; the buyer pays the only fee. First, sign in with the box at the top of this page so the listing is yours.</p>
   <p class="pitchline">Your plans changed. Your ticket’s plans don’t have to.</p>
   <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.</div>
+
+  <section class="card buyers-wanting" id="buyers-wanting" hidden>
+    <h2>Fans are looking for these tickets.</h2>
+    <p class="meta" style="margin:0">Real requests from fans, posted on our wanted board without names or contact details. If you hold tickets that match one of these, a buyer is already looking for them.</p>
+    <ul class="bw-rows" id="bw-rows"></ul>
+    <p style="margin:14px 0 0"><a href="/wanted">See everyone who is looking</a></p>
+  </section>
 
   <section class="card join-card" id="join-card">
     <h2 class="join-title">Step 1 of 2: sign in so the listing is yours</h2>
@@ -514,6 +530,52 @@ sellForm.addEventListener('submit', async (e) => {
     sellForm.addEventListener('input', () => { createBtn.disabled = false; }, { once: true });
   } catch (err) { createBtn.disabled = false; showError(out, err); }
 });
+</script>
+<script>
+(function () {
+  // Buyers Wanting panel: renders from /wanted.json, the same single
+  // data file as the wanted board, with the same field handling, so
+  // the two can never disagree. A request whose "expires" date has
+  // passed never renders. The panel starts hidden and only appears
+  // once open requests are in hand; a failed fetch or an empty list
+  // leaves it hidden and never touches the sell form.
+  var panel = document.getElementById('buyers-wanting');
+  var rows = document.getElementById('bw-rows');
+  if (!panel || !rows) return;
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function todayStr() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+  fetch('/wanted.json', { headers: { 'accept': 'application/json' } })
+    .then(function (r) { if (!r.ok) throw new Error('wanted.json ' + r.status); return r.json(); })
+    .then(function (data) {
+      var today = todayStr();
+      var open = (data.requests || []).filter(function (req) {
+        return !req.expires || req.expires >= today;
+      }).slice(0, 6);
+      if (!open.length) return;
+      rows.innerHTML = open.map(function (req) {
+        var where = [req.venue, req.city].filter(Boolean).join(', ');
+        var facts = [];
+        if (where) facts.push(where);
+        if (req.dateLabel) facts.push(req.dateLabel);
+        if (req.count) facts.push(String(req.count) + (req.count === 1 ? ' ticket' : ' tickets'));
+        if (req.budget) facts.push('Budget: ' + req.budget);
+        return '<li><span class="bw-show">' + esc(req.show) + '</span>'
+          + (facts.length ? ' <span class="bw-facts">' + esc(facts.join(' · ')) + '</span>' : '')
+          + '</li>';
+      }).join('');
+      panel.hidden = false;
+    })
+    .catch(function () { /* the panel stays hidden */ });
+})();
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
