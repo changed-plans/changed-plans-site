@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/app/assets/app.css" />
 <style>
   .desk-section{margin-top:28px}
+  .desk-section-spaced{margin-top:56px}
   .desk-section h2{font-size:1.3rem;margin:0 0 4px}
   table.desk{width:100%;border-collapse:collapse;margin-top:12px;font-size:.92rem}
   table.desk th,table.desk td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -70,6 +71,7 @@
     <button class="primary secondary" id="btn-refresh" type="button">Refresh queues</button>
   </div>
   <div id="tool-out" style="margin-top:12px"></div>
+  <div id="site-out"></div>
 </main>
 
 <script src="/app/assets/app.js"></script>
@@ -99,6 +101,7 @@ function fmtEventDate(v, state) {
   }
 }
 const out = el('desk-out');
+const siteOut = el('site-out');
 const toolOut = el('tool-out');
 
 function esc(s) {
@@ -177,6 +180,7 @@ async function load() {
   if (!me.user) {
     who.innerHTML = 'You are not signed in. Sign in with the box at the top of this page, using an admin account, to work the desk.';
     out.innerHTML = '';
+    siteOut.innerHTML = '';
     return;
   }
   let q;
@@ -185,6 +189,7 @@ async function load() {
   } catch (err) {
     who.innerHTML = `Signed in as <strong>${esc(me.user.displayName || me.user.email)}</strong> — this account is not an admin, so the desk stays closed.`;
     out.innerHTML = '';
+    siteOut.innerHTML = '';
     return;
   }
   who.innerHTML = `Working the desk as <strong>${esc(q.admin.displayName || q.admin.email)}</strong>. Every action you take is recorded under this name.`;
@@ -195,7 +200,7 @@ async function load() {
   let stats = null;
   try { stats = await api('/api/admin/stats'); } catch { stats = null; }
   const statsSection = stats ? `
-    <section class="desk-section"><h2>Site totals</h2>
+    <section class="desk-section desk-section-spaced"><h2>Site totals</h2>
       <p class="meta">The headline counts, read live from the site records. An account is created the first time an email asks for a sign-in link, whether or not the link is ever clicked. The counts live here; who each account belongs to is in the Members list just below.</p>
       ${table(['Measure', 'Count'], [
         `<tr><td>Accounts (sign-ups), all time</td><td>${stats.users.total}</td></tr>`,
@@ -291,8 +296,6 @@ async function load() {
       </div></td></tr>`).join('');
 
   out.innerHTML = `
-    ${statsSection}
-    ${membersSection}
     <section class="desk-section"><h2>Live listings</h2>
       <p class="meta">Everything currently on the Buy page. Take a listing down when the seller pulls it, the show has passed, or it went live by mistake. A listing with orders cannot be taken down here.</p>
       ${table(['Listing', 'Price', ''], liveRows)}
@@ -362,6 +365,10 @@ async function load() {
       <h3 style="margin:16px 0 6px">Recoveries owed by sellers</h3>
       ${table(['Order', 'Amount due', 'Note'], recoveryRows)}
     </section>`;
+  // Site totals and Members render last, into their own container at
+  // the bottom of the page (after the queues and Reviews), so the
+  // working desk is what a demo sees first.
+  siteOut.innerHTML = `${statsSection}${membersSection}`;
   renderReviews();
 }
 
