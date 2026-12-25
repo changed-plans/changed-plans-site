@@ -154,6 +154,15 @@ async function closeListing(listing_id) {
 }
 window.discardListing = discardListing;
 window.closeListing = closeListing;
+async function sendWelcomeBackfill() {
+  if (!confirm('Send the welcome letter now to every member who has not received it?\n\nEach member gets it once, ever: the send is recorded on their account, so nobody is sent it twice.')) return;
+  try {
+    const r = await post('/api/admin/welcome-backfill', {});
+    toolOut.innerHTML = `<p class="ok">Welcome letter sent to ${r.sent} member(s)${r.failed ? `; ${r.failed} could not be sent and stay on the list for a retry` : ''}.</p>`;
+    await load();
+  } catch (err) { showError(toolOut, err); }
+}
+window.sendWelcomeBackfill = sendWelcomeBackfill;
 
 function table(headers, rows) {
   const arr = Array.isArray(rows) ? rows : (rows ? [rows] : []);
@@ -204,6 +213,14 @@ async function load() {
   // renders what the signed-in admin's own call returned.
   let members = null;
   try { members = await api('/api/admin/users'); } catch { members = null; }
+  // Welcome letter backfill status (who has not received it yet).
+  // Like stats and members, a failure here just leaves the button off.
+  let welcomeStatus = null;
+  try { welcomeStatus = await api('/api/admin/welcome-backfill'); } catch { welcomeStatus = null; }
+  const welcomeBlock = !welcomeStatus ? '' : (welcomeStatus.pending > 0
+    ? `<p class="meta">The welcome letter has not gone to ${welcomeStatus.pending} existing member(s) yet. New sign-ups get it automatically; this send covers everyone who joined before that started.</p>
+      <p><button class="primary small" onclick="sendWelcomeBackfill()">Send welcome letter to ${welcomeStatus.pending} existing members who have not received it</button></p>`
+    : '<p class="meta">Every member has received the welcome letter.</p>');
   const memberRows = members ? members.users.map((u) => `<tr>
       <td><strong>${esc(u.email)}</strong>${u.display_name ? `<br/><span class="meta">${esc(u.display_name)}</span>` : ''}</td>
       <td>${new Date(u.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
@@ -216,6 +233,7 @@ async function load() {
     <section class="desk-section"><h2>Members</h2>
       <p class="meta">Everyone who has signed up, newest first. An account is created the first time an email asks for a sign-in link, whether or not the link is ever clicked, so a member here may never have bought or sold anything yet.${members.total > members.returned ? ` Showing the newest ${members.returned} of ${members.total} accounts.` : ''}</p>
       ${table(['Member', 'Joined', 'Role', 'Listings', 'Orders bought', 'Orders sold', 'First transaction'], memberRows)}
+      ${welcomeBlock}
     </section>` : '';
 
   const holdRows = (q.holds || []).map((h) => `<tr>
