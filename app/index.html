@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Changed Plans — Tickets at face value</title>
 <link rel="stylesheet" href="/app/assets/app.css" />
+<style>
+  .buyers-wanting{margin:22px 0 6px}
+  .buyers-wanting h2{margin:0 0 8px;font-size:1.35rem;letter-spacing:-.02em}
+  .bw-rows{list-style:none;margin:10px 0 0;padding:0}
+  .bw-rows li{padding:9px 0;border-top:1px solid var(--line)}
+  .bw-rows li:first-child{border-top:0}
+  .bw-rows .bw-show{font-weight:700}
+  .bw-rows .bw-facts{color:var(--muted)}
+</style>
 </head>
 <body>
 <header class="top"><nav class="nav">
@@ -52,6 +61,13 @@
   </section>
 
   <div id="listings" class="grid"><p class="meta">Loading tickets…</p></div>
+
+  <section class="card buyers-wanting" id="buyers-wanting" hidden>
+    <h2>Fans are looking for these tickets.</h2>
+    <p class="meta" style="margin:0">Real requests from fans, posted on our wanted board without names or contact details. Looking for a show that is not listed above? <a href="/#ticket-request">Tell us what you are looking for</a> and your request joins this board.</p>
+    <ul class="bw-rows" id="bw-rows-buy"></ul>
+    <p style="margin:14px 0 0"><a href="/wanted">See everyone who is looking</a></p>
+  </section>
 </main>
 
 <div class="hg-modal-back" id="haggle-confirm" hidden>
@@ -286,6 +302,53 @@ function fmtEventDate(v, state) {
       }
     } catch { /* no stored intent, or still signed out: the button waits for a click */ }
   } catch (err) { showError(host, err); }
+})();
+</script>
+<script>
+(function () {
+  // Buyers Wanting panel (2026-12-25): renders from /wanted.json,
+  // the same single data file as the wanted board, with the same
+  // field handling, so the two can never disagree. A request whose
+  // "expires" date has passed never renders. The panel starts
+  // hidden and only appears once open requests are in hand; a
+  // failed fetch or an empty list leaves it hidden and never
+  // touches the listings feed.
+  var panel = document.getElementById('buyers-wanting');
+  var rows = document.getElementById('bw-rows-buy');
+  if (!panel || !rows) return;
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function todayStr() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+  fetch('/wanted.json', { headers: { 'accept': 'application/json' } })
+    .then(function (r) { if (!r.ok) throw new Error('wanted.json ' + r.status); return r.json(); })
+    .then(function (data) {
+      var today = todayStr();
+      var open = (data.requests || []).filter(function (req) {
+        return !req.expires || req.expires >= today;
+      }).slice(0, 6);
+      if (!open.length) return;
+      rows.innerHTML = open.map(function (req) {
+        var where = [req.venue, req.city].filter(Boolean).join(', ');
+        var facts = [];
+        if (where) facts.push(where);
+        if (req.dateLabel) facts.push(req.dateLabel);
+        if (req.count) facts.push(String(req.count) + (req.count === 1 ? ' ticket' : ' tickets'));
+        if (req.budget) facts.push('Budget: ' + req.budget);
+        return '<li><span class="bw-show">' + esc(req.show) + '</span>'
+          + (facts.length ? ' <span class="bw-facts">' + esc(facts.join(' · ')) + '</span>' : '')
+          + '</li>';
+      }).join('');
+      panel.hidden = false;
+    })
+    .catch(function () { /* the panel stays hidden */ });
 })();
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
