@@ -23,8 +23,10 @@ exports.handler = async (event) => {
   if (!admin) return forbidden('Admin only.');
   try {
     const inbound = (await db.all(
-      `SELECT t.id AS transfer_id, t.status AS transfer_status_step, l.*
+      `SELECT t.id AS transfer_id, t.status AS transfer_status_step, l.*,
+              su.email AS seller_email, su.display_name AS seller_name
          FROM transfers t JOIN listings l ON l.id = t.listing_id
+         JOIN users su ON su.id = l.seller_id
         WHERE t.direction = 'inbound' AND t.status != 'verified' AND l.status = 'awaiting_transfer'
         ORDER BY t.created_at ASC`
     )).map((r) => ({
@@ -32,6 +34,13 @@ exports.handler = async (event) => {
       listing_id: r.id, event_name: r.event_name, event_date: r.event_date,
       seats: r.seats, qty: r.qty, face_value: formatCents(r.face_price_cents),
       seller_id: r.seller_id,
+      // The seller is a signed-in account holder, never a stranger:
+      // the desk row names them and carries their account email, the
+      // same way outbound rows carry the buyer's (added 2026-12-27,
+      // after two inbound records sat un-chaseable with no contact
+      // path shown).
+      seller_email: r.seller_email,
+      seller_name: r.seller_name || null,
       delivery_method: r.delivery_method || 'transfer_in',
       wallet_name: r.wallet_name || null,
       wallet_account_email: r.wallet_account_email || null,
