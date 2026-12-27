@@ -20,6 +20,18 @@
  *  - The optional settings: staged price drops and the three
  *    numbers, postal address, how the seller heard about us, and
  *    the text-alert number.
+ *  - The pricing settings (2026-12-27): who pays the fee, and the
+ *    parity price. Create now always settles the standard split
+ *    (buyer pays) and the price exactly as entered; both choices
+ *    moved here, to the step after create. A fee_split change is
+ *    validated the way create validates the same choice, including
+ *    the Illinois ceiling re-checked against the listing's stored
+ *    price and face value under the new split. The parity price is
+ *    the one price change this handler can make: the price at which
+ *    the buyer's total under the standard buyer-paid fee equals the
+ *    face value, computed from the listing's stored face value with
+ *    the Sell form's formula (face / 1.14, rounded to the cent). It
+ *    presumes the standard split and is refused under any other.
  *
  * Owner-only: the caller must be the signed-in seller who owns the
  * listing (same session resolution as listings-create.js). Only the
@@ -38,14 +50,14 @@
  *         endgame_floor?, endgame_authorized?,
  *         seller_postal_address?, hear_about?, phone?, sms_opt_in?,
  *         delivery_method?, wallet_delivery?, wallet_account_email?,
- *         payout_hold_ack? }
+ *         payout_hold_ack?, fee_split?, pricing_parity? }
  *         (floors as dollar strings; an empty string clears a floor,
  *         the address, or the source channel)
  */
 const db = require('./_lib/db');
 const { ok, badRequest, unauthorized, forbidden, notFound, parseBody, serverError } = require('./_lib/http');
-const { dollarsToCents, normalizeFeeSplit, minPriceForNetCents, formatCents } = require('./_lib/money');
-const { rulesForState } = require('./_lib/state-rules');
+const { dollarsToCents, normalizeFeeSplit, feeSplitForListing, minPriceForNetCents, formatCents, FEE_SPLITS } = require('./_lib/money');
+const { rulesForState, priceCeilingCheck } = require('./_lib/state-rules');
 const auth = require('./_lib/auth');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -125,11 +137,75 @@ exports.handler = async (event) => {
     if (endgameAuthorized && endgameFloorCents === null) {
       return badRequest('Pre-authorizing the endgame needs your endgame floor: your real number on the morning of the event.');
     }
-    // The listing's own fee split governs the net-floor check, the
-    // same contradiction create refuses at intake.
-    const feeSplit = normalizeFeeSplit({ buyerBps: listing.fee_buyer_bps, sellerBps: listing.fee_seller_bps });
-    if (pocketFloorCents !== null && feeSplit && feeSplit.sellerBps > 0 &&
-        minPriceForNetCents(pocketFloorCents, feeSplit) > listing.face_price_cents) {
+    // --- Fee split and the parity price (Step 2 pricing; mirrors
+    // create) ------------------------------------------------------
+    // Who pays the fee settles at create under the standard choice;
+    // the seller can change it here. The change is validated the way
+    // create validates the same choice: an unknown split is refused
+    // with create's message, and the Illinois ceiling is re-checked
+    // below against the listing's stored price and face value under
+    // the new split's bearer. The split that governs the rest of
+    // this save (the net-floor check included) is the effective one:
+    // the new split when one is given, the listing's own otherwise.
+    let newFeeSplit = null;
+    if (given('fee_split')) {
+      newFeeSplit = normalizeFeeSplit(b.fee_split);
+      if (!newFeeSplit) {
+        return badRequest(
+          'fee_split must be one of ' + Object.keys(FEE_SPLITS).join(', ') +
+          ', or shares that sum to the 14% total fee. The total fee itself does not change.'
+        );
+      }
+    }
+    const effectiveFeeSplit = newFeeSplit || feeSplitForListing(listing);
+    // The parity price: the price at which the buyer's total under
+    // the standard buyer-paid fee equals the face value, computed
+    // from the listing's STORED face value with the Sell form's
+    // formula (face / 1.14, rounded to the cent). It presumes the
+    // standard split: under any other split the buyer's total is
+    // not the price plus the full fee, so the figure has no meaning
+    // and the request is refused. This is the only price change
+    // this handler can make; no other price arrives here.
+    let newPriceCents = listing.price_cents;
+    let parityApplied = false;
+    if (given('pricing_parity') && b.pricing_parity === true) {
+      if (effectiveFeeSplit.key !== 'standard') {
+        return badRequest(
+          'The parity price goes with the standard fee choice, where the buyer pays the fee: ' +
+          'it is the price at which the buyer\'s total, fee included, comes to exactly face value. ' +
+          'This listing runs under a different fee choice, so the parity price does not apply. ' +
+          'Choose the standard fee choice, or leave your price as it is.'
+        );
+      }
+      newPriceCents = Math.round((listing.face_price_cents * 100) / 114);
+      parityApplied = true;
+    }
+    // Illinois ceiling (section 1.5(a)), re-checked the way create
+    // checks it whenever the price or the fee bearer is changing:
+    // in buyer-fee mode the fee counts inside the capped buyer
+    // total, so the price may not pass face / 1.14; in seller-fee
+    // mode the buyer pays the price alone and any price at or under
+    // face qualifies. The refusal is create's, word for word.
+    if (newFeeSplit || parityApplied) {
+      const ceiling = priceCeilingCheck(
+        { event_state: listing.event_state, location: listing.location, face_price_cents: listing.face_price_cents, fee_bearer: effectiveFeeSplit.buyerBps === 0 ? 'seller' : 'buyer' },
+        newPriceCents);
+      if (!ceiling.ok) {
+        return badRequest(
+          `We cannot list these tickets at ${formatCents(newPriceCents)} for an Illinois event: Illinois law ` +
+          '(the Ticket Sale and Resale Act, section 1.5) caps the total a buyer pays at the price printed ' +
+          'on the ticket, and when the buyer pays our 14% fee it counts inside that total. At a face value ' +
+          `of ${formatCents(listing.face_price_cents)}, the most we can list these at with the buyer paying the fee is ` +
+          `${formatCents(ceiling.ceilingCents)} per ticket. Lower your price to that figure or less, or ` +
+          'take the fee as a seller fee instead: the buyer then pays your price alone, which is at or ' +
+          'under face, and you net 86% of your price.'
+        );
+      }
+    }
+    // The effective fee split governs the net-floor check, the same
+    // contradiction create refuses at intake.
+    if (pocketFloorCents !== null && effectiveFeeSplit.sellerBps > 0 &&
+        minPriceForNetCents(pocketFloorCents, effectiveFeeSplit) > listing.face_price_cents) {
       return badRequest(
         'With the fee split on this listing, no price at or under face value nets your pocket floor: ' +
         'your share of the fee comes out of the price before the floor is measured. ' +
@@ -238,6 +314,13 @@ exports.handler = async (event) => {
     if (given('endgame_authorized')) { sets.push('endgame_authorized = ?'); params.push(endgameAuthorized ? 1 : 0); }
     if (given('seller_postal_address')) { sets.push('seller_postal_address = ?'); params.push(sellerPostalAddress); }
     if (given('hear_about')) { sets.push('source_channel = ?'); params.push(sourceChannel); }
+    if (newFeeSplit) {
+      sets.push('fee_split_key = ?'); params.push(newFeeSplit.key);
+      sets.push('fee_buyer_bps = ?'); params.push(newFeeSplit.buyerBps);
+      sets.push('fee_seller_bps = ?'); params.push(newFeeSplit.sellerBps);
+      sets.push('fee_bearer = ?'); params.push(newFeeSplit.buyerBps === 0 ? 'seller' : 'buyer');
+    }
+    if (parityApplied) { sets.push('price_cents = ?'); params.push(newPriceCents); }
     if (deliveryResult) {
       sets.push('delivery_method = ?'); params.push(deliveryResult.delivery_method);
       sets.push('wallet_name = ?'); params.push(deliveryResult.wallet_name);
@@ -258,6 +341,14 @@ exports.handler = async (event) => {
         endgame_floor: endgameFloorCents === null ? null : formatCents(endgameFloorCents),
         endgame_authorized: endgameAuthorized,
       },
+      ...(newFeeSplit ? {
+        fee_split: {
+          key: newFeeSplit.key,
+          buyer_percent: newFeeSplit.buyerBps / 100,
+          seller_percent: newFeeSplit.sellerBps / 100,
+        },
+      } : {}),
+      ...(parityApplied ? { price: formatCents(newPriceCents) } : {}),
       ...(deliveryResult ? {
         delivery: {
           delivery_method: deliveryResult.delivery_method,
