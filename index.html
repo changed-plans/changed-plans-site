@@ -171,18 +171,21 @@
           <div class="form-layout">
             <form id="ticketRequestForm" class="form-card" name="ticket-request" method="POST" data-netlify="true" netlify-honeypot="_honey"><div class="form-grid">
               <input type="hidden" name="form-name" value="ticket-request" />
-              <input type="hidden" name="contact_consent" value="Yes" />
               <label class="hp" aria-hidden="true">Leave this field empty<input type="text" name="_honey" tabindex="-1" autocomplete="off" /></label>
               <div class="wide"><label for="reqEvent">Event</label><input id="reqEvent" name="event_name" required placeholder="What do you want to see?" /></div>
               <div class="wide"><label for="reqDates">Acceptable performance dates</label><input id="reqDates" name="performance_dates" required placeholder="One date, a range, or a few options, e.g. Dec 20 to Dec 27" /></div>
               <div><label for="reqQty">Number of tickets</label><select id="reqQty" name="ticket_count" required><option value="">Choose one</option><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
               <div><label for="reqBudget">Maximum total budget including fees</label><input id="reqBudget" name="max_budget" type="number" min="1" required placeholder="$ total, all in" /></div>
+              <div class="wide"><label for="reqSeats">Seating preferences (optional)</label><input id="reqSeats" name="seating_preferences" placeholder="Section, row, aisle seats, or anywhere is fine" /></div>
+              <div><label for="reqName">Your name</label><input id="reqName" name="full_name" autocomplete="name" required placeholder="Your name" /></div>
               <div><label for="reqEmail">Your email</label><input id="reqEmail" name="email" type="email" autocomplete="email" required placeholder="you@example.com" /></div>
+              <div><label for="reqPhone">Your phone (optional)</label><input id="reqPhone" name="phone" type="tel" autocomplete="tel" placeholder="Only if you prefer a call or text" /></div>
+              <div class="wide"><label class="checkline"><input id="reqConsent" name="contact_consent" type="checkbox" value="Yes" required /> You can contact me about tickets matching this request.</label></div>
               <div class="wide"><button class="primary full" type="submit">Ask us to look for these</button></div>
-              <p class="privacy-line wide">Sending this request is asking us to email you about it: if seats that fit turn up, we will be in touch at the email you gave us. We will only use these details to look for your tickets and to contact you about this request.</p>
+              <p class="privacy-line wide">We will only use these details to look for your tickets and to contact you about this request.</p>
               <p id="reqStatus" class="inline-status wide" role="status" aria-live="polite" hidden></p>
             </div></form>
-            
+            <aside class="form-note"><h3>How this works</h3><p>Your request goes to a real person, the founder, not a waitlist bot. We check what is listed now and what our sellers may be holding.</p><h3>No promises, just the search</h3><p>Some shows we will find. Some we will not. Asking costs nothing, and we will only ever contact you about this request.</p></aside>
           </div>
         </div>
       </section>
@@ -320,18 +323,21 @@
           <div class="form-layout">
             <form id="ticketRequestFormBrowse" class="form-card" name="ticket-request" method="POST" data-netlify="true" netlify-honeypot="_honey"><div class="form-grid">
               <input type="hidden" name="form-name" value="ticket-request" />
-              <input type="hidden" name="contact_consent" value="Yes" />
               <label class="hp" aria-hidden="true">Leave this field empty<input type="text" name="_honey" tabindex="-1" autocomplete="off" /></label>
               <div class="wide"><label for="reqEventB">Event</label><input id="reqEventB" name="event_name" required placeholder="What do you want to see?" /></div>
               <div class="wide"><label for="reqDatesB">Acceptable performance dates</label><input id="reqDatesB" name="performance_dates" required placeholder="One date, a range, or a few options, e.g. Dec 20 to Dec 27" /></div>
               <div><label for="reqQtyB">Number of tickets</label><select id="reqQtyB" name="ticket_count" required><option value="">Choose one</option><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
               <div><label for="reqBudgetB">Maximum total budget including fees</label><input id="reqBudgetB" name="max_budget" type="number" min="1" required placeholder="$ total, all in" /></div>
+              <div class="wide"><label for="reqSeatsB">Seating preferences (optional)</label><input id="reqSeatsB" name="seating_preferences" placeholder="Section, row, aisle seats, or anywhere is fine" /></div>
+              <div><label for="reqNameB">Your name</label><input id="reqNameB" name="full_name" autocomplete="name" required placeholder="Your name" /></div>
               <div><label for="reqEmailB">Your email</label><input id="reqEmailB" name="email" type="email" autocomplete="email" required placeholder="you@example.com" /></div>
+              <div><label for="reqPhoneB">Your phone (optional)</label><input id="reqPhoneB" name="phone" type="tel" autocomplete="tel" placeholder="Only if you prefer a call or text" /></div>
+              <div class="wide"><label class="checkline"><input id="reqConsentB" name="contact_consent" type="checkbox" value="Yes" required /> You can contact me about tickets matching this request.</label></div>
               <div class="wide"><button class="primary full" type="submit">Ask us to look for these</button></div>
-              <p class="privacy-line wide">Sending this request is asking us to email you about it: if seats that fit turn up, we will be in touch at the email you gave us. We will only use these details to look for your tickets and to contact you about this request.</p>
+              <p class="privacy-line wide">We will only use these details to look for your tickets and to contact you about this request.</p>
               <p id="reqStatusBrowse" class="inline-status wide" role="status" aria-live="polite" hidden></p>
             </div></form>
-            
+            <aside class="form-note"><h3>How this works</h3><p>Your request goes to a real person, the founder, not a waitlist bot. We check what is listed now and what our sellers may be holding.</p><h3>No promises, just the search</h3><p>Some shows we will find. Some we will not. Asking costs nothing, and we will only ever contact you about this request.</p></aside>
           </div>
         </div>
       </section>
@@ -432,15 +438,6 @@
   function requestThanks(status,email){
     status.innerHTML='Thanks. Your request is with us. We will start looking, and if we find seats that fit, we will be in touch at the email you gave us. We cannot promise we will find them, but we will look.';
   }
-  // Prefill the request forms' email from the address a visitor
-  // already gave us on this site (the same carry-over the join boxes
-  // use), so nobody retypes it here either.
-  (function(){
-    var em='';
-    try{ em=new URLSearchParams(location.search).get('email')||localStorage.getItem('mpc_prefill_email')||''; }catch(err){}
-    if(!em) return;
-    ['reqEmail','reqEmailB'].forEach(function(id){ var n=document.getElementById(id); if(n&&!n.value) n.value=em; });
-  })();
   submitRelay(document.getElementById('ticketRequestForm'),document.getElementById('reqStatus'),requestThanks);
   submitRelay(document.getElementById('ticketRequestFormBrowse'),document.getElementById('reqStatusBrowse'),requestThanks);
   document.getElementById('venueInterest').addEventListener('click',function(){modal.innerHTML='<button class="close-x" aria-label="Close">×</button><p class="micro">VENUE PARTNERSHIP CONCEPT</p><h2>Start with a fair exchange.</h2><p>A participating venue could direct patrons here when plans change, set face-value resale rules, and let verified fans handle the exchange.</p><p class="notice">This preview does not collect inquiries yet. The next public version can add a real venue contact path.</p><button class="secondary full" id="closeVenue">Got it</button>';dialog.showModal();modal.querySelector('.close-x').onclick=function(){dialog.close()};document.getElementById('closeVenue').onclick=function(){dialog.close()}});
