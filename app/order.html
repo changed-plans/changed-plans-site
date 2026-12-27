@@ -27,20 +27,12 @@
     <a href="/app/admin.html">Desk</a>
     <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
   </span>
-  <div class="signin-wrap">
-    <form class="signin join-form" id="signin-form">
-      <input id="signin-email" class="join-email" type="email" placeholder="Your email" required />
-      <button class="primary" type="submit">Sign in or join</button>
-    </form>
-    <span class="signin-note">New here? This box creates your free account.</span>
-    <span id="signin-out" class="micro join-out"></span>
-  </div>
 </nav></header>
 
 <main class="wrap">
   <section class="card join-card" id="join-card">
     <h2 class="join-title">Sign in or join</h2>
-    <p class="join-body">Enter your email and we will send you a sign-in link. New here? This box creates your free account. We email you a link, and that is the whole sign up. No password, and nothing to remember.</p>
+    <p class="join-body">Enter your email; we'll send a sign-in link. New here, this creates your free account.</p>
     <form class="join-form join-card-form">
       <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
       <button class="primary join-btn" type="submit">Sign in or join</button>
@@ -48,7 +40,11 @@
     <p class="join-out micro" role="status" aria-live="polite"></p>
   </section>
   <h1>Order status</h1>
-  <p class="lead">Sign in with the email you bought with, then enter your order ID.</p>
+  <p class="lead">Sign in with the email you bought with and your orders are listed below. You can also look one up by its order ID.</p>
+  <section id="my-orders" hidden>
+    <h2>Your orders</h2>
+    <div id="my-orders-list"></div>
+  </section>
   <form class="app card" id="order-form">
     <div><label for="oid">Order ID</label><input id="oid" required placeholder="ord_…" value="" /></div>
     <button class="primary" type="submit">Look up</button>
@@ -97,7 +93,7 @@ async function lookup(id) {
         <div class="qty-row"><span>${order.qty} ticket(s)</span><span>${order.price_total}</span></div>
         <div class="fee-row"><span>Face value total</span><span>${order.face_total}</span></div>
         <div class="fee-row"><span>Buyer fee</span><span>${order.fee_waived ? 'waived (first transaction)' : order.buyer_fee}</span></div>
-        ${(!order.fee_waived && order.seller_fee && order.seller_fee !== '$0.00') ? `<div class="fee-row"><span>Seller fee</span><span>${order.seller_fee} (paid by the seller out of the ticket price; the seller receives ${order.seller_payout})</span></div>` : ''}
+        ${((order.viewer_role === 'seller' || order.viewer_role === 'admin') && !order.fee_waived && order.seller_fee && order.seller_fee !== '$0.00') ? `<div class="fee-row"><span>Seller fee</span><span>${order.seller_fee} (paid by the seller out of the ticket price; the seller receives ${order.seller_payout})</span></div>` : ''}
         <div class="total-row"><span>Total paid</span><span>${order.total_paid}</span></div>
         ${transfer ? `<p class="meta">Ticket transfer to you: ${transfer.status}</p>` : ''}
         ${delivery && delivery.method === 'directed_share' ? `<div class="restrictions"><strong>Delivery: ${delivery.wallet_name || 'venue wallet'} share.</strong><br/>
@@ -109,6 +105,31 @@ async function lookup(id) {
   } catch (err) { showError(out, err); }
 }
 el('order-form').addEventListener('submit', (e) => { e.preventDefault(); lookup(el('oid').value.trim()); });
+// Your orders (2026-12-27): a signed-in buyer's orders come from the
+// session, so nobody has to dig an ord_… id out of their email to see
+// a purchase. Picking one loads it below. Signed out, the list stays
+// hidden and the lookup box above remains the way in.
+(async () => {
+  let data = null;
+  try { data = await api('/api/orders'); } catch { /* signed out or offline */ }
+  if (!data) return;
+  const sec = el('my-orders');
+  const list = el('my-orders-list');
+  sec.hidden = false;
+  if (!data.orders.length) {
+    list.innerHTML = '<p class="meta">No orders on this account yet.</p>';
+    return;
+  }
+  list.innerHTML = data.orders.map((o) => `
+    <button class="card my-order-row" type="button" data-oid="${o.id}" style="display:block;width:100%;text-align:left;margin:0 0 10px;cursor:pointer">
+      <strong>${o.listing.event_name}</strong><br/>
+      <span class="meta">${fmtEventDate(o.listing.event_date, o.listing.event_state)} · ${o.listing.venue} · ${o.qty} ticket(s) · ${o.total_paid} · Status: ${o.status.replace(/_/g, ' ')}</span>
+    </button>`).join('');
+  list.querySelectorAll('.my-order-row').forEach((b) => b.addEventListener('click', () => {
+    el('oid').value = b.getAttribute('data-oid');
+    lookup(b.getAttribute('data-oid'));
+  }));
+})();
 if (qs('id')) lookup(qs('id'));
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
