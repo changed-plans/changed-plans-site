@@ -167,3 +167,10 @@
   from = "/wanted"
   to = "/wanted.html"
   status = 200
+
+# Ask us to look (2026-12-27): the ticket-request page also
+# answers at the clean address, like the wanted board.
+[[redirects]]
+  from = "/ask"
+  to = "/ask.html"
+  status = 200
