@@ -136,7 +136,7 @@ const SELL_DRAFT_FIELDS = [
   'f-event', 'f-date', 'f-venue', 'f-location', 'f-seats', 'f-qty',
   'f-face', 'f-price', 'f-state', 'f-restrictions',
   'f-address', 'f-obstructed', 'f-hear', 'f-delivery', 'f-wallet-email', 'f-ticket-email',
-  'f-pocket', 'f-endgame',
+  'f-pocket', 'f-endgame', 'f-email',
 ];
 const SELL_DRAFT_BOOLS = ['f-drops', 'f-payout-ack', 'f-endgame-auth', 'f-parity'];
 const SELL_DRAFT_CHOICES = ['fee-split'];
