@@ -27,20 +27,12 @@
     <a href="/app/admin.html">Desk</a>
     <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
   </span>
-  <div class="signin-wrap">
-    <form class="signin join-form" id="signin-form">
-      <input id="signin-email" class="join-email" type="email" placeholder="Your email" required />
-      <button class="primary" type="submit">Sign in or join</button>
-    </form>
-    <span class="signin-note">New here? This box creates your free account.</span>
-    <span id="signin-out" class="micro join-out"></span>
-  </div>
 </nav></header>
 
 <main class="wrap">
   <section class="card join-card" id="join-card">
     <h2 class="join-title">Sign in or join</h2>
-    <p class="join-body">Enter your email and we will send you a sign-in link. New here? This box creates your free account. We email you a link, and that is the whole sign up. No password, and nothing to remember.</p>
+    <p class="join-body">Enter your email; we'll send a sign-in link. New here, this creates your free account.</p>
     <form class="join-form join-card-form">
       <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
       <button class="primary join-btn" type="submit">Sign in or join</button>
@@ -48,9 +40,12 @@
     <p class="join-out micro" role="status" aria-live="polite"></p>
   </section>
   <h1>A real dispute process.</h1>
-  <p class="lead">Commitment #8 of the Changed Plans Code: every transaction has a named human on our side. Your dispute is answered within two business days, decided against the published Code — and if we got it wrong, the remedy is a refund, not an argument. If you were turned away because a ticket was invalid, that's a full refund (commitment #6).</p>
+  <p class="lead">Every dispute gets a named human on our side and an answer within two business days.</p>
 
   <form class="app card" id="dispute-form">
+    <div id="d-orders-wrap" hidden><label for="d-order-pick">Your orders</label>
+      <select id="d-order-pick"><option value="">Choose an order…</option></select>
+    </div>
     <div><label for="d-order">Order ID</label><input id="d-order" required placeholder="ord_…" /></div>
     <div><label for="d-category">What happened?</label>
       <select id="d-category">
@@ -60,7 +55,7 @@
         <option value="other">Something else</option>
       </select>
     </div>
-    <div><label for="d-desc">Tell us what happened</label><textarea id="d-desc" required placeholder="The more specific, the faster we can make it right."></textarea></div>
+    <div><label for="d-desc">Tell us what happened (a sentence or two — at least 10 characters)</label><textarea id="d-desc" required placeholder="The more specific, the faster we can make it right."></textarea></div>
     <button class="primary" type="submit">Open dispute</button>
     <div id="dispute-out"></div>
   </form>
@@ -69,6 +64,24 @@
 <script src="/app/assets/app.js"></script>
 <script>
 if (qs('order')) el('d-order').value = qs('order');
+// Your orders (2026-12-27): a signed-in buyer picks their order from
+// the list instead of typing an ord_… id; the typed box below stays
+// as the fallback for anyone not signed in.
+(async () => {
+  let data = null;
+  try { data = await api('/api/orders'); } catch { /* signed out or offline */ }
+  if (!data || !data.orders.length) return;
+  const pick = el('d-order-pick');
+  data.orders.forEach((o) => {
+    const opt = document.createElement('option');
+    opt.value = o.id;
+    opt.textContent = `${o.listing.event_name} — ${o.status.replace(/_/g, ' ')} (${o.id})`;
+    pick.appendChild(opt);
+  });
+  el('d-orders-wrap').hidden = false;
+  if (qs('order')) pick.value = qs('order');
+  pick.addEventListener('change', () => { if (pick.value) el('d-order').value = pick.value; });
+})();
 el('dispute-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const out = el('dispute-out');
