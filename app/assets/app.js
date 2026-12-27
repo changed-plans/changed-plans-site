@@ -94,10 +94,10 @@ async function wireJoinCards() {
   let user = null;
   try { user = (await api('/api/auth/me')).user; } catch { /* signed out or offline */ }
   if (!user) return;
-  cards.forEach((card) => {
-    card.innerHTML = `<h2 class="join-title">You are signed in</h2>
-      <p class="join-body">Signed in as ${user.email}. Your account is ready: the forms and Buy buttons on this page are yours to use.</p>`;
-  });
+  // Signed in: the card has nothing left to ask, so it goes away
+  // entirely rather than narrating the signed-in state (Scott's
+  // ruling, 2026-12-27: no "You are signed in" card).
+  cards.forEach((card) => { card.remove(); });
 }
 
 document.addEventListener('DOMContentLoaded', wireJoinCards);
