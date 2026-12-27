@@ -1,11 +1,25 @@
 'use strict';
 /**
- * PATCH /api/listings — Step 2 settings save (2026-12-27 two-step
- * Sell form). The listing is created by POST with only the fields a
- * listing needs; the optional settings (staged price drops and the
- * three numbers, postal address, how the seller heard about us, and
- * the text-alert number) save onto the listing afterwards, from the
- * confirmation screen, through this handler.
+ * PATCH /api/listings — Step 2 saves (2026-12-27 two-step Sell
+ * form). The listing is created by POST with only the fields a
+ * listing needs; two kinds of saves land on it afterwards, from the
+ * confirmation screen, through this handler:
+ *
+ *  - The GO-LIVE block: the delivery method and the ticket account
+ *    email. Create no longer collects them (an absent delivery
+ *    payload at create stores the standard transfer-in defaults and
+ *    a null wallet email), so the route is settled here instead,
+ *    before the tickets move. Validation mirrors listings-create.js
+ *    exactly: the DCPA Ticket Wallet choice maps to directed_share
+ *    and is refused for a listing whose state has no directed-share
+ *    rules, the wallet route needs the email on the account that
+ *    holds the tickets and the payout-hold acknowledgment (create
+ *    requires the acknowledgment as a gate and stores no column for
+ *    it; the same is true here), and the standard route needs a
+ *    plausible ticket account email.
+ *  - The optional settings: staged price drops and the three
+ *    numbers, postal address, how the seller heard about us, and
+ *    the text-alert number.
  *
  * Owner-only: the caller must be the signed-in seller who owns the
  * listing (same session resolution as listings-create.js). Only the
@@ -22,14 +36,23 @@
  *
  * Body: { listing_id, allow_price_drops?, pocket_floor?,
  *         endgame_floor?, endgame_authorized?,
- *         seller_postal_address?, hear_about?, phone?, sms_opt_in? }
+ *         seller_postal_address?, hear_about?, phone?, sms_opt_in?,
+ *         delivery_method?, wallet_delivery?, wallet_account_email?,
+ *         payout_hold_ack? }
  *         (floors as dollar strings; an empty string clears a floor,
  *         the address, or the source channel)
  */
 const db = require('./_lib/db');
 const { ok, badRequest, unauthorized, forbidden, notFound, parseBody, serverError } = require('./_lib/http');
 const { dollarsToCents, normalizeFeeSplit, minPriceForNetCents, formatCents } = require('./_lib/money');
+const { rulesForState } = require('./_lib/state-rules');
 const auth = require('./_lib/auth');
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Where sellers send tickets inside Ticketmaster; the same default
+// listings-create.js uses for its transfer instructions.
+const TRANSFER_TO = process.env.TRANSFER_TO_EMAIL || 'scott@myplanschanged.com';
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'PATCH') return badRequest('PATCH only.');
@@ -140,6 +163,72 @@ exports.handler = async (event) => {
         : (String(b.hear_about).trim().replace(/\s+/g, ' ').slice(0, 120) || null);
     }
 
+    // --- Delivery (the go-live block; mirrors create) ----------------
+    // Create stores the standard transfer-in defaults when no route
+    // was chosen there, so the route is settled here, in Step 2,
+    // before the tickets move. The mapping and the refusals are
+    // create's: the DCPA Ticket Wallet choice (delivery_method
+    // 'directed_share', or wallet_delivery 'dcpa_ticket_wallet')
+    // selects the directed share flow and is available only where
+    // the listing's state rules carry it; the wallet route needs the
+    // email on the account that holds the tickets and the payout-hold
+    // acknowledgment (create requires the acknowledgment as a gate
+    // and stores no column for it, and neither does this handler);
+    // the standard route needs a plausible ticket account email.
+    let deliveryResult = null;
+    const deliveryGiven = given('delivery_method') || given('wallet_delivery') ||
+      given('wallet_account_email') || given('payout_hold_ack');
+    if (deliveryGiven) {
+      const wantsDirected = b.delivery_method === 'directed_share' || b.wallet_delivery === 'dcpa_ticket_wallet';
+      let deliveryMethod = 'transfer_in';
+      let walletName = null;
+      let walletAccountEmail = null;
+      if (wantsDirected) {
+        const rules = rulesForState(listing.event_state);
+        if (!rules || !rules.directedShare) {
+          return badRequest('Directed share delivery is available only for Colorado wallet events in this test.');
+        }
+        walletAccountEmail = String(b.wallet_account_email || '').trim().toLowerCase();
+        if (!EMAIL_RE.test(walletAccountEmail)) {
+          return badRequest('For a DCPA Ticket Wallet listing, we need the email address on the DCPA account that holds the tickets, so the desk can check the holding.');
+        }
+        if (!b.payout_hold_ack) {
+          return badRequest('Directed share listings need one acknowledgment: because a wallet share can be taken back until the ticket is used, your payout is held until after the performance. Tick the box so the term is agreed before the listing goes live.');
+        }
+        deliveryMethod = 'directed_share';
+        walletName = rules.directedShare.walletName;
+      } else {
+        walletAccountEmail = String(b.wallet_account_email || '').trim().toLowerCase();
+        if (!EMAIL_RE.test(walletAccountEmail)) {
+          return badRequest('That ticket account email does not look like an email address. Check it and try again.');
+        }
+      }
+      deliveryResult = {
+        delivery_method: deliveryMethod,
+        wallet_name: walletName,
+        wallet_account_email: walletAccountEmail,
+        // The transfer instructions for the route just saved, in
+        // create's wording, so the seller hears at this step what
+        // create used to say at intake.
+        next_step: deliveryMethod === 'directed_share'
+          ? `Nothing to transfer now. The desk checks the tickets in your ${walletName} ` +
+            `(the account on ${walletAccountEmail}) against this listing, and only then does it go live. ` +
+            `When a buyer purchases, we will direct you to share the ticket(s) to that named buyer in the wallet. ` +
+            `The buyer's acceptance is the delivery verification, and your payout is released after the performance, ` +
+            `as you acknowledged above.`
+          : listing.event_state === 'CA'
+            ? `Transfer the ${listing.qty} ticket(s) in to the exchange's account on the platform that issued them ` +
+              `(Ticketmaster, the BroadwaySF account platform's TRANSFER flow, or the Cal Performances claim ` +
+              `by name share), using the recipient name ` +
+              `and email the desk confirms with you. Once the desk has verified the seats are present in our ` +
+              `account, matching this listing, your listing goes live: nothing can be sold before that ` +
+              `(that's our Code, #4).`
+            : `Transfer the ${listing.qty} ticket(s) in the Ticketmaster app to ${TRANSFER_TO} ` +
+              `(the Changed Plans account). Once we've verified them in our account, your ` +
+              `listing goes live — nothing can be sold before that (that's our Code, #4).`,
+      };
+    }
+
     // --- The update itself: only the Step 2 columns, only when given --
     const sets = [];
     const params = [];
@@ -149,6 +238,11 @@ exports.handler = async (event) => {
     if (given('endgame_authorized')) { sets.push('endgame_authorized = ?'); params.push(endgameAuthorized ? 1 : 0); }
     if (given('seller_postal_address')) { sets.push('seller_postal_address = ?'); params.push(sellerPostalAddress); }
     if (given('hear_about')) { sets.push('source_channel = ?'); params.push(sourceChannel); }
+    if (deliveryResult) {
+      sets.push('delivery_method = ?'); params.push(deliveryResult.delivery_method);
+      sets.push('wallet_name = ?'); params.push(deliveryResult.wallet_name);
+      sets.push('wallet_account_email = ?'); params.push(deliveryResult.wallet_account_email);
+    }
     if (sets.length) {
       sets.push('updated_at = ?'); params.push(db.now());
       params.push(listing.id);
@@ -164,6 +258,14 @@ exports.handler = async (event) => {
         endgame_floor: endgameFloorCents === null ? null : formatCents(endgameFloorCents),
         endgame_authorized: endgameAuthorized,
       },
+      ...(deliveryResult ? {
+        delivery: {
+          delivery_method: deliveryResult.delivery_method,
+          wallet_name: deliveryResult.wallet_name,
+          wallet_account_email: deliveryResult.wallet_account_email,
+        },
+        next_step: deliveryResult.next_step,
+      } : {}),
     });
   } catch (err) { return serverError(err); }
 };
