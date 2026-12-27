@@ -8,7 +8,13 @@
  *   mark_received : requested -> received   (ticket seen in our TM account)
  *   verify        : received  -> verified   — THE Code #4 GATE: the listing's
  *                   transfer_status becomes 'verified' and the listing goes
- *                   ACTIVE (buyable) in the same step. Not before.
+ *                   ACTIVE (buyable) in the same step. Not before. Verify
+ *                   also refuses until the listing's delivery details have
+ *                   been saved (the go-live step): the account email for
+ *                   the listing's delivery route must be on file, and a
+ *                   directed share listing must carry its wallet name.
+ *                   Restrictions are the seller's optional declaration
+ *                   and are NOT part of this gate.
  *
  * OUTBOUND transfers (Changed Plans -> buyer), actions:
  *   mark_sent     : queued -> sent          (transfer initiated to buyer)
@@ -76,6 +82,39 @@ exports.handler = async (event) => {
           'No proof, no confirmation.'
         );
       }
+    }
+  }
+
+  // GO-LIVE GATE (2026-12-27, Scott's ruling): an inbound verify makes
+  // the listing buyable, so it runs only once the listing's delivery
+  // details have been saved — the go-live step on the Sell page (or the
+  // intake itself, for listings created with delivery details). Saved
+  // means: the account email for the listing's delivery route is on
+  // file (wallet_account_email; both routes record it in that column),
+  // and a directed share listing also carries its wallet name. A
+  // listing created before the go-live step existed, or by the desk
+  // with no delivery details, fails here until they are recorded.
+  // Restrictions are NOT gated: they are the seller's optional
+  // declaration, disclosed on the listing as given. Checked before
+  // any writes, so a refusal changes nothing.
+  if (transfer.direction === 'inbound' && b.action === 'verify') {
+    const gateListing = await db.get('SELECT * FROM listings WHERE id = ?', transfer.listing_id);
+    if (!gateListing) return notFound('Listing not found.');
+    const missing = [];
+    if (!gateListing.wallet_account_email || !String(gateListing.wallet_account_email).trim()) {
+      missing.push('the account email for its delivery route');
+    }
+    if (isDirectedShare(gateListing) &&
+        (!gateListing.wallet_name || !String(gateListing.wallet_name).trim())) {
+      missing.push('the wallet name for its directed share route');
+    }
+    if (missing.length) {
+      return badRequest(
+        `This listing cannot be verified live yet: its delivery details have not been saved ` +
+        `(missing ${missing.join(' and ')}). The seller saves them in the go-live step on the ` +
+        `Sell page, 'How your tickets get to us'; for a desk-created listing, record the ` +
+        `delivery details on the listing first. Nothing was changed.`
+      );
     }
   }
 
