@@ -27,20 +27,12 @@
     <a href="/app/admin.html">Desk</a>
     <a href="/app/barter.html?demo=1" class="demo-entry" hidden>Demo</a>
   </span>
-  <div class="signin-wrap">
-    <form class="signin join-form" id="signin-form">
-      <input id="signin-email" class="join-email" type="email" placeholder="Your email" required />
-      <button class="primary" type="submit">Sign in or join</button>
-    </form>
-    <span class="signin-note">New here? This box creates your free account.</span>
-    <span id="signin-out" class="micro join-out"></span>
-  </div>
 </nav></header>
 
 <main class="wrap">
   <section class="card join-card" id="join-card">
     <h2 class="join-title">Sign in or join</h2>
-    <p class="join-body">Enter your email and we will send you a sign-in link. New here? This box creates your free account. We email you a link, and that is the whole sign up. No password, and nothing to remember.</p>
+    <p class="join-body">Enter your email; we'll send a sign-in link. New here, this creates your free account.</p>
     <form class="join-form join-card-form">
       <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
       <button class="primary join-btn" type="submit">Sign in or join</button>
@@ -306,7 +298,6 @@ function fmtEventDate(v, state) {
       ${allIn
         ? `<p class="meta">That total is the whole price, buyer fee included, and it is locked: it cannot go up from the total first shown for these tickets. It can only come down, if the seller's price drops before you pay${FIRST_TX_WAIVER_ACTIVE ? ' or the fee is waived on your first transaction' : ''}. Your exact total is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`
         : `<p class="meta">Your exact total (with any first-transaction waiver applied) is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>`}
-      ${firstTx ? `<p class="meta">This is your first transaction, so the buyer fee is waived in full: the total above is the ticket price alone, and it is the total you will pay.</p>` : ''}
       ${l.refund_commitment ? `<div class="restrictions"><strong>Our refund commitment for this ${stateName} event:</strong> ${l.refund_commitment}</div>` : ''}
       ${l.fl_disclosure ? `<div class="restrictions"><strong>Florida disclosure (Fla. Stat. section 817.36(1)(d)2):</strong> ${l.fl_disclosure}</div>` : ''}
       ${l.il_notice ? `
@@ -324,7 +315,7 @@ function fmtEventDate(v, state) {
       </div>` : ''}
       ${l.buyer_identity && !l.directed_share ? `
       <div class="restrictions"><strong>How delivery works for this listing: a transfer into your own ticket account.</strong>
-        The exchange already holds these tickets: the seller transferred them in and we verified them before this listing went live. After you pay, your money is held by the exchange, and we transfer the tickets to you on the platform that issued them (Ticketmaster, the BroadwaySF account platform, or the Cal Performances claim by name share). Tell us the account to aim the transfer at:
+        After you pay, your money is held by the exchange, and we transfer the tickets to you on the platform that issued them (Ticketmaster, the BroadwaySF account platform, or the Cal Performances claim by name share). Tell us the account to aim the transfer at:
         <div style="margin-top:12px">
           <label for="buyer-name">Your full name, exactly as it appears on that ticket account</label>
           <input id="buyer-name" autocomplete="name" placeholder="Full name" />
@@ -349,6 +340,7 @@ function fmtEventDate(v, state) {
         <p class="meta" style="margin-top:10px">Use the DCPA Ticket Wallet itself, not Apple or Google Wallet. The QR code appears in the wallet three hours before the performance. Wallet share listings stay open right up to the show and into it, because a share takes minutes to reach your account.</p>
         ${l.directed_share.performance_started && !l.directed_share.sales_closed ? '<p class="meta" style="margin-top:10px"><strong>This performance has already started.</strong> You can still buy, and the share can still reach your wallet in minutes, but late seating is the house\'s call: the venue decides if and when latecomers are seated. Your money stays held until you are in the theatre, so if you are not seated, you are refunded.</p>' : ''}
       </div>` : ''}
+      <p class="meta">Clicking Buy Now holds these tickets for you for 15 minutes while you pay, so nobody else can buy them in the meantime.</p>
       ${l.directed_share && l.directed_share.sales_closed
         ? '<p class="err">Sales for this listing have closed: the performance has ended.</p>'
         : `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
@@ -371,6 +363,35 @@ function fmtEventDate(v, state) {
           summary.appendChild(note);
         }
       } catch { /* display only: the server enforces the lock either way */ }
+    }
+    // Identity prefills (2026-12-27): the ticket-account email is
+    // usually the address the buyer just signed in with, which the
+    // session already holds, and their full name is on their most
+    // recent order — so both fields arrive filled, still editable,
+    // and a prefill never overwrites anything the buyer types here.
+    // Mirrors the haggle window's alert-email prefill from the account.
+    const nameInput = el('buyer-name');
+    const walletEmailInput = el('buyer-wallet-email');
+    if (nameInput || walletEmailInput) {
+      let nameTouched = false;
+      let emailTouched = false;
+      if (nameInput) nameInput.addEventListener('input', () => { nameTouched = true; });
+      if (walletEmailInput) walletEmailInput.addEventListener('input', () => { emailTouched = true; });
+      (async () => {
+        try {
+          const me = await api('/api/auth/me');
+          if (walletEmailInput && !emailTouched && !walletEmailInput.value && me.user && me.user.email) {
+            walletEmailInput.value = me.user.email;
+          }
+        } catch { /* signed out or offline: the field stays blank */ }
+        if (nameInput && !nameTouched && !nameInput.value) {
+          try {
+            const data = await api('/api/orders');
+            const prior = (data.orders || []).find((o) => o.buyer_full_name);
+            if (prior && !nameTouched && !nameInput.value) nameInput.value = prior.buyer_full_name;
+          } catch { /* no prior orders to draw from: the field stays blank */ }
+        }
+      })();
     }
     const payBtn = el('pay-btn');
     // Illinois IMPORTANT NOTICE (section 1.5(f-5)): the payment
