@@ -316,6 +316,14 @@ const DDL = `
   -- sets the same marker. Same idempotent ALTER pattern. Kept in
   -- step with _lib/db.js.
   ALTER TABLE users ADD COLUMN IF NOT EXISTS welcome_sent_at TEXT;
+  -- Transfer chase (2026-12-27, Scott's approval): the timestamp of
+  -- the one automatic reminder sent to a seller whose tickets have
+  -- not arrived a few hours after the listing was created (see
+  -- _lib/transfer-chase.js). NULL means not sent yet. The marker is
+  -- written only after the mailer confirms the send, so a listing is
+  -- never chased twice. Same idempotent ALTER pattern. Kept in step
+  -- with _lib/db.js.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS transfer_chase_sent_at TEXT;
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
