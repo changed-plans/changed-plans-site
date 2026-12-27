@@ -9,7 +9,11 @@
  *    email. Create no longer collects them (an absent delivery
  *    payload at create stores the standard transfer-in defaults and
  *    a null wallet email), so the route is settled here instead,
- *    before the tickets move. Validation mirrors listings-create.js
+ *    before the tickets move. The block also carries the
+ *    restrictions a buyer must know (moved out of create
+ *    2026-12-27): an optional field whose entry is stored exactly
+ *    as entered, a blank entry storing an empty value (nothing
+ *    declared). Validation mirrors listings-create.js
  *    exactly: the DCPA Ticket Wallet choice maps to directed_share
  *    and is refused for a listing whose state has no directed-share
  *    rules, the wallet route needs the email on the account that
@@ -50,7 +54,7 @@
  *         endgame_floor?, endgame_authorized?,
  *         seller_postal_address?, hear_about?, phone?, sms_opt_in?,
  *         delivery_method?, wallet_delivery?, wallet_account_email?,
- *         payout_hold_ack?, fee_split?, pricing_parity? }
+ *         payout_hold_ack?, restrictions?, fee_split?, pricing_parity? }
  *         (floors as dollar strings; an empty string clears a floor,
  *         the address, or the source channel)
  */
@@ -305,6 +309,23 @@ exports.handler = async (event) => {
       };
     }
 
+    // --- Restrictions (the go-live block; moved out of create,
+    // 2026-12-27) ---------------------------------------------------
+    // Create no longer collects the restrictions a buyer must know;
+    // the go-live block asks for them instead, as an optional field.
+    // A save that carries the key stores the entry exactly as
+    // entered; a blank entry stores an empty value, which is the
+    // record that nothing was declared. A save with no restrictions
+    // key at all (the optional-settings save, or a delivery save
+    // from an older page) leaves the column untouched. No length or
+    // content rule is applied here: the field is the seller's own
+    // declaration, taken as given.
+    let restrictions = listing.restrictions;
+    if (given('restrictions')) {
+      restrictions = b.restrictions == null ? '' : String(b.restrictions);
+      if (restrictions.trim() === '') restrictions = '';
+    }
+
     // --- The update itself: only the Step 2 columns, only when given --
     const sets = [];
     const params = [];
@@ -326,6 +347,7 @@ exports.handler = async (event) => {
       sets.push('wallet_name = ?'); params.push(deliveryResult.wallet_name);
       sets.push('wallet_account_email = ?'); params.push(deliveryResult.wallet_account_email);
     }
+    if (given('restrictions')) { sets.push('restrictions = ?'); params.push(restrictions); }
     if (sets.length) {
       sets.push('updated_at = ?'); params.push(db.now());
       params.push(listing.id);
