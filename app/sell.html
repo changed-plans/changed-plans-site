@@ -145,21 +145,6 @@
       </select>
       <p class="meta" style="margin:4px 0 0">Where the house disclosed an obstructed view, New York law requires the resale listing to disclose it too (Arts and Cultural Affairs Law sections 25.13 and 25.30), so a yes puts the disclosure on the listing, where buyers see it before they pay. The answer is required for a New York event, and it is recorded on every listing where it is given.</p>
     </div>
-    <div>
-      <label for="f-hear">How did you hear about us?</label>
-      <select id="f-hear">
-        <option value="">Choose one (optional)</option>
-        <option>Google search</option>
-        <option>Facebook</option>
-        <option>Instagram</option>
-        <option>Threads</option>
-        <option>Meetup</option>
-        <option>Craigslist</option>
-        <option>A friend told me</option>
-        <option>Other</option>
-      </select>
-      <p class="meta" style="margin:4px 0 0">Optional. It helps us see where sellers find us, so we can put our effort in the right places.</p>
-    </div>
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
       <legend style="font-weight:700;font-size:.9rem;padding:0 6px">How the tickets reach the buyer</legend>
       <label for="f-delivery">Delivery method</label>
@@ -197,13 +182,37 @@
         <input type="radio" name="fee-split" value="seller_covers" style="width:auto;margin-top:3px" />
         <span>I cover it: the buyer pays your price only<br /><span class="meta" style="font-weight:400">The whole fee comes out of your price, so the buyer's total is your price, nothing added.</span></span>
       </label>
-      <p class="meta" style="margin-bottom:0">If you set price floors below, they are what you net: any share of the fee you carry comes out of the price first, and the floors are measured after it.</p>
+      <p class="meta" style="margin-bottom:0">If you set price floors in the optional step after you create your listing, they are what you net: any share of the fee you carry comes out of the price first, and the floors are measured after it.</p>
     </fieldset>
+    <button class="primary" type="submit">Create listing</button>
+    <div id="sell-out"></div>
+  </form>
+
+
+  <section class="card" id="step2-card" hidden>
+    <h2>Want more control over how your sale runs?</h2>
+    <p class="meta" style="margin-top:0">Your listing is created. Everything in this step is optional, and skipping it changes nothing: a listing with none of these set runs at its starting price, with price drops off. Fill in any of it whenever you like, then save.</p>
+    <form class="app" id="step2-form">
+    <div>
+      <label for="f-hear">How did you hear about us?</label>
+      <select id="f-hear">
+        <option value="">Choose one (optional)</option>
+        <option>Google search</option>
+        <option>Facebook</option>
+        <option>Instagram</option>
+        <option>Threads</option>
+        <option>Meetup</option>
+        <option>Craigslist</option>
+        <option>A friend told me</option>
+        <option>Other</option>
+      </select>
+      <p class="meta" style="margin:4px 0 0">Optional. It helps us see where sellers find us, so we can put our effort in the right places.</p>
+    </div>
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
       <legend style="font-weight:700;font-size:.9rem;padding:0 6px">If they haven't sold — your three numbers</legend>
-      <p class="meta" style="margin-top:0">Under the standard choice above, Changed Plans nets you 100% of the price (other channels net less); if you carry part of the fee, your net is the price minus your share, and the floors below are measured on that net. Settle these now, and price drops run themselves — no day-of phone tag. Your pocket floor is the least you need to actually pocket per ticket; your game-morning floor is the lower number you would accept on the day rather than not sell at all.</p>
+      <p class="meta" style="margin-top:0">Changed Plans nets you 100% of the price under the standard fee choice (other channels net less); if you carry part of the fee, your net is the price minus your share, and the floors below are measured on that net. Settle these now, and price drops run themselves — no day-of phone tag. Your pocket floor is the least you need to actually pocket per ticket; your game-morning floor is the lower number you would accept on the day rather than not sell at all.</p>
       <label style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:.92rem">
-        <input type="checkbox" id="f-drops" style="width:auto" /> Let my price drop in stages as the event gets closer (10% at 2 days out, 20% at 1 day out — and never below the floors I set below)
+        <input type="checkbox" id="f-drops" style="width:auto" /> Let my price drop in stages as the event gets closer (10% at 2 days out, 20% at 1 day out — and never below the floors I set here)
       </label>
       <div class="two" style="margin-top:12px">
         <div><label for="f-pocket">1 · Your pocket floor, per ticket ($)</label><input id="f-pocket" placeholder="The least you need to actually pocket" /></div>
@@ -223,9 +232,10 @@
       </label>
       <p class="meta" style="margin-bottom:0">How text alerts work is set out in our <a href="/app/terms.html">Terms</a> and <a href="/app/privacy.html">Privacy Policy</a>.</p>
     </fieldset>
-    <button class="primary" type="submit">Create listing</button>
-    <div id="sell-out"></div>
-  </form>
+      <button class="primary" type="submit">Save these settings</button>
+      <div id="step2-out"></div>
+    </form>
+  </section>
 
   <div class="notice"><strong>How selling works:</strong> after you create the listing, you transfer the tickets to the Changed Plans account in the Ticketmaster app. We verify them in our account, and only then does your listing go live. When it sells, your payout is released after the buyer has the tickets — you're paid for real tickets, not promises.</div>
 </main>
@@ -510,6 +520,7 @@ function wantedMatchCallout(out, eventName, priceValue, qtyValue) {
     })
     .catch(() => { /* the confirmation stands as it was */ });
 }
+let createdListingId = null;
 sellForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (createBtn.disabled) return;
@@ -585,15 +596,8 @@ sellForm.addEventListener('submit', async (e) => {
         seller_postal_address: el('f-address').value || undefined,
         ticket_free_or_comp: el('f-free-comp').value === 'yes',
         obstructed_view: el('f-obstructed').value === '' ? undefined : el('f-obstructed').value === 'yes',
-        hear_about: el('f-hear').value || undefined,
-        phone: el('f-phone').value || undefined,
-        sms_opt_in: el('f-sms-optin').checked,
         fee_split: (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard',
         pricing_choice: pricingChoice,
-        allow_price_drops: el('f-drops').checked,
-        pocket_floor: el('f-pocket').value || undefined,
-        endgame_floor: el('f-endgame').value || undefined,
-        endgame_authorized: el('f-endgame-auth').checked,
         delivery_method: deliverySel.value === 'dcpa_ticket_wallet' ? 'directed_share' : 'transfer_in',
         wallet_delivery: deliverySel.value === 'dcpa_ticket_wallet' ? 'dcpa_ticket_wallet' : undefined,
         wallet_account_email: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-wallet-email').value : el('f-ticket-email').value,
@@ -601,12 +605,55 @@ sellForm.addEventListener('submit', async (e) => {
         utm: mpcUtm(),
       }),
     });
+    createdListingId = data.listing_id;
     out.innerHTML = `<p class="ok">Listing created — not live yet.</p><p>${data.next_step}</p><p class="micro">Listing ID: <code>${data.listing_id}</code></p>`;
+    const step2Card = el('step2-card');
+    if (step2Card) step2Card.hidden = false;
     wantedMatchCallout(out, el('f-event').value, el('f-price').value, el('f-qty').value);
     try { localStorage.removeItem(SELL_DRAFT_KEY); } catch { /* best effort */ }
     sellForm.addEventListener('input', () => { createBtn.disabled = false; }, { once: true });
   } catch (err) { createBtn.disabled = false; showError(out, err); }
 });
+// Step 2 (optional settings) saves: the listing already exists, so
+// these go through PATCH /api/listings against the listing id the
+// create returned. A failed save changes nothing about the listing:
+// it stays created and runs at its starting price, and the seller
+// hears exactly that.
+const step2Form = el('step2-form');
+if (step2Form) {
+  const saveDraft2 = () => {
+    try { localStorage.setItem(SELL_DRAFT_KEY, serializeSellDraft(collectSellDraft())); } catch { /* best effort */ }
+  };
+  step2Form.addEventListener('input', saveDraft2);
+  step2Form.addEventListener('change', saveDraft2);
+  step2Form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const out2 = el('step2-out');
+    if (!createdListingId) {
+      out2.innerHTML = '<p class="err">Create your listing first (Step 1 above); these settings save onto it afterwards.</p>';
+      return;
+    }
+    out2.textContent = 'Saving…';
+    try {
+      await api('/api/listings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          listing_id: createdListingId,
+          allow_price_drops: el('f-drops').checked,
+          pocket_floor: el('f-pocket').value || undefined,
+          endgame_floor: el('f-endgame').value || undefined,
+          endgame_authorized: el('f-endgame-auth').checked,
+          hear_about: el('f-hear').value || undefined,
+          phone: el('f-phone').value || undefined,
+          sms_opt_in: el('f-sms-optin').checked,
+        }),
+      });
+      out2.innerHTML = '<p class="ok">Saved. These settings now run on your listing.</p>';
+    } catch (err) {
+      out2.innerHTML = `<p class="err">${err.message || err}</p><p>Your listing is unaffected: it is created and runs at your starting price regardless. You can try saving again.</p>`;
+    }
+  });
+}
 </script>
 <script>
 (function () {
@@ -630,15 +677,32 @@ sellForm.addEventListener('submit', async (e) => {
     var day = String(d.getDate()).padStart(2, '0');
     return d.getFullYear() + '-' + m + '-' + day;
   }
-  fetch('/wanted.json', { headers: { 'accept': 'application/json' } })
-    .then(function (r) { if (!r.ok) throw new Error('wanted.json ' + r.status); return r.json(); })
-    .then(function (data) {
-      var today = todayStr();
-      var open = (data.requests || []).filter(function (req) {
-        return !req.expires || req.expires >= today;
-      }).slice(0, 6);
-      if (!open.length) return;
-      rows.innerHTML = open.map(function (req) {
+  // Geography filter (Scott, 2026-12-27): the panel stays compact
+  // and never reads as a hurdle before the form. At most four rows.
+  // National requests (no city, e.g. the Super Bowl) always show;
+  // once the seller types the event's city in the form's City field,
+  // requests for that city come first, then national ones, then the
+  // rest, re-filtering as the city changes. Before any city is
+  // entered, national requests come first, then the rest. The panel
+  // is strictly non-blocking: it renders after the form, stays
+  // hidden until data is in hand, and a failed or empty fetch
+  // leaves it hidden and the form untouched.
+  var allOpen = [];
+  function cityKey(v) {
+    return String(v == null ? '' : v).split(',')[0].trim().toLowerCase();
+  }
+  function renderPanel() {
+    var locInput = document.getElementById('f-location');
+    var entered = cityKey(locInput ? locInput.value : '');
+    var local = [], national = [], rest = [];
+    allOpen.forEach(function (req) {
+      if (!req.city) national.push(req);
+      else if (entered && cityKey(req.city) === entered) local.push(req);
+      else rest.push(req);
+    });
+    var open = (entered ? local.concat(national, rest) : national.concat(rest)).slice(0, 4);
+    if (!open.length) { panel.hidden = true; return; }
+    rows.innerHTML = open.map(function (req) {
         var where = [req.venue, req.city].filter(Boolean).join(', ');
         var facts = [];
         if (where) facts.push(where);
@@ -650,6 +714,17 @@ sellForm.addEventListener('submit', async (e) => {
           + '</li>';
       }).join('');
       panel.hidden = false;
+  }
+  fetch('/wanted.json', { headers: { 'accept': 'application/json' } })
+    .then(function (r) { if (!r.ok) throw new Error('wanted.json ' + r.status); return r.json(); })
+    .then(function (data) {
+      var today = todayStr();
+      allOpen = (data.requests || []).filter(function (req) {
+        return !req.expires || req.expires >= today;
+      });
+      renderPanel();
+      var locInput = document.getElementById('f-location');
+      if (locInput) locInput.addEventListener('input', renderPanel);
     })
     .catch(function () { /* the panel stays hidden */ });
 })();
