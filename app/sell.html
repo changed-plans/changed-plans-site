@@ -120,6 +120,15 @@
       <input id="f-address" placeholder="Street, city, state, ZIP" autocomplete="street-address" />
       <p class="meta" style="margin:4px 0 0">We keep your name and address with the record of the sale. For a Massachusetts event, Massachusetts law requires us to keep sellers' names and addresses (M.G.L. c. 140, section 185E), and for a New York event we keep the same record under New York law (Arts and Cultural Affairs Law section 25.25), so the address is required in both places. For events elsewhere it is optional.</p>
     </div>
+    <div id="obstructed-field" hidden>
+      <label for="f-obstructed">Did the venue sell these seats as obstructed view or limited view?</label>
+      <select id="f-obstructed">
+        <option value="">Choose one</option>
+        <option value="no">No</option>
+        <option value="yes">Yes, the house sold them as obstructed or limited view</option>
+      </select>
+      <p class="meta" style="margin:4px 0 0">Where the house disclosed an obstructed view, New York law requires the resale listing to disclose it too (Arts and Cultural Affairs Law sections 25.13 and 25.30), so a yes puts the disclosure on the listing, where buyers see it before they pay. The answer is required for a New York event, and it is recorded on every listing where it is given.</p>
+    </div>
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
       <legend style="font-weight:700;font-size:.9rem;padding:0 6px">How the tickets reach the buyer</legend>
       <label for="f-delivery">Delivery method</label>
@@ -259,7 +268,7 @@ function currentEventState() {
   // fallback pick is the only other source.
   return derivedState || stateSel.value || '';
 }
-function refreshStateViews() { syncAddress(); syncIlNote(); syncDateEcho(); }
+function refreshStateViews() { syncAddress(); syncIlNote(); syncDateEcho(); syncObstructed(); }
 el('f-location').addEventListener('input', () => {
   deriveFromLocation();
   if (derivedState) { const fb = el('state-fallback'); if (fb) fb.hidden = true; }
@@ -285,6 +294,20 @@ function syncAddress() {
   addressInput.required = st === 'MA' || st === 'NY';
 }
 syncAddress();
+const obstructedSel = el('f-obstructed');
+function syncObstructed() {
+  // New York only (Scott, 2026-12-27): the obstructed-view question
+  // comes back for New York events alone. New York law requires the
+  // answer on a resale listing (Arts and Cultural Affairs Law
+  // sections 25.13 and 25.30), and the server refuses a New York
+  // create without it, so the question is shown, and required,
+  // exactly when the derived state is NY. For every other state it
+  // never appears and nothing about it is sent.
+  const ny = currentEventState() === 'NY';
+  el('obstructed-field').hidden = !ny;
+  obstructedSel.required = ny;
+}
+syncObstructed();
 // Illinois price ceiling (Ticket Sale and Resale Act, section 1.5;
 // Route C): the total a buyer pays may not pass the price printed
 // on the ticket. With the buyer paying the fee, the most we can
@@ -438,6 +461,7 @@ function restoreSellDraft() {
   syncIlNote();
   syncPricingGuide();
   syncDateEcho();
+  syncObstructed();
 }
 sellForm.addEventListener('input', () => {
   try { localStorage.setItem(SELL_DRAFT_KEY, serializeSellDraft(collectSellDraft())); } catch { /* best effort */ }
@@ -541,6 +565,18 @@ sellForm.addEventListener('submit', async (e) => {
     out.innerHTML = '<p class="err">One quick thing: tell us which state the event is in, just above the Create listing button, then click Create listing again.</p>';
     return;
   }
+  // New York events carry one more required answer: whether the
+  // venue sold the seats as obstructed or limited view. The question
+  // is on the form whenever the state is NY (syncObstructed), and
+  // this check is the backstop if it somehow went unanswered; the
+  // server refuses a New York create without the answer either way.
+  if (currentEventState() === 'NY' && el('f-obstructed').value === '') {
+    const of = el('obstructed-field');
+    if (of) of.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el('f-obstructed').focus({ preventScroll: true });
+    out.innerHTML = '<p class="err">One more thing for a New York event: tell us whether the venue sold these seats as obstructed or limited view, then click Create listing again.</p>';
+    return;
+  }
   // The account step lives at the top of this page now: a signed out
   // seller is sent to that card, with their entries saved, instead of
   // meeting a refusal under this button after filling in the form.
@@ -617,6 +653,7 @@ sellForm.addEventListener('submit', async (e) => {
         price: el('f-price').value,
         restrictions: el('f-restrictions').value,
         seller_postal_address: el('f-address').value || undefined,
+        obstructed_view: currentEventState() === 'NY' ? (el('f-obstructed').value === '' ? undefined : el('f-obstructed').value === 'yes') : undefined,
         fee_split: (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard',
         pricing_choice: pricingChoice,
         delivery_method: deliverySel.value === 'dcpa_ticket_wallet' ? 'directed_share' : 'transfer_in',
