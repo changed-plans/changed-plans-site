@@ -26,12 +26,18 @@ exports.handler = async (event) => {
   const order = id ? await db.get('SELECT * FROM orders WHERE id = ?', id) : null;
   if (!order) return notFound('Order not found.');
   try {
+    // Which party is looking (2026-12-27): the order page is shared by
+    // buyer and seller, and the seller-fee row is the seller's business,
+    // so the page needs to know whether its viewer is this order's
+    // buyer, its seller, or an admin.
+    let viewerRole = 'admin';
     if (!(await auth.isAdmin(event))) {
       const user = await auth.userFromEvent(event);
       if (!user) return unauthorized('Sign in to view an order.');
       if (user.id !== order.buyer_id && user.id !== order.seller_id) {
         return forbidden('This order belongs to someone else.');
       }
+      viewerRole = user.id === order.buyer_id ? 'buyer' : 'seller';
     }
     const listing = await db.get('SELECT * FROM listings WHERE id = ?', order.listing_id);
     const transfer = await db.get(
@@ -50,6 +56,7 @@ exports.handler = async (event) => {
     return ok({
       order: {
         id: order.id,
+        viewer_role: viewerRole,
         status: order.status,
         status_explainer: explainer,
         qty: order.qty,
@@ -82,3 +89,7 @@ exports.handler = async (event) => {
     });
   } catch (err) { return serverError(err); }
 };
+
+// Shared with orders-list.js so the buyer's order list and the order
+// detail page can never explain a status two different ways.
+exports.STATUS_EXPLAINER = STATUS_EXPLAINER;
