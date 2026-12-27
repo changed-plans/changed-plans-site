@@ -107,16 +107,9 @@
       </label>
       <p class="meta" style="margin-bottom:0">The choice is yours and it is recorded with your listing, so the desk can see which basis you picked. The calculator never changes a price on its own.</p>
     </fieldset>
-    <div class="two">
-      <div>
-        <label for="f-category">Category</label>
-        <select id="f-category"><option>Sports</option><option>Concerts</option><option>Theater</option><option>Festivals</option></select>
-      </div>
-      <div>
-        <label for="f-state">Event state</label>
-        <select id="f-state" required><option value="">Select the state the event is in</option></select>
-        <p class="meta" style="margin:4px 0 0">State law sets some of the rules for a sale (Colorado, for one, has its own refund commitment for buyers), so we record the event's state on every listing.</p>
-      </div>
+    <div>
+      <label for="f-category">Category</label>
+      <select id="f-category"><option>Sports</option><option>Concerts</option><option>Theater</option><option>Festivals</option></select>
     </div>
     <div>
       <label for="f-restrictions">Restrictions a buyer must know (required)</label>
@@ -166,6 +159,11 @@
       </label>
       <p class="meta" style="margin-bottom:0">If you set price floors in the optional step after you create your listing, they are what you net: any share of the fee you carry comes out of the price first, and the floors are measured after it.</p>
     </fieldset>
+    <div id="state-fallback" hidden>
+      <label for="f-state">One quick thing: which state is the event in?</label>
+      <select id="f-state"><option value="">Select the state the event is in</option></select>
+      <p class="meta" style="margin:4px 0 0">State law sets some of the rules for a sale (Colorado, for one, has its own refund commitment for buyers), so we record the event's state on every listing. We usually read it from the city you entered above; this time we could not, so we ask directly.</p>
+    </div>
     <button class="primary" type="submit">Create listing</button>
     <div id="sell-out"></div>
   </form>
@@ -231,6 +229,43 @@ for (const st of US_STATES) {
   opt.value = st; opt.textContent = st;
   stateSel.appendChild(opt);
 }
+// The event's state is no longer asked in Step 1 (Scott, 2026-12-27):
+// sellers already type the event's city as "City, ST", so the state
+// is derived from that entry. The derivation reads what follows the
+// last comma in the City field: a full state name, or a two-letter
+// USPS abbreviation (a trailing ZIP after it is set aside). The
+// state select survives only as a hidden fallback, revealed at
+// create-submit time when nothing could be derived. Everywhere the
+// form used to read the select, it now reads currentEventState().
+const US_STATE_NAMES = { 'alabama': 'AL', 'alaska': 'AK', 'arizona': 'AZ', 'arkansas': 'AR', 'california': 'CA', 'colorado': 'CO', 'connecticut': 'CT', 'delaware': 'DE', 'district of columbia': 'DC', 'florida': 'FL', 'georgia': 'GA', 'hawaii': 'HI', 'idaho': 'ID', 'illinois': 'IL', 'indiana': 'IN', 'iowa': 'IA', 'kansas': 'KS', 'kentucky': 'KY', 'louisiana': 'LA', 'maine': 'ME', 'maryland': 'MD', 'massachusetts': 'MA', 'michigan': 'MI', 'minnesota': 'MN', 'mississippi': 'MS', 'missouri': 'MO', 'montana': 'MT', 'nebraska': 'NE', 'nevada': 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ', 'new mexico': 'NM', 'new york': 'NY', 'north carolina': 'NC', 'north dakota': 'ND', 'ohio': 'OH', 'oklahoma': 'OK', 'oregon': 'OR', 'pennsylvania': 'PA', 'rhode island': 'RI', 'south carolina': 'SC', 'south dakota': 'SD', 'tennessee': 'TN', 'texas': 'TX', 'utah': 'UT', 'vermont': 'VT', 'virginia': 'VA', 'washington': 'WA', 'west virginia': 'WV', 'wisconsin': 'WI', 'wyoming': 'WY' };
+let derivedState = '';
+function deriveStateFromLocation(v) {
+  const s = String(v || '');
+  const idx = s.lastIndexOf(',');
+  if (idx < 0) return '';
+  const tail = s.slice(idx + 1).trim().toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ');
+  if (!tail) return '';
+  if (US_STATE_NAMES[tail]) return US_STATE_NAMES[tail];
+  const first = tail.split(' ')[0];
+  if (/^[a-z]{2}$/.test(first) && US_STATES.includes(first.toUpperCase())) return first.toUpperCase();
+  return '';
+}
+function deriveFromLocation() {
+  derivedState = deriveStateFromLocation(el('f-location').value);
+  return derivedState;
+}
+function currentEventState() {
+  // A state read from the seller's own city entry wins; the hidden
+  // fallback pick is the only other source.
+  return derivedState || stateSel.value || '';
+}
+function refreshStateViews() { syncAddress(); syncIlNote(); syncDateEcho(); }
+el('f-location').addEventListener('input', () => {
+  deriveFromLocation();
+  if (derivedState) { const fb = el('state-fallback'); if (fb) fb.hidden = true; }
+  refreshStateViews();
+});
+stateSel.addEventListener('change', refreshStateViews);
 const deliverySel = el('f-delivery');
 function syncDelivery() {
   const isDcpa = deliverySel.value === 'dcpa_ticket_wallet';
@@ -246,9 +281,9 @@ function syncAddress() {
   // seller's postal address is required for a Massachusetts or New
   // York event, optional elsewhere (the server enforces the same
   // rule; this only saves the round trip).
-  addressInput.required = stateSel.value === 'MA' || stateSel.value === 'NY';
+  const st = currentEventState();
+  addressInput.required = st === 'MA' || st === 'NY';
 }
-stateSel.addEventListener('change', syncAddress);
 syncAddress();
 // Illinois price ceiling (Ticket Sale and Resale Act, section 1.5;
 // Route C): the total a buyer pays may not pass the price printed
@@ -271,7 +306,7 @@ function ilCeilingCents(faceCents) {
 }
 function ilMoney(cents) { return '$' + (cents / 100).toFixed(2); }
 function syncIlNote() {
-  const il = stateSel.value === 'IL';
+  const il = currentEventState() === 'IL';
   ilNote.hidden = !il;
   if (!il) return;
   const ceiling = ilCeilingCents(ilParseCents(el('f-face').value));
@@ -281,7 +316,6 @@ function syncIlNote() {
       : 'With the buyer paying the fee, the most we can list these at is the face value divided by 1.14. ') +
     'Or take the fee as a seller fee instead (under Who pays the fee, below): the buyer then pays your price alone, any price at or under face value works, and you net 86% of your price.';
 }
-stateSel.addEventListener('change', syncIlNote);
 el('f-face').addEventListener('input', syncIlNote);
 syncIlNote();
 // Pricing guidance calculator (2026-12-18, Phase 1): illustrative
@@ -356,14 +390,13 @@ function wallTimeInstant(tz, y, mo, d, h, mi) {
 function syncDateEcho() {
   const out = el('f-date-echo');
   const v = el('f-date').value;
-  const tz = SELL_STATE_TZ[stateSel.value];
+  const tz = SELL_STATE_TZ[currentEventState()];
   const m = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   if (!m || !tz) { out.textContent = ''; return; }
   const inst = wallTimeInstant(tz, +m[1], +m[2], +m[3], +m[4], +m[5]);
   out.textContent = 'At the venue that is ' + inst.toLocaleString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) + '.';
 }
 el('f-date').addEventListener('change', syncDateEcho);
-stateSel.addEventListener('change', syncDateEcho);
 syncDateEcho();
 const sellForm = el('sell-form');
 const createBtn = sellForm.querySelector('button[type="submit"]');
@@ -399,6 +432,7 @@ function restoreSellDraft() {
     const pgRadio = document.querySelector(`input[name="pricing_choice"][value="${draft['pricing_choice']}"]`);
     if (pgRadio) pgRadio.checked = true;
   }
+  deriveFromLocation();
   syncDelivery();
   syncAddress();
   syncIlNote();
@@ -492,6 +526,21 @@ sellForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (createBtn.disabled) return;
   const out = el('sell-out');
+  // The event's state normally comes from the city entry. If nothing
+  // could be derived, this is the one moment we ask for it directly:
+  // reveal the hidden picker, let the seller pick, and stop here;
+  // their next click on Create listing carries the state through.
+  deriveFromLocation();
+  if (!currentEventState()) {
+    const fb = el('state-fallback');
+    if (fb) {
+      fb.hidden = false;
+      fb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    stateSel.focus({ preventScroll: true });
+    out.innerHTML = '<p class="err">One quick thing: tell us which state the event is in, just above the Create listing button, then click Create listing again.</p>';
+    return;
+  }
   // The account step lives at the top of this page now: a signed out
   // seller is sent to that card, with their entries saved, instead of
   // meeting a refusal under this button after filling in the form.
@@ -540,7 +589,7 @@ sellForm.addEventListener('submit', async (e) => {
       return;
     }
   }
-  if (stateSel.value === 'IL') {
+  if (currentEventState() === 'IL') {
     const splitChoice = (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard';
     const faceC = ilParseCents(el('f-face').value);
     const priceC = ilParseCents(el('f-price').value);
@@ -560,7 +609,7 @@ sellForm.addEventListener('submit', async (e) => {
         event_date: el('f-date').value,
         venue: el('f-venue').value,
         location: el('f-location').value,
-        event_state: el('f-state').value || undefined,
+        event_state: currentEventState() || undefined,
         category: el('f-category').value,
         seats: el('f-seats').value,
         qty: el('f-qty').value,
