@@ -17,7 +17,6 @@
   <a href="/app/index.html">Buy</a>
   <a href="/app/sell.html" class="active">Sell tickets</a>
   <a href="/wanted.html">Wanted board</a>
-  <a class="join-jump" href="#join-card">Sign in or join</a>
   <span class="nav-more">
     <a href="/">Home</a>
     <a href="/#browse">Browse</a>
@@ -36,22 +35,11 @@
 
 <main class="wrap">
   <h1>Plans changed? Pass it on.</h1>
-  <p class="lead">First, sign in below so the listing is yours. List at face value or less, never above.</p>
+  <p class="lead">List at face value or less, never above.</p>
 
   <section class="card buyers-wanting" id="buyers-wanting">
     <h2>Fans are looking for these tickets.</h2>
     <p style="margin:14px 0 0"><a href="/wanted">See everyone who is looking</a></p>
-  </section>
-
-  <section class="card join-card" id="join-card">
-    <h2 class="join-title">Step 1 of 2: sign in so the listing is yours</h2>
-    <p class="join-body">Enter your email and we will send you a sign-in link. Your account is created by this step if you are new, and then the listing form below is yours to submit.</p>
-    <p class="join-alert err" role="alert" hidden></p>
-    <form class="join-form join-card-form">
-      <input class="join-email" type="email" placeholder="Your email" required aria-label="Your email" />
-      <button class="primary join-btn" type="submit">Sign in or join</button>
-    </form>
-    <p class="join-out micro" role="status" aria-live="polite"></p>
   </section>
 
   <form class="app card" id="sell-form">
@@ -107,6 +95,19 @@
       <label for="f-state">One quick thing: which state is the event in?</label>
       <select id="f-state"><option value="">Select the state the event is in</option></select>
       <p class="meta" style="margin:4px 0 0">State law sets some of the rules for a sale (Colorado, for one, has its own refund commitment for buyers), so we record the event's state on every listing. We usually read it from the city you entered above; this time we could not, so we ask directly.</p>
+    </div>
+    <!-- Sign-in lives inside this step now (Scott, 2026-12-27):
+         there is no separate sign-in card. This field is part of
+         the create form, shown only to a signed out seller (the
+         load path below reveals it); pressing Create listing sends
+         the sign-in link here, and the listing is created when the
+         seller clicks that link and lands back signed in. The
+         join-email class wires the address carry-over prefill in
+         app.js, and f-email is in the draft field list there, so
+         the address survives the round trip with the rest. -->
+    <div id="email-field" hidden>
+      <label for="f-email">Your email</label>
+      <input id="f-email" class="join-email" type="email" placeholder="you@example.com" autocomplete="email" />
     </div>
     <button class="primary" type="submit">Create listing</button>
     <div id="sell-out"></div>
@@ -583,24 +584,6 @@ sellForm.addEventListener('submit', async (e) => {
     out.innerHTML = '<p class="err">One more thing for a New York event: tell us whether the venue sold these seats as obstructed or limited view, then click Create listing again.</p>';
     return;
   }
-  // The account step lives at the top of this page now: a signed out
-  // seller is sent to that card, with their entries saved, instead of
-  // meeting a refusal under this button after filling in the form.
-  let meUser = null;
-  try { meUser = (await api('/api/auth/me')).user; } catch { meUser = null; }
-  if (!meUser) {
-    const card = el('join-card');
-    const alert = card ? card.querySelector('.join-alert') : null;
-    if (alert) {
-      alert.hidden = false;
-      alert.textContent = 'Sign in first, with the box at the top of this page, so the listing is yours. Your entries on this form are saved on this device, so nothing you typed is lost.';
-    }
-    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    const emailInput = card ? card.querySelector('.join-email') : null;
-    if (emailInput) emailInput.focus({ preventScroll: true });
-    out.textContent = '';
-    return;
-  }
   // Illinois ceiling, checked here the way the server checks it,
   // on the standard fee choice (the buyer pays the fee), which is
   // the choice every listing is now created under: who pays the fee
@@ -648,6 +631,45 @@ sellForm.addEventListener('submit', async (e) => {
       }
     }
   }
+  // Sign-in lives inside this step now (Scott, 2026-12-27): there
+  // is no separate sign-in card, and a signed out seller is not
+  // refused here. Every check above has passed, so instead of
+  // creating anything, the sign-in link goes to the email in the
+  // form, the entries stay saved as the draft, and a pending flag
+  // is set. When the seller clicks the link and lands back here
+  // signed in, the load path at the end of this script submits
+  // this same form once and the listing is created then. Nothing
+  // exists under an email until its owner clicks the link.
+  let meUser = null;
+  try { meUser = (await api('/api/auth/me')).user; } catch { meUser = null; }
+  if (!meUser) {
+    const emailInput = el('f-email');
+    const email = emailInput ? emailInput.value.trim() : '';
+    if (!email) {
+      const wrap = el('email-field');
+      if (wrap) wrap.hidden = false;
+      if (emailInput) { emailInput.disabled = false; emailInput.required = true; emailInput.focus({ preventScroll: true }); }
+      out.innerHTML = '<p class="err">One more thing: add your email in the Your email box just above the Create listing button, then click Create listing again. We send your sign-in link there, and your listing is created as soon as you click it.</p>';
+      return;
+    }
+    try { localStorage.setItem(SELL_DRAFT_KEY, serializeSellDraft(collectSellDraft())); } catch { /* best effort */ }
+    try { localStorage.setItem('mpc_prefill_email', email); } catch { /* best effort */ }
+    createBtn.disabled = true;
+    out.textContent = 'Sending your sign-in link…';
+    try {
+      const data = await api('/api/auth/request-link', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+      try { localStorage.setItem(SELL_PENDING_KEY, '1'); } catch { /* best effort */ }
+      const escEmail = email.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      out.innerHTML = data.dev_link
+        ? `<p class="ok">Local dev link (in production this is emailed): <a href="${data.dev_link}">sign in</a></p>`
+        : `<p class="ok">Your sign-in link is on its way to ${escEmail}.</p><p>Click the link in that email and your listing will be created as soon as you land back here, with everything you entered. Nothing is created until you click it.</p>`;
+      sellForm.addEventListener('input', () => { createBtn.disabled = false; }, { once: true });
+    } catch (err) { createBtn.disabled = false; showError(out, err); }
+    return;
+  }
   createBtn.disabled = true;
   out.textContent = 'Creating…';
   try {
@@ -692,6 +714,7 @@ sellForm.addEventListener('submit', async (e) => {
     if (step2Card) step2Card.hidden = false;
     wantedMatchCallout(out, el('f-event').value, el('f-price').value, el('f-qty').value);
     try { localStorage.removeItem(SELL_DRAFT_KEY); } catch { /* best effort */ }
+    try { localStorage.removeItem(SELL_PENDING_KEY); } catch { /* best effort */ }
     sellForm.addEventListener('input', () => { createBtn.disabled = false; }, { once: true });
   } catch (err) { createBtn.disabled = false; showError(out, err); }
 });
@@ -791,6 +814,44 @@ if (goliveForm) {
     }
   });
 }
+// Sign-in inside the create step (Scott, 2026-12-27): the load
+// path. The email field belongs to the create form but is only a
+// signed out seller's concern, so it starts hidden and this path
+// settles it once /api/auth/me answers: signed in, the field stays
+// hidden and out of the form's way (disabled, so it is never
+// validated or submitted); signed out, it is revealed and required.
+// The same path carries the return half of the flow: a seller who
+// pressed Create listing signed out was sent the sign-in link and
+// had the pending flag set below. Landing back here signed in,
+// with that flag set and a complete draft restored, submits the
+// form once through the ordinary submit path above, so the
+// listing is created then and only then. The flag is cleared
+// before the submit, so a create error shows in the form (with
+// the draft intact for a manual submit) instead of looping.
+const SELL_PENDING_KEY = 'mpc_sell_pending_create';
+async function initSellSignin() {
+  let user = null;
+  try { user = (await api('/api/auth/me')).user; } catch { /* signed out or offline */ }
+  const wrap = el('email-field');
+  const emailInput = el('f-email');
+  if (user) {
+    if (wrap) wrap.hidden = true;
+    if (emailInput) { emailInput.required = false; emailInput.disabled = true; }
+  } else {
+    if (wrap) wrap.hidden = false;
+    if (emailInput) { emailInput.disabled = false; emailInput.required = true; }
+    return;
+  }
+  let pending = false;
+  try { pending = localStorage.getItem(SELL_PENDING_KEY) === '1'; } catch { /* storage unavailable */ }
+  if (!pending) return;
+  const complete = ['f-event', 'f-date', 'f-venue', 'f-location', 'f-seats', 'f-qty', 'f-face', 'f-price']
+    .every((f) => { const n = el(f); return n && String(n.value).trim() !== ''; });
+  if (!complete) return;
+  try { localStorage.removeItem(SELL_PENDING_KEY); } catch { /* best effort */ }
+  sellForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+}
+initSellSignin();
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
