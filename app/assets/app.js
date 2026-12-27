@@ -134,12 +134,12 @@ document.addEventListener('DOMContentLoaded', prefillJoinEmails);
 const SELL_DRAFT_KEY = 'mpc_sell_draft_v1';
 const SELL_DRAFT_FIELDS = [
   'f-event', 'f-date', 'f-venue', 'f-location', 'f-seats', 'f-qty',
-  'f-face', 'f-price', 'f-category', 'f-state', 'f-restrictions',
+  'f-face', 'f-price', 'f-state', 'f-restrictions',
   'f-address', 'f-obstructed', 'f-hear', 'f-delivery', 'f-wallet-email', 'f-ticket-email',
   'f-pocket', 'f-endgame',
 ];
-const SELL_DRAFT_BOOLS = ['f-drops', 'f-payout-ack', 'f-endgame-auth'];
-const SELL_DRAFT_CHOICES = ['fee-split', 'pricing_choice'];
+const SELL_DRAFT_BOOLS = ['f-drops', 'f-payout-ack', 'f-endgame-auth', 'f-parity'];
+const SELL_DRAFT_CHOICES = ['fee-split'];
 
 function serializeSellDraft(values) {
   const out = {};
