@@ -130,28 +130,6 @@
       <p class="meta" style="margin:4px 0 0">Where the house disclosed an obstructed view, New York law requires the resale listing to disclose it too (Arts and Cultural Affairs Law sections 25.13 and 25.30), so a yes puts the disclosure on the listing, where buyers see it before they pay. The answer is required for a New York event, and it is recorded on every listing where it is given.</p>
     </div>
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
-      <legend style="font-weight:700;font-size:.9rem;padding:0 6px">How the tickets reach the buyer</legend>
-      <label for="f-delivery">Delivery method</label>
-      <select id="f-delivery">
-        <option value="transfer_in">Transfer the tickets to the exchange first (standard: Ticketmaster and similar)</option>
-        <option value="dcpa_ticket_wallet">DCPA Ticket Wallet, Colorado (directed share: the wallet only shares, it does not transfer)</option>
-      </select>
-      <div id="ticket-email-field">
-        <label for="f-ticket-email">Email address on your ticket account</label>
-        <input id="f-ticket-email" type="email" placeholder="you@example.com" required />
-      </div>
-      <div id="wallet-fields" hidden>
-        <p class="meta">A DCPA Ticket Wallet ticket cannot be transferred to us, and a share can be taken back until the ticket is used. So this listing works differently: you keep the tickets in your wallet. When a buyer purchases, we direct you to share them to that named buyer in the wallet. The buyer's acceptance is the delivery verification, and your payout is released after the performance. Read the seats off your wallet event screen when you fill in the seats above, and list only tickets on a fully paid order: will call tickets never appear in the wallet and cannot be listed here.</p>
-        <div>
-          <label for="f-wallet-email">Email on the DCPA account that holds the tickets</label>
-          <input id="f-wallet-email" type="email" placeholder="you@example.com" />
-        </div>
-        <label style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:.92rem;margin-top:12px">
-          <input type="checkbox" id="f-payout-ack" style="width:auto" /> I understand my payout is held until after the performance, because a wallet share can be taken back until the ticket is used
-        </label>
-      </div>
-    </fieldset>
-    <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
       <legend style="font-weight:700;font-size:.9rem;padding:0 6px">Who pays the fee</legend>
       <p class="meta" style="margin-top:0">There is one fee, 14% of your price, and it never changes size. Who pays it is your choice. Covering some or all of it lowers what the buyer pays on top of your price, which can help a ticket move; the standard choice leaves it with the buyer, and you receive your full price.</p>
       <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:.92rem;margin-top:10px">
@@ -177,6 +155,37 @@
     <div id="sell-out"></div>
   </form>
 
+
+  <section class="card" id="golive-card" hidden>
+    <h2>How your tickets get to us</h2>
+    <p class="meta" style="margin-top:0">Your listing is created, but it is not live yet, and this block is what makes it live. It is not an optional extra like the settings further down: tell us how the tickets will reach us here, then send them over. We verify the tickets, and only then does the listing go live — nothing can be sold before that.</p>
+    <form class="app" id="golive-form">
+    <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
+      <legend style="font-weight:700;font-size:.9rem;padding:0 6px">How the tickets reach the buyer</legend>
+      <label for="f-delivery">Delivery method</label>
+      <select id="f-delivery">
+        <option value="transfer_in">Transfer the tickets to the exchange first (standard: Ticketmaster and similar)</option>
+        <option value="dcpa_ticket_wallet">DCPA Ticket Wallet, Colorado (directed share: the wallet only shares, it does not transfer)</option>
+      </select>
+      <div id="ticket-email-field">
+        <label for="f-ticket-email">Email address on your ticket account</label>
+        <input id="f-ticket-email" type="email" placeholder="you@example.com" required />
+      </div>
+      <div id="wallet-fields" hidden>
+        <p class="meta">A DCPA Ticket Wallet ticket cannot be transferred to us, and a share can be taken back until the ticket is used. So this listing works differently: you keep the tickets in your wallet. When a buyer purchases, we direct you to share them to that named buyer in the wallet. The buyer's acceptance is the delivery verification, and your payout is released after the performance. Read the seats off your wallet event screen when you fill in the seats above, and list only tickets on a fully paid order: will call tickets never appear in the wallet and cannot be listed here.</p>
+        <div>
+          <label for="f-wallet-email">Email on the DCPA account that holds the tickets</label>
+          <input id="f-wallet-email" type="email" placeholder="you@example.com" />
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:.92rem;margin-top:12px">
+          <input type="checkbox" id="f-payout-ack" style="width:auto" /> I understand my payout is held until after the performance, because a wallet share can be taken back until the ticket is used
+        </label>
+      </div>
+    </fieldset>
+      <button class="primary" type="submit">Save delivery details</button>
+      <div id="golive-out"></div>
+    </form>
+  </section>
 
   <section class="card" id="step2-card" hidden>
     <h2>Want more control over how your sale runs?</h2>
@@ -656,15 +665,17 @@ sellForm.addEventListener('submit', async (e) => {
         obstructed_view: currentEventState() === 'NY' ? (el('f-obstructed').value === '' ? undefined : el('f-obstructed').value === 'yes') : undefined,
         fee_split: (document.querySelector('input[name="fee-split"]:checked') || {}).value || 'standard',
         pricing_choice: pricingChoice,
-        delivery_method: deliverySel.value === 'dcpa_ticket_wallet' ? 'directed_share' : 'transfer_in',
-        wallet_delivery: deliverySel.value === 'dcpa_ticket_wallet' ? 'dcpa_ticket_wallet' : undefined,
-        wallet_account_email: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-wallet-email').value : el('f-ticket-email').value,
-        payout_hold_ack: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-payout-ack').checked : undefined,
         utm: mpcUtm(),
       }),
     });
     createdListingId = data.listing_id;
-    out.innerHTML = `<p class="ok">Listing created — not live yet.</p><p>${data.next_step}</p><p class="micro">Listing ID: <code>${data.listing_id}</code></p>`;
+    // Create no longer settles the delivery route, so its next_step
+    // text (which presumes the standard transfer) is not printed
+    // here: the confirmation points at the go-live block instead,
+    // and the route's own instructions arrive when that block saves.
+    out.innerHTML = `<p class="ok">Listing created — not live yet.</p><p>Next, tell us how your tickets get to us, in the block just below: that is what makes the listing live. You send the tickets over, we verify them, and only then can they be bought.</p><p class="micro">Listing ID: <code>${data.listing_id}</code></p>`;
+    const goliveCard = el('golive-card');
+    if (goliveCard) goliveCard.hidden = false;
     const step2Card = el('step2-card');
     if (step2Card) step2Card.hidden = false;
     wantedMatchCallout(out, el('f-event').value, el('f-price').value, el('f-qty').value);
@@ -709,6 +720,43 @@ if (step2Form) {
       out2.innerHTML = '<p class="ok">Saved. These settings now run on your listing.</p>';
     } catch (err) {
       out2.innerHTML = `<p class="err">${err.message || err}</p><p>Your listing is unaffected: it is created and runs at your starting price regardless. You can try saving again.</p>`;
+    }
+  });
+}
+// The go-live block (delivery method and ticket account email) saves
+// through the same PATCH, with its own button and its own outcome:
+// this save is what makes the listing live, so it is kept separate
+// from the optional settings above. The route's transfer
+// instructions come back with the save and are shown here.
+const goliveForm = el('golive-form');
+if (goliveForm) {
+  const saveDraftLive = () => {
+    try { localStorage.setItem(SELL_DRAFT_KEY, serializeSellDraft(collectSellDraft())); } catch { /* best effort */ }
+  };
+  goliveForm.addEventListener('input', saveDraftLive);
+  goliveForm.addEventListener('change', saveDraftLive);
+  goliveForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const outLive = el('golive-out');
+    if (!createdListingId) {
+      outLive.innerHTML = '<p class="err">Create your listing first (Step 1 above); the delivery details save onto it afterwards.</p>';
+      return;
+    }
+    outLive.textContent = 'Saving…';
+    try {
+      const data = await api('/api/listings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          listing_id: createdListingId,
+          delivery_method: deliverySel.value === 'dcpa_ticket_wallet' ? 'directed_share' : 'transfer_in',
+          wallet_delivery: deliverySel.value === 'dcpa_ticket_wallet' ? 'dcpa_ticket_wallet' : undefined,
+          wallet_account_email: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-wallet-email').value : el('f-ticket-email').value,
+          payout_hold_ack: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-payout-ack').checked : undefined,
+        }),
+      });
+      outLive.innerHTML = '<p class="ok">Saved. That is everything we need to make your listing live.</p>' + (data.next_step ? `<p>${data.next_step}</p>` : '');
+    } catch (err) {
+      outLive.innerHTML = `<p class="err">${err.message || err}</p><p>Your listing is unaffected: it stays created, and you can save the delivery details again.</p>`;
     }
   });
 }
