@@ -65,6 +65,12 @@
   from = "/api/stripe-webhook"
   to = "/.netlify/functions/stripe-webhook"
   status = 200
+# The signed-in buyer's own orders list (2026-12-27): exact path, so it
+# never shadows the /api/orders/:id detail route below it.
+[[redirects]]
+  from = "/api/orders"
+  to = "/.netlify/functions/orders-list"
+  status = 200
 [[redirects]]
   from = "/api/orders/:id"
   to = "/.netlify/functions/orders-get"
