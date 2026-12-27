@@ -97,10 +97,7 @@
       </label>
       <p class="meta" style="margin-bottom:0">This choice normally lives in the optional step after you create your listing, with the standard choice as the default. Illinois law is why it is asked here, at this price: choose, then click Create listing again.</p>
     </fieldset>
-    <div>
-      <label for="f-restrictions">Restrictions a buyer must know (required)</label>
-      <textarea id="f-restrictions" required placeholder="Transferability, entry requirements, obstructed view — anything the buyer should know before paying. Shown on the listing, never discovered at the door."></textarea>
-    </div>
+    <!-- Restrictions moved to the go-live block below (Scott, 2026-12-27): optional there, and saved onto the listing by that block's PATCH. -->
     <div>
       <label for="f-address">Your postal address</label>
       <input id="f-address" placeholder="Street, city, state, ZIP" autocomplete="street-address" />
@@ -150,6 +147,10 @@
         </label>
       </div>
     </fieldset>
+      <div>
+        <label for="f-restrictions">Anything a buyer must know (optional)</label>
+        <textarea id="f-restrictions" placeholder="Transferability, entry requirements, obstructed view — anything the buyer should know before paying. Shown on the listing, never discovered at the door."></textarea>
+      </div>
       <button class="primary" type="submit">Save delivery details</button>
       <div id="golive-out"></div>
     </form>
@@ -670,7 +671,13 @@ sellForm.addEventListener('submit', async (e) => {
         qty: el('f-qty').value,
         face_price: el('f-face').value,
         price: el('f-price').value,
-        restrictions: el('f-restrictions').value,
+        // Restrictions are not collected at create any more (Scott,
+        // 2026-12-27): the field lives in the go-live block and the
+        // answer is saved onto the listing by that block's PATCH.
+        // Create's Code #3 gate still requires the key to carry a
+        // value, so an empty value rides along here; the go-live
+        // save replaces it with the seller's own words, or a blank.
+        restrictions: '',
         seller_postal_address: el('f-address').value || undefined,
         obstructed_view: currentEventState() === 'NY' ? (el('f-obstructed').value === '' ? undefined : el('f-obstructed').value === 'yes') : undefined,
         fee_split: feeSplitForPost,
@@ -754,6 +761,10 @@ if (step2Form) {
 // this save is what makes the listing live, so it is kept separate
 // from the optional settings above. The route's transfer
 // instructions come back with the save and are shown here.
+// The block also carries the restrictions field (moved out of
+// Step 1, 2026-12-27): whatever the seller entered rides this
+// save and is stored on the listing exactly as entered, a blank
+// entry storing an empty value (nothing declared).
 const goliveForm = el('golive-form');
 if (goliveForm) {
   const saveDraftLive = () => {
@@ -778,6 +789,7 @@ if (goliveForm) {
           wallet_delivery: deliverySel.value === 'dcpa_ticket_wallet' ? 'dcpa_ticket_wallet' : undefined,
           wallet_account_email: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-wallet-email').value : el('f-ticket-email').value,
           payout_hold_ack: deliverySel.value === 'dcpa_ticket_wallet' ? el('f-payout-ack').checked : undefined,
+          restrictions: el('f-restrictions').value,
         }),
       });
       outLive.innerHTML = '<p class="ok">Saved. That is everything we need to make your listing live.</p>' + (data.next_step ? `<p>${data.next_step}</p>` : '');
