@@ -41,6 +41,13 @@ exports.handler = async (event) => {
       // path shown).
       seller_email: r.seller_email,
       seller_name: r.seller_name || null,
+      // Chase state (2026-12-27): whether the one automatic transfer
+      // reminder (_lib/transfer-chase.js) has gone out for this
+      // listing, and when. The order fulfilment watch reads this off
+      // the inbound record every run and escalates to Scott when a
+      // chased transfer is still missing an hour later, so the field
+      // must ride the record, not just the database.
+      transfer_chase_sent_at: r.transfer_chase_sent_at || null,
       delivery_method: r.delivery_method || 'transfer_in',
       wallet_name: r.wallet_name || null,
       wallet_account_email: r.wallet_account_email || null,
