@@ -17,7 +17,10 @@
  *
  * Enforces, server-side:
  *  - Code #1: price <= face value (money.validatePriceVsFace + DB CHECK).
- *  - Code #3: restrictions are REQUIRED — no listing without them.
+ *  - Code #3: restrictions are the seller's declaration, collected at
+ *    the go-live step (Step 2; see listings-update.js), stored exactly
+ *    as given, and disclosed on the listing verbatim. Create accepts
+ *    them absent or empty; empty means the seller declared nothing.
  *  - Code #4: the listing is created in `awaiting_transfer`; it cannot be
  *    bought until the ticket is in our account and an admin verifies it.
  *  - The THREE-NUMBER FLOOR INTAKE (2026-10-31 standard): if the seller
@@ -88,13 +91,13 @@ exports.handler = async (event) => {
       `+1${national}`, db.now(), seller.id);
   }
 
-  const required = ['event_name', 'event_date', 'venue', 'location', 'seats', 'restrictions'];
+  const required = ['event_name', 'event_date', 'venue', 'location', 'seats'];
   for (const f of required) {
     if (!b[f] || String(b[f]).trim().length < 2) return badRequest(`Missing or too short: ${f}`);
   }
-  if (String(b.restrictions).trim().length < 10) {
-    return badRequest('Restrictions are required (Code #3): transferability, entry requirements, anything a buyer must know before paying.');
-  }
+  // Restrictions (Code #3) are NOT required at create: they are the
+  // seller's declaration, collected at the go-live step and stored as
+  // given (see the INSERT normalization below).
   const qty = parseInt(b.qty, 10);
   if (!Number.isInteger(qty) || qty < 1 || qty > 20) return badRequest('Quantity must be 1–20.');
 
@@ -358,7 +361,7 @@ exports.handler = async (event) => {
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       id, seller.id, b.event_name.trim(), b.event_date, b.venue.trim(), b.location.trim(),
       (b.category || 'Concerts').trim(), b.seats.trim(), qty, faceCents, priceCents, pricingChoice,
-      b.restrictions.trim(), 'draft', 'not_transferred',
+      b.restrictions != null ? String(b.restrictions).trim() : '', 'draft', 'not_transferred',
       priceCents, pocketFloorCents, endgameFloorCents, endgameAuthorized ? 1 : 0,
       dropsEnabled ? 1 : 0, eventState, deliveryMethod, walletName, walletAccountEmail,
       sellerPostalAddress, sourceChannel, obstructedView,
