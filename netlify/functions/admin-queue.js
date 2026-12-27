@@ -32,6 +32,8 @@ exports.handler = async (event) => {
     )).map((r) => ({
       transfer_id: r.transfer_id, step: r.transfer_status_step,
       listing_id: r.id, event_name: r.event_name, event_date: r.event_date,
+      event_state: r.event_state || null,
+      venue: r.venue || null, location: r.location || null,
       seats: r.seats, qty: r.qty, face_value: formatCents(r.face_price_cents),
       seller_id: r.seller_id,
       // The seller is a signed-in account holder, never a stranger:
