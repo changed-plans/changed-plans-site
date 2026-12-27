@@ -8,11 +8,6 @@
 <style>
   .buyers-wanting{margin-top:22px}
   .buyers-wanting h2{margin:0 0 8px;font-size:1.35rem;letter-spacing:-.02em}
-  .bw-rows{list-style:none;margin:10px 0 0;padding:0}
-  .bw-rows li{padding:9px 0;border-top:1px solid var(--line)}
-  .bw-rows li:first-child{border-top:0}
-  .bw-rows .bw-show{font-weight:700}
-  .bw-rows .bw-facts{color:var(--muted)}
   .want-match{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px}
 </style>
 </head>
@@ -41,13 +36,11 @@
 
 <main class="wrap">
   <h1>Plans changed? Pass it on.</h1>
-  <p class="lead">List at face value or less, never above. By default you receive 100% of your price when your ticket sells; the buyer pays the only fee. First, sign in with the box at the top of this page so the listing is yours.</p>
+  <p class="lead">First, sign in with the box at the top of this page so the listing is yours. List at face value or less, never above.</p>
   <p class="pitchline">Your plans changed. Your ticket’s plans don’t have to.</p>
 
-  <section class="card buyers-wanting" id="buyers-wanting" hidden>
+  <section class="card buyers-wanting" id="buyers-wanting">
     <h2>Fans are looking for these tickets.</h2>
-    <p class="meta" style="margin:0">Real requests from fans, posted on our wanted board. If you hold tickets that match one of these, a buyer is already looking for them.</p>
-    <ul class="bw-rows" id="bw-rows"></ul>
     <p style="margin:14px 0 0"><a href="/wanted">See everyone who is looking</a></p>
   </section>
 
@@ -229,6 +222,7 @@
     </form>
   </section>
 
+  <p>By default you receive 100% of your price when your ticket sells; the buyer pays the only fee.</p>
   <div class="notice"><strong>How selling works:</strong> after you create the listing, you transfer the tickets to the Changed Plans account in the Ticketmaster app. We verify them in our account, and only then does your listing go live. When it sells, your payout is released after the buyer has the tickets — you're paid for real tickets, not promises.</div>
 </main>
 
@@ -798,80 +792,6 @@ if (goliveForm) {
     }
   });
 }
-</script>
-<script>
-(function () {
-  // Buyers Wanting panel: renders from /wanted.json, the same single
-  // data file as the wanted board, with the same field handling, so
-  // the two can never disagree. A request whose "expires" date has
-  // passed never renders. The panel starts hidden and only appears
-  // once open requests are in hand; a failed fetch or an empty list
-  // leaves it hidden and never touches the sell form.
-  var panel = document.getElementById('buyers-wanting');
-  var rows = document.getElementById('bw-rows');
-  if (!panel || !rows) return;
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-  function todayStr() {
-    var d = new Date();
-    var m = String(d.getMonth() + 1).padStart(2, '0');
-    var day = String(d.getDate()).padStart(2, '0');
-    return d.getFullYear() + '-' + m + '-' + day;
-  }
-  // Geography filter (Scott, 2026-12-27): the panel stays compact
-  // and never reads as a hurdle before the form. At most four rows.
-  // National requests (no city, e.g. the Super Bowl) always show;
-  // once the seller types the event's city in the form's City field,
-  // requests for that city come first, then national ones, then the
-  // rest, re-filtering as the city changes. Before any city is
-  // entered, national requests come first, then the rest. The panel
-  // is strictly non-blocking: it renders after the form, stays
-  // hidden until data is in hand, and a failed or empty fetch
-  // leaves it hidden and the form untouched.
-  var allOpen = [];
-  function cityKey(v) {
-    return String(v == null ? '' : v).split(',')[0].trim().toLowerCase();
-  }
-  function renderPanel() {
-    var locInput = document.getElementById('f-location');
-    var entered = cityKey(locInput ? locInput.value : '');
-    var local = [], national = [], rest = [];
-    allOpen.forEach(function (req) {
-      if (!req.city) national.push(req);
-      else if (entered && cityKey(req.city) === entered) local.push(req);
-      else rest.push(req);
-    });
-    var open = (entered ? local.concat(national, rest) : national.concat(rest)).slice(0, 4);
-    if (!open.length) { panel.hidden = true; return; }
-    rows.innerHTML = open.map(function (req) {
-        var where = [req.venue, req.city].filter(Boolean).join(', ');
-        var facts = [];
-        if (where) facts.push(where);
-        if (req.dateLabel) facts.push(req.dateLabel);
-        if (req.count) facts.push(String(req.count) + (req.count === 1 ? ' ticket' : ' tickets'));
-        if (req.budget) facts.push('Budget: ' + req.budget);
-        return '<li><span class="bw-show">' + esc(req.show) + '</span>'
-          + (facts.length ? ' <span class="bw-facts">' + esc(facts.join(' · ')) + '</span>' : '')
-          + '</li>';
-      }).join('');
-      panel.hidden = false;
-  }
-  fetch('/wanted.json', { headers: { 'accept': 'application/json' } })
-    .then(function (r) { if (!r.ok) throw new Error('wanted.json ' + r.status); return r.json(); })
-    .then(function (data) {
-      var today = todayStr();
-      allOpen = (data.requests || []).filter(function (req) {
-        return !req.expires || req.expires >= today;
-      });
-      renderPanel();
-      var locInput = document.getElementById('f-location');
-      if (locInput) locInput.addEventListener('input', renderPanel);
-    })
-    .catch(function () { /* the panel stays hidden */ });
-})();
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
