@@ -153,7 +153,6 @@ function fmtEventDate(v, state) {
   // These flags reopen its forms in place when the buyer taps
   // Change on the collapsed line.
   let alertsEditEmail = false;
-  let alertsEditPhone = false;
 
   const dollars = (cents) => Math.round(cents / 100);
   const moneyD = (d) => '$' + d.toLocaleString('en-US');
@@ -233,7 +232,7 @@ function fmtEventDate(v, state) {
       viewerFloor: null, viewerEndgame: null, viewerEndgameStartsAt: null,
       endgameAnnounced: false,
       ceiling: null, stepCents: 500, armed: false,
-      buyerEmail: '', buyerPhone: '',
+      buyerEmail: '',
       botTimer: null, lockTimer: null,
       moves: [],
     };
@@ -401,8 +400,6 @@ function fmtEventDate(v, state) {
         can_accept: theirs && !belowFloor,
         email_on_file: role === 'seller' ? true : !!sim.buyerEmail,
         email: role === 'buyer' ? (sim.buyerEmail || null) : null,
-        phone_on_file: role === 'buyer' ? !!sim.buyerPhone : false,
-        phone: role === 'buyer' ? (sim.buyerPhone || null) : null,
       },
       // The demo is the viewer's first transaction, so the waiver
       // applies to every figure on the page (finding 14).
@@ -603,13 +600,7 @@ function fmtEventDate(v, state) {
         if (has('armed')) sim.armed = !!body.armed && sim.ceiling != null;
         if (sim.armed) demoScheduleMandate();
       } else if (action === 'identify') {
-        // Demo only: the phone is kept in page state for the text
-        // alerts option. No text is sent and nothing leaves the page.
-        if (Object.prototype.hasOwnProperty.call(body, 'phone')) {
-          sim.buyerPhone = String(body.phone || '').trim();
-        } else {
-          sim.buyerEmail = body.email || '';
-        }
+        sim.buyerEmail = body.email || '';
       }
     }
     return demoView();
@@ -892,9 +883,13 @@ function fmtEventDate(v, state) {
     }
   }
 
-  // The buyer's alert step (Scott, 2026-12-14): the email address,
-  // and in the demo the text number, are set and forget for this
-  // page. The buyer sets them once on arrival and never looks at
+  // The buyer's alert step (Scott, 2026-12-14): the email address
+  // is set and forget for this page. (The optional text-alerts
+  // phone ask was dropped entirely on Scott's ruling, 2026-12-28:
+  // no phone is collected anywhere in this window until text
+  // alerts actually send; Twilio is still in review. Restore the
+  // field only when text alerts work.) The buyer sets the address
+  // once on arrival and never looks at
   // them again once the haggling starts, so the step renders at the
   // TOP of the window, above the columns, not down among the
   // settings panels. Until an address is on file it is the form, as
@@ -908,42 +903,18 @@ function fmtEventDate(v, state) {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     const emailSet = S.you.email_on_file && !alertsEditEmail;
-    const phoneSet = DEMO && S.you.phone_on_file && !alertsEditPhone;
     const emailClause = `Alerts on: we will email you at ${esc(S.you.email || '')} when the seller answers.<button class="bw-alerts-change" id="alerts-change-email" type="button">Change</button>`;
-    const phoneClause = `Text alerts are set for this demo window: ${esc(S.you.phone || '')}. No text is sent from the demo.<button class="bw-alerts-change" id="alerts-change-phone" type="button">Change</button>`;
     let inner = '';
-    if (emailSet && phoneSet) {
-      // Both on file: the whole step is one quiet line.
-      inner += `<p class="meta bw-alerts-line">${emailClause} ${phoneClause}</p>`;
+    if (emailSet) {
+      // On file: the whole step is one quiet line.
+      inner += `<p class="meta bw-alerts-line">${emailClause}</p>`;
     } else {
-      if (!emailSet) {
-        inner += `<form class="app" id="identify-form" style="max-width:440px">
-        <label for="buyer-email">Email me when the seller answers</label>
-        <div class="bw-inputrow" style="margin-top:0">
-          <input id="buyer-email" type="email" placeholder="you@example.com" required value="${esc(S.you.email || '')}" style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)" />
-          <button class="primary" type="submit">Save</button>
-        </div></form>`;
-      } else {
-        inner += `<p class="meta bw-alerts-line">${emailClause}</p>`;
-      }
-      if (DEMO) {
-        // Text alerts option, demo only (Scott, 2026-12-14): the live
-        // window does not offer texting until a messaging service
-        // exists, so this renders only in demo mode. The number is
-        // kept in page state and no text is sent.
-        if (phoneSet) {
-          inner += `<p class="meta bw-alerts-line">${phoneClause}</p>`;
-        } else {
-          inner += `<form class="app" id="identify-phone-form" style="max-width:440px">
-          <label for="buyer-phone">Text me when the seller answers</label>
-          <div class="bw-inputrow" style="margin-top:0">
-            <input id="buyer-phone" type="tel" placeholder="(555) 123-4567" required value="${esc(S.you.phone || '')}" style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)" />
-            <button class="primary" type="submit">Save</button>
-          </div>
-          <p class="meta" style="margin:0">Demo only: the number stays on this page, and no text is sent.</p>
-        </form>`;
-        }
-      }
+      inner += `<form class="app" id="identify-form" style="max-width:440px">
+      <label for="buyer-email">Email me when the seller answers</label>
+      <div class="bw-inputrow" style="margin-top:0">
+        <input id="buyer-email" type="email" placeholder="you@example.com" required value="${esc(S.you.email || '')}" style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)" />
+        <button class="primary" type="submit">Save</button>
+      </div></form>`;
     }
     return `<div class="bw-alerts">${inner}</div>`;
   }
@@ -988,7 +959,7 @@ function fmtEventDate(v, state) {
     // where they were typing (audit finding 3).
     let demoFocusId = null;
     if (DEMO && document.activeElement && document.activeElement.id &&
-        ['ceiling-input', 'floor-input', 'endgame-input', 'buyer-email', 'buyer-phone'].includes(document.activeElement.id)) {
+        ['ceiling-input', 'floor-input', 'endgame-input', 'buyer-email'].includes(document.activeElement.id)) {
       demoFocusId = document.activeElement.id;
     }
     if (S.status === 'closed' || S.performance.ended) {
@@ -1332,27 +1303,15 @@ function fmtEventDate(v, state) {
         render();
       } catch (err) { showError(out, err); }
     });
-    const ipf = el('identify-phone-form');
-    if (ipf) ipf.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        S = await api(`/api/barter/${token}/identify`, { method: 'POST', body: JSON.stringify({ phone: el('buyer-phone').value }) });
-        delete fieldDrafts['buyer-phone'];
-        alertsEditPhone = false;
-        render();
-      } catch (err) { showError(out, err); }
-    });
     // The collapsed alert line's Change links reopen their forms in
     // place at the top of the page (Scott, 2026-12-14).
     const ace = el('alerts-change-email');
     if (ace) ace.addEventListener('click', () => { alertsEditEmail = true; render(); });
-    const acp = el('alerts-change-phone');
-    if (acp) acp.addEventListener('click', () => { alertsEditPhone = true; render(); });
     if (DEMO) {
       // Keep unsaved typing in the panel inputs across re-renders:
       // the poll rebuilds the card whenever the simulated side
       // moves, and unrecorded keystrokes would be lost (finding 3).
-      for (const id of ['ceiling-input', 'floor-input', 'endgame-input', 'buyer-email', 'buyer-phone']) {
+      for (const id of ['ceiling-input', 'floor-input', 'endgame-input', 'buyer-email']) {
         const n = el(id);
         if (n) n.addEventListener('input', () => { fieldDrafts[id] = n.value; });
       }
