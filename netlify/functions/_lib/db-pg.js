@@ -324,6 +324,25 @@ const DDL = `
   -- never chased twice. Same idempotent ALTER pattern. Kept in step
   -- with _lib/db.js.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS transfer_chase_sent_at TEXT;
+  -- Site activity (2026-12-27, Scott's approval): the nightly
+  -- GoatCounter snapshots behind the Desk's Site activity section
+  -- (see _lib/site-stats.js). site_stats_daily holds one row per
+  -- day with that day's visit count, and site_stats_windows holds
+  -- the trailing 7 and 30 day top pages and referrers as JSON text,
+  -- replaced whole on each poll. The newest polled_at in
+  -- site_stats_daily is the once-a-day gate for the poll. Kept in
+  -- step with _lib/db.js.
+  CREATE TABLE IF NOT EXISTS site_stats_daily (
+    date TEXT PRIMARY KEY,
+    visits INTEGER NOT NULL DEFAULT 0,
+    polled_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS site_stats_windows (
+    window_key TEXT PRIMARY KEY,
+    top_pages TEXT NOT NULL DEFAULT '[]',
+    top_refs TEXT NOT NULL DEFAULT '[]',
+    polled_at TEXT NOT NULL
+  );
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
