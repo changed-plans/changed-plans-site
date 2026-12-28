@@ -359,10 +359,53 @@ async function load() {
       <h3 style="margin:16px 0 6px">Recoveries owed by sellers</h3>
       ${table(['Order', 'Amount due', 'Note'], recoveryRows)}
     </section>`;
-  // Site totals and Members render last, into their own container at
-  // the bottom of the page (after the queues and Reviews), so the
-  // working desk is what a demo sees first.
-  siteOut.innerHTML = `${statsSection}${membersSection}`;
+  // Site activity (GoatCounter snapshots, from
+  // /api/admin/site-activity). The nightly poll stores them; this
+  // page never talks to GoatCounter itself. Like stats and members,
+  // a failure here never closes the desk: the section is simply
+  // left off. When the endpoint answers but no poll has landed yet,
+  // the section shows its plain no-stats line instead.
+  let activity = null;
+  try { activity = await api('/api/admin/site-activity'); } catch { activity = null; }
+  const activitySection = !activity ? '' : (!activity.has_data ? `
+    <section class="desk-section"><h2>Site activity</h2>
+      <p class="meta">No stats collected yet. Once the nightly poll has run, this section shows each day's visits, the top pages, and the top referrers.</p>
+    </section>` : (() => {
+      const days = activity.daily || [];
+      const maxVisits = Math.max(1, ...days.map((d) => d.visits));
+      const bars = days.map((d) => {
+        const pct = Math.max(2, Math.round((d.visits / maxVisits) * 100));
+        const isYesterday = activity.yesterday && d.date === activity.yesterday.date;
+        return `<div title="${esc(d.date)}: ${d.visits} visits" style="flex:1;min-width:3px;background:${isYesterday ? '#f5cb5c' : '#17243a'};height:${pct}%"></div>`;
+      }).join('');
+      const summaryRows = [
+        activity.yesterday ? `<tr><td>Yesterday (${esc(activity.yesterday.date)})</td><td>${activity.yesterday.visits}</td></tr>` : '',
+        activity.last_7_days ? `<tr><td>Last 7 days (${esc(activity.last_7_days.from)} to ${esc(activity.last_7_days.to)})</td><td>${activity.last_7_days.total}</td></tr>` : '',
+        activity.last_30_days ? `<tr><td>Last 30 days (${esc(activity.last_30_days.from)} to ${esc(activity.last_30_days.to)})</td><td>${activity.last_30_days.total}</td></tr>` : '',
+      ].filter(Boolean);
+      const listTable = (title, rows, label) => (rows && rows.length) ? `
+      <h3 style="margin:16px 0 6px">${title}</h3>
+      ${table([label, 'Visits'], rows.map((r) => `<tr><td>${esc(r.path || r.name || '')}</td><td>${r.count}</td></tr>`))}` : '';
+      const win = activity.windows || {};
+      const w7 = win['7d'] || {};
+      const w30 = win['30d'] || {};
+      return `
+    <section class="desk-section"><h2>Site activity</h2>
+      <p class="meta">Visits as GoatCounter counts them: a visit is a session, not a unique person, and our own checking is in these numbers. Stored by the nightly poll${activity.updated_at ? `, last updated ${esc(new Date(activity.updated_at).toLocaleString())}` : ''}. Today is the partial day in progress and is left out of the totals; the yellow bar is yesterday.</p>
+      ${summaryRows.length ? table(['Window', 'Visits'], summaryRows) : ''}
+      <div style="display:flex;align-items:flex-end;gap:2px;height:90px;margin:14px 0 4px">${bars}</div>
+      <p class="meta">${days.length ? `${esc(days[0].date)} to ${esc(days[days.length - 1].date)}` : ''}</p>
+      ${listTable('Top pages, last 30 days', w30.top_pages, 'Page')}
+      ${listTable('Top referrers, last 30 days', w30.top_refs, 'Referrer')}
+      ${listTable('Top pages, last 7 days', w7.top_pages, 'Page')}
+      ${listTable('Top referrers, last 7 days', w7.top_refs, 'Referrer')}
+    </section>`;
+    })());
+
+  // Site totals, Members, and Site activity render last, into their
+  // own container at the bottom of the page (after the queues and
+  // Reviews), so the working desk is what a demo sees first.
+  siteOut.innerHTML = `${statsSection}${membersSection}${activitySection}`;
   renderReviews();
 }
 
