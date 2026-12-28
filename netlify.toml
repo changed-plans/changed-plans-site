@@ -138,6 +138,10 @@
   to = "/.netlify/functions/admin-stats"
   status = 200
 [[redirects]]
+  from = "/api/admin/site-activity"
+  to = "/.netlify/functions/admin-site-activity"
+  status = 200
+[[redirects]]
   from = "/api/admin/users"
   to = "/.netlify/functions/admin-users"
   status = 200
