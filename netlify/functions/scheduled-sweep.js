@@ -12,16 +12,25 @@
  * gated on listing age inside the chase itself, so the 5-minute
  * cadence costs nothing.
  *
+ * The same tick also runs the site stats poll (_lib/site-stats.js,
+ * added 2026-12-27): the nightly GoatCounter snapshot behind the
+ * Desk's Site activity section. It is gated to once per UTC day
+ * inside the poll itself, and is a no-op until the
+ * GOATCOUNTER_API_TOKEN environment variable is set, so the
+ * 5-minute cadence costs nothing there either.
+ *
  * Scheduled functions are invoked by Netlify's scheduler, not by HTTP —
  * there is intentionally no redirect for this file in netlify.toml.
  */
 const { sweepExpiredReservations } = require('./_lib/sweep');
 const { chaseAwaitingTransfers } = require('./_lib/transfer-chase');
+const { pollSiteStats } = require('./_lib/site-stats');
 
 exports.handler = async () => {
   const sweep = await sweepExpiredReservations('scheduled-sweep');
   const transferChase = await chaseAwaitingTransfers('scheduled-sweep');
-  const result = { sweep, transfer_chase: transferChase };
+  const siteStats = await pollSiteStats('scheduled-sweep');
+  const result = { sweep, transfer_chase: transferChase, site_stats: siteStats };
   console.log('[scheduled-sweep]', JSON.stringify(result)); // log EVERY run — invocation evidence (2026-11-04)
   return { statusCode: 200, body: JSON.stringify(result) };
 };
