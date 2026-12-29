@@ -49,7 +49,16 @@ exports.handler = async (event) => {
           session.payment_intent || null, db.now(), db.now(), order.id
         );
         await transitionOrder(order.id, 'paid', 'stripe-webhook', 'Payment succeeded — funds HELD by Changed Plans LLC');
-        await transitionListing(order.listing_id, 'sold', 'stripe-webhook', `Sold via order ${order.id}`);
+        if (order.hold_partial) {
+          // Partial-quantity sale (Build 12): the rest of the
+          // listing is still live (or held by another order), so
+          // the listing itself does not move. The sold count is
+          // already out of the listing's qty (taken at hold time).
+          await db.audit('listing', order.listing_id, null, null, 'stripe-webhook',
+            `Partial sale: ${order.qty} ticket(s) sold via order ${order.id}; the remainder stays as it stands`);
+        } else {
+          await transitionListing(order.listing_id, 'sold', 'stripe-webhook', `Sold via order ${order.id}`);
+        }
 
         // Queue the outbound transfer: the desk now owes the buyer a ticket.
         const ts = db.now();
@@ -68,7 +77,18 @@ exports.handler = async (event) => {
         if (!order || order.status !== 'reserved') break;
         await transitionOrder(order.id, 'cancelled', 'stripe-webhook', 'Checkout expired — hold released');
         const listing = await db.get('SELECT * FROM listings WHERE id = ?', order.listing_id);
-        if (listing && listing.status === 'reserved') {
+        if (order.hold_partial) {
+          // Partial hold (Build 12): give the held count back to
+          // the live remainder. Guarded to a listing that is still
+          // trading (active, or held by another order): a withdrawn
+          // or sold-out listing keeps its count as the record of
+          // what it was.
+          if (listing && (listing.status === 'active' || listing.status === 'reserved')) {
+            await db.run('UPDATE listings SET qty = qty + ?, updated_at = ? WHERE id = ?', order.qty, db.now(), listing.id);
+            await db.audit('listing', listing.id, listing.status, listing.status, 'stripe-webhook',
+              `${order.qty} ticket(s) returned to the listing after order ${order.id} expired unpaid`);
+          }
+        } else if (listing && listing.status === 'reserved') {
           await transitionListing(listing.id, 'active', 'stripe-webhook', 'Released after expired checkout');
         }
         break;
