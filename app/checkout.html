@@ -43,7 +43,7 @@
   </section>
   <h1>Checkout</h1>
   <p class="lead">The price you see is the price you pay. The full breakdown is below before you pay anything. Sign in first with the box at the top of this page; payment itself happens on Stripe's secure page.</p>
-  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.</div>
+  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through February 2027</span>.</div>
 
   <section class="card" id="summary"><p class="meta">Loading…</p></section>
   <div id="checkout-out"></div>
@@ -195,7 +195,7 @@ function fmtEventDate(v, state) {
       <p class="meta">Your exact total (with any first-transaction waiver applied) is confirmed by the order before you are redirected to Stripe. Nothing is charged on this page.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
         <button class="primary" id="pay-btn" type="button">Buy Now</button>
-        <button class="secondary" id="haggle-btn" type="button">Haggle</button>
+        <button class="secondary" id="haggle-btn" type="button">Make an offer</button>
         <a class="btn" id="seatmap-btn" href="/app/seatmap.html?demo=egyptian" style="background:#17243a">Seat Map</a>
       </div>
       <p class="meta" id="demo-out" role="status" aria-live="polite" style="margin-top:10px"></p>`;
@@ -288,6 +288,7 @@ function fmtEventDate(v, state) {
       ${l.obstructed_view_disclosure ? `<div class="restrictions">${l.obstructed_view_disclosure}</div>` : ''}
       ${(!fromHaggle && l.qty > 1) ? `<div class="qty-row"><label for="qty-select">How many tickets?</label><select id="qty-select" aria-label="Number of tickets">${Array.from({ length: l.qty }, (_, i) => `<option value="${i + 1}"${i + 1 === l.qty ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></div>` : ''}
       <div class="qty-row"><span><span id="qty-label">${l.qty} ticket(s)</span> × ${l.price}</span><span id="qty-amount">${money(priceTotal)}</span></div>
+      <div class="fee-row"><span>Face value each</span><span>${money(l.face_value_cents)}</span></div>
       <div class="fee-row"><span>Face value total</span><span id="face-total">${money(l.face_value_cents * l.qty)}</span></div>
       ${ilSellerFee
         ? ''
@@ -354,7 +355,7 @@ function fmtEventDate(v, state) {
         ? '<p class="err">Sales for this listing have closed: the performance has ended.</p>'
         : `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
              <button class="primary" id="pay-btn" type="button">Buy Now</button>
-             ${fromHaggle ? '' : '<button class="secondary" id="haggle-btn" type="button">Haggle</button>'}
+             ${fromHaggle ? '' : '<button class="secondary" id="haggle-btn" type="button">Make an offer</button>'}
            </div>
            ${fromHaggle ? '' : '<p class="meta" id="haggle-out" role="status" aria-live="polite" style="margin-top:10px"></p>'}`}`;
     // Barter window arrival (2026-12-09): a locked barter price rides
@@ -416,8 +417,19 @@ function fmtEventDate(v, state) {
       const ft = el('face-total'); if (ft) ft.textContent = money(l.face_value_cents * chosenQty);
       const bf = el('buyer-fee-amt'); if (bf) bf.textContent = money(buyerFeeAtMost);
       const gt = el('grand-total'); if (gt) gt.textContent = money(priceTotal + (firstTx ? 0 : buyerFeeAtMost));
+      const pb = el('pay-btn'); if (pb) pb.textContent = 'Buy now at ' + money(priceTotal);
     });
+    // Build 21 (2026-12-29): arriving from the listing page's
+    // Make an offer door (?haggle=1) puts the two doors side by
+    // side with the offer named plainly, and brings the offer
+    // button into view. Nothing opens on its own.
+    if (qs('haggle') === '1') {
+      const hb = el('haggle-btn');
+      if (hb) { hb.textContent = 'Make an offer'; try { hb.scrollIntoView({ behavior: 'smooth', block: 'center' }); hb.focus({ preventScroll: true }); } catch { /* focus is a nicety */ } }
+    }
     const payBtn = el('pay-btn');
+    // Build 21: the buy door names its price, beside Make an offer.
+    if (payBtn) payBtn.textContent = 'Buy now at ' + money(priceTotal);
     // Illinois IMPORTANT NOTICE (section 1.5(f-5)): the payment
     // control stays inactive until the purchaser acknowledges the
     // disclosures by the affirmative act the subsection requires,
@@ -506,5 +518,18 @@ function fmtEventDate(v, state) {
 })();
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+
+<script>
+// March 1, 2027 copy flip (prepared 2026-12-29): the dated
+// launch offer ends at midnight Pacific on March 1, 2027, the
+// same boundary the checkout waiver is gated on. From that
+// moment the dated clause comes out of this page's fee
+// sentences; the offer has ended, so nothing replaces it.
+(function () {
+  if (Date.now() >= Date.UTC(2027, 2, 1, 8, 0, 0)) {
+    document.querySelectorAll('.fee-free-tail').forEach(function (n) { n.remove(); });
+  }
+})();
+</script>
 </body>
 </html>
