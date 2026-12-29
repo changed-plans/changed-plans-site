@@ -187,6 +187,7 @@ function fmtEventDate(v, state) {
           <button class="btn haggle-btn" type="button" data-listing="${l.id}" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">Haggle</button>
           <a class="btn" href="/app/seatmap.html?id=${l.id}" style="background:#17243a">Seat Map</a>
         </div>
+        <p class="meta" style="margin-top:8px"><a href="/listing/${l.id}">Shareable listing page</a></p>
         <p class="meta haggle-out" role="status" aria-live="polite" style="margin-top:10px"></p>
       </article>`;
     }).join('');
