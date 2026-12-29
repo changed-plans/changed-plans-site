@@ -12,10 +12,36 @@
  */
 const db = require('./_lib/db');
 const { ok, serverError } = require('./_lib/http');
-const { formatCents, feeSplitForListing } = require('./_lib/money');
+const { formatCents, feeSplitForListing, feeLine } = require('./_lib/money');
 const { stateOfListing, rulesForListing, allInFigures, buyerTotalCapCents, priceCeilingCents, feeBearerForListing, ilImportantNotice, isDirectedShare, directedShareConfig, salesClosed, performanceStarted, NY_OBSTRUCTED_VIEW_DISCLOSURE } = require('./_lib/state-rules');
 
-exports.handler = async () => {
+exports.handler = async (event) => {
+  // Build 20 + 6 (2026-12-29): ?mine=1 is the seller's own view
+  // (the share/manage page): the signed-in seller's listings in
+  // every state, each with its listing-page view counts from the
+  // site's own counter. Owner only; anyone else's listings are
+  // never in this shape.
+  if (event && event.queryStringParameters && event.queryStringParameters.mine === '1') {
+    try {
+      const auth = require('./_lib/auth');
+      const { listingViews } = require('./_lib/listing-views');
+      const user = await auth.userFromEvent(event);
+      if (!user) return ok({ listings: [] });
+      const rows = await db.all('SELECT * FROM listings WHERE seller_id = ? ORDER BY created_at DESC', user.id);
+      const out = [];
+      for (const l of rows) {
+        const views = await listingViews(l.id, Date.now()).catch(() => ({ total: 0, last24h: 0 }));
+        out.push({
+          id: l.id, event_name: l.event_name, event_date: l.event_date, venue: l.venue,
+          location: l.location, seats: l.seats, qty: l.qty, status: l.status,
+          transfer_status: l.transfer_status, price_cents: l.price_cents,
+          face_value_cents: l.face_price_cents, batch_id: l.batch_id || null,
+          views_total: views.total, views_last24h: views.last24h,
+        });
+      }
+      return ok({ listings: out });
+    } catch (err) { return serverError(err); }
+  }
   try {
     const rows = await db.all(
       `SELECT * FROM listings
@@ -42,7 +68,7 @@ exports.handler = async () => {
           price: formatCents(l.price_cents),
           restrictions: l.restrictions,
           // The locked line, verbatim, for the page to display (Code #2):
-          fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.',
+          fee_line: feeLine(),
           // The fee split this listing runs under (2026-12-05): the
           // total fee is always 14% of the price; these are the shares
           // of it each side carries. The checkout page renders the
