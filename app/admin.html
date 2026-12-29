@@ -425,6 +425,42 @@ function siteActivityBodyHtml(activity) {
     const isYesterday = activity.yesterday && d.date === activity.yesterday.date;
     return `<div title="${esc(d.date)}: ${d.visits} visits" style="flex:1;min-width:3px;background:${isYesterday ? '#f5cb5c' : '#17243a'};height:${pct}%"></div>`;
   }).join('');
+  // Graph scale (added 2026-12-29): y-axis tick labels (max, half,
+  // 0) in a left gutter, gridlines across the plot at the same
+  // heights, and first/middle/last day labels under the bars, so a
+  // bar's height reads as a number of visits. When maxVisits is 1
+  // (all days zero, or a single visit) there is no whole-number
+  // half, so the axis carries just max and 0.
+  const halfVisits = Math.round(maxVisits / 2);
+  const tickValues = [maxVisits];
+  if (halfVisits > 0 && halfVisits < maxVisits) tickValues.push(halfVisits);
+  tickValues.push(0);
+  const tickPct = (v) => Math.round((v / maxVisits) * 1000) / 10;
+  const gridlines = tickValues.map((v) =>
+    `<div style="position:absolute;left:0;right:0;bottom:${tickPct(v)}%;border-top:1px solid var(--line)"></div>`).join('');
+  const yLabels = tickValues.map((v) =>
+    `<span class="meta" style="position:absolute;right:0;bottom:${tickPct(v)}%;transform:translateY(50%);margin:0;line-height:1;font-size:.78rem">${v}</span>`).join('');
+  const shortDay = (iso) => {
+    const dt = new Date(`${iso}T12:00:00`);
+    return isNaN(dt) ? iso : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
+  const midDay = days.length >= 3 ? days[Math.floor((days.length - 1) / 2)] : null;
+  const xLabel = (d) => `<span class="meta" style="margin:0;font-size:.78rem">${esc(shortDay(d.date))}</span>`;
+  const xLabels = days.length === 1 ? xLabel(days[0])
+    : days.length === 2 ? `${xLabel(days[0])}${xLabel(days[1])}`
+    : days.length >= 3 ? `${xLabel(days[0])}${xLabel(midDay)}${xLabel(days[days.length - 1])}` : '';
+  const chart = days.length ? `
+      <div style="display:flex;gap:6px;margin:16px 0 2px">
+        <div style="position:relative;width:30px;flex:none;height:90px">${yLabels}</div>
+        <div style="position:relative;flex:1;height:90px">
+          ${gridlines}
+          <div style="display:flex;align-items:flex-end;gap:2px;height:90px;position:relative">${bars}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <div style="width:30px;flex:none"></div>
+        <div style="flex:1;display:flex;justify-content:space-between">${xLabels}</div>
+      </div>` : '';
   const summaryRows = [
     activity.yesterday ? `<tr><td>Yesterday (${esc(activity.yesterday.date)})</td><td>${activity.yesterday.visits}</td></tr>` : '',
     activity.last_7_days ? `<tr><td>Last 7 days (${esc(activity.last_7_days.from)} to ${esc(activity.last_7_days.to)})</td><td>${activity.last_7_days.total}</td></tr>` : '',
@@ -439,8 +475,7 @@ function siteActivityBodyHtml(activity) {
   return `
       <p class="meta">Visits as GoatCounter counts them: a visit is a session, not a unique person, and our own checking is in these numbers. Stored by the nightly poll${activity.updated_at ? `, last updated ${esc(new Date(activity.updated_at).toLocaleString())}` : ''}. Today is the partial day in progress and is left out of the totals; the yellow bar is yesterday.</p>
       ${summaryRows.length ? table(['Window', 'Visits'], summaryRows) : ''}
-      <div style="display:flex;align-items:flex-end;gap:2px;height:90px;margin:14px 0 4px">${bars}</div>
-      <p class="meta">${days.length ? `${esc(days[0].date)} to ${esc(days[days.length - 1].date)}` : ''}</p>
+      ${chart}
       ${listTable('Top pages, last 30 days', w30.top_pages, 'Page')}
       ${listTable('Top referrers, last 30 days', w30.top_refs, 'Referrer')}
       ${listTable('Top pages, last 7 days', w7.top_pages, 'Page')}
