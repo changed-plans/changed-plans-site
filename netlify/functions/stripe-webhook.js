@@ -18,6 +18,7 @@ const { ok, badRequest } = require('./_lib/http');
 const { header } = require('./_lib/http');
 const { transitionOrder, transitionListing } = require('./_lib/state');
 const stripe = require('./_lib/stripe');
+const referrals = require('./_lib/referrals');
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return badRequest('POST only.');
@@ -76,6 +77,7 @@ exports.handler = async (event) => {
         const order = await db.get('SELECT * FROM orders WHERE stripe_checkout_session_id = ?', session.id);
         if (!order || order.status !== 'reserved') break;
         await transitionOrder(order.id, 'cancelled', 'stripe-webhook', 'Checkout expired — hold released');
+        await referrals.restoreCredit(order).catch(() => {});
         const listing = await db.get('SELECT * FROM listings WHERE id = ?', order.listing_id);
         if (order.hold_partial) {
           // Partial hold (Build 12): give the held count back to
