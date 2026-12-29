@@ -95,6 +95,10 @@ function gonePage(id, statusCode, listing) {
     <p><label>Email<br><input type="email" name="email" required style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label></p>
     <p><label>Tickets<br><input type="number" name="ticket_count" min="1" max="8" value="2" required style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label></p>
     <p><label>Most you would pay in total, optional<br><input type="number" name="max_budget" min="1" step="any" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label></p>
+    <p><label>How should we handle a match?<br><select name="tier" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px">
+      <option value="alert" selected>Just alert me: email me and I will check out myself</option>
+      <option value="limit">Limit order: authorize my card for my max total, and buy for me if they list at or under it</option>
+    </select></label></p>
     <p><button class="btn" type="submit" style="border:0;cursor:pointer">Get in line</button></p>
     <p class="meta" id="capture-out" role="status" aria-live="polite"></p>
   </form>
@@ -105,8 +109,16 @@ document.getElementById('inline-capture').addEventListener('submit', function (e
   var form = e.target;
   var f = new FormData(form);
   var out = document.getElementById('capture-out');
-  fetch('/api/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_name: form.getAttribute('data-event'), performance_dates: form.getAttribute('data-when'), ticket_count: f.get('ticket_count'), max_budget: f.get('max_budget'), email: f.get('email') }) })
-    .then(function (r) { if (!r.ok) throw new Error('no'); out.textContent = 'You are in line. If these tickets list again, we will email you.'; form.querySelector('button').disabled = true; })
+  fetch('/api/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_name: form.getAttribute('data-event'), performance_dates: form.getAttribute('data-when'), ticket_count: f.get('ticket_count'), max_budget: f.get('max_budget'), email: f.get('email'), tier: f.get('tier') }) })
+    .then(function (r) { if (!r.ok) throw new Error('no'); return r.json(); })
+    .then(function (d) {
+      form.querySelector('button').disabled = true;
+      if (d && d.needs_authorization && d.request_id) {
+        out.innerHTML = 'Your limit order is recorded. One step remains: <a href="/api/requests/authorize?id=' + encodeURIComponent(d.request_id) + '&email=' + encodeURIComponent(f.get('email')) + '">authorize your card</a> for your max total. It is an authorization hold, not a charge, and you can cancel any time before a capture.';
+      } else {
+        out.textContent = 'You are in line. If these tickets list again, we will email you.';
+      }
+    })
     .catch(function () { out.textContent = 'That did not go through. You can also ask us to look, below.'; });
 });
 </script>` : '';
