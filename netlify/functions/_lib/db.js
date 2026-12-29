@@ -462,9 +462,9 @@ const DDL = `
   );
   -- Buyer alerts (2026-12-29, Build 2): buyer_requests is the
   -- machine-readable register behind the ticket-request form (see
-  -- functions/requests-create.js); the form's Netlify copy still
+  -- functions/requests-create.js). The form's Netlify copy still
   -- lands as before. buyer_alerts is the once-per-buyer-per-listing
-  -- send log for _lib/buyer-alerts.js (UNIQUE on the pair; a row is
+  -- send log for _lib/buyer-alerts.js (UNIQUE on the pair, a row is
   -- written only after the mailer confirms, the welcome pattern).
   CREATE TABLE IF NOT EXISTS buyer_requests (
     id TEXT PRIMARY KEY,
