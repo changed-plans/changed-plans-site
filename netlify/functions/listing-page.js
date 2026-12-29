@@ -26,6 +26,7 @@
  * price and the face value, and checkout states the fee.
  */
 const db = require('./_lib/db');
+const { recordListingView } = require('./_lib/listing-views');
 const { formatCents } = require('./_lib/money');
 const { eventEndAnchorMs, formatEventWhen } = require('./_lib/event-time');
 
@@ -71,16 +72,48 @@ ${noindex ? '<meta name="robots" content="noindex" />\n' : ''}<link rel="canonic
 <main class="wrap">
 <p class="micro"><a href="/">myplanschanged.com</a> · a fan to fan ticket exchange</p>
 ${body}
-<p class="meta" style="margin-top:28px">Looking for something else? <a href="/wanted">See what fans are looking for</a> or <a href="/ask">ask us to look for you</a>. Holding tickets you cannot use? <a href="/app/sell.html">Sell them at face value or less</a>.</p>
+<p class="meta" style="margin-top:28px">Looking for something else? <a href="/wanted">See what fans are looking for</a> or <a href="/ask">ask us to look for you</a>. Holding tickets you cannot use? <a href="/app/sell.html">Sell them at face value or less</a>. <a href="/verify">Verify a listing</a>.</p>
 </main>
 </body>
 </html>`;
 }
 
-function gonePage(id, statusCode) {
+function gonePage(id, statusCode, listing) {
+  // Build 16 (2026-12-29): on a sold or expired listing whose
+  // event we know, a one-step "get in line for this show"
+  // capture. The visitor gives an email and a ticket count (max
+  // all-in optional); the capture posts to /api/requests, the
+  // same register the buyer alerts read (Build 2), so a later
+  // matching listing alerts them automatically. No account is
+  // created at capture; the account is created at checkout, as
+  // today. The email is register data and never appears on any
+  // public page.
+  const capture = listing ? `
+<div class="card">
+  <p style="margin-top:0"><strong>Get in line for this show.</strong> If ${esc(listing.event_name)} tickets list again, we will email you.</p>
+  <form id="inline-capture" data-event="${esc(listing.event_name)}" data-when="${esc(listing.event_date || '')}">
+    <p><label>Email<br><input type="email" name="email" required style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label></p>
+    <p><label>Tickets<br><input type="number" name="ticket_count" min="1" max="8" value="2" required style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label></p>
+    <p><label>Most you would pay in total, optional<br><input type="number" name="max_budget" min="1" step="any" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px"></label></p>
+    <p><button class="btn" type="submit" style="border:0;cursor:pointer">Get in line</button></p>
+    <p class="meta" id="capture-out" role="status" aria-live="polite"></p>
+  </form>
+</div>
+<script>
+document.getElementById('inline-capture').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var form = e.target;
+  var f = new FormData(form);
+  var out = document.getElementById('capture-out');
+  fetch('/api/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_name: form.getAttribute('data-event'), performance_dates: form.getAttribute('data-when'), ticket_count: f.get('ticket_count'), max_budget: f.get('max_budget'), email: f.get('email') }) })
+    .then(function (r) { if (!r.ok) throw new Error('no'); out.textContent = 'You are in line. If these tickets list again, we will email you.'; form.querySelector('button').disabled = true; })
+    .catch(function () { out.textContent = 'That did not go through. You can also ask us to look, below.'; });
+});
+</script>` : '';
   const body = `
 <h1>These tickets are gone</h1>
 <p class="meta">This listing is no longer available. It may have sold, or the performance may have passed.</p>
+${capture}
 <div class="card">
   <p style="margin-top:0">Two ways to keep looking:</p>
   <p><a class="btn" href="/ask">Ask us to look for tickets</a></p>
@@ -117,8 +150,9 @@ exports.handler = async (event) => {
     && listing.transfer_status === 'verified'
     && Number.isFinite(endMs)
     && endMs > Date.now();
-  if (!live) return gonePage(id, 200);
+  if (!live) return gonePage(id, 200, listing);
 
+  recordListingView(listing.id);
   const when = formatEventWhen(listing);
   const title = `${listing.event_name} tickets at ${listing.venue}, ${listing.location} | myplanschanged.com`;
   const description = `${listing.qty} ticket(s) for ${listing.event_name} at ${listing.venue} in ${listing.location}, ${when}. ${listing.seats}. ${formatCents(listing.price_cents)} each, at face value or less, from a fan who cannot go.`;
@@ -145,7 +179,8 @@ exports.handler = async (event) => {
   <div class="row"><span>Price each</span><strong>${esc(formatCents(listing.price_cents))}</strong></div>
   <div class="row"><span>Face value each</span><strong>${esc(formatCents(listing.face_price_cents))}</strong></div>
   ${listing.restrictions ? `<div class="row"><span>Good to know</span><span>${esc(listing.restrictions)}</span></div>` : ''}
-  <a class="btn" href="/app/checkout.html?id=${encodeURIComponent(listing.id)}">Buy these tickets</a>
+  <a class="btn" href="/app/checkout.html?id=${encodeURIComponent(listing.id)}">Buy now at ${esc(formatCents(listing.price_cents))} each</a>
+  <a class="btn" style="background:#fff;color:#17243a;border:1px solid #17243a" href="/app/checkout.html?id=${encodeURIComponent(listing.id)}&haggle=1">Make an offer</a>
   <p class="meta">A fan who cannot go listed these at face value or less, never above. Your money stays held until the transfer checks out, and a buyer whose ticket proves invalid is refunded in full.</p>
 </div>
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
