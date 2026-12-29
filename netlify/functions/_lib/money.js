@@ -187,10 +187,14 @@ function minPriceForNetCents(netCents, feeSplit) {
  * (Code #2), including what the seller nets: the price total minus the
  * seller's share of the fee, which is withheld from the payout.
  */
-function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit, nowMs }) {
+function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit, nowMs, referralCredit }) {
   const split = normalizeFeeSplit(feeSplit) || { ...DEFAULT_FEE_SPLIT };
   const priceTotal = priceCentsPerTicket * qty;
-  const waived = firstTransactionWaiverApplies(firstTransaction, nowMs);
+  // Build 18 (2026-12-29): a referral credit waives the fee the
+  // same way; the two waivers never stack (checkout decides which
+  // single one applies, and the credit is not consumed when the
+  // first-transaction waiver is the one used).
+  const waived = firstTransactionWaiverApplies(firstTransaction, nowMs) || !!referralCredit;
   const totalFee = waived ? 0 : Math.round((priceTotal * TOTAL_FEE_BPS) / 10000);
   const buyerFee = waived ? 0 : Math.round((totalFee * split.buyerBps) / TOTAL_FEE_BPS);
   const sellerFee = totalFee - buyerFee;
@@ -211,8 +215,24 @@ function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit, nowM
   };
 }
 
+/**
+ * The locked fee line, date-gated (Build 4, 2026-12-29, prep for
+ * the March 1, 2027 copy cliff). Before the cutoff the line
+ * carries the dated launch offer. From the cutoff the offer has
+ * ended (the waiver gate above stops waiving), so the clause
+ * comes out cleanly rather than promising a waiver the code no
+ * longer grants. Function-generated copies of the line route
+ * through here so they flip on their own at the boundary.
+ */
+function feeLine(nowMs) {
+  const t = nowMs == null ? Date.now() : nowMs;
+  return t < FIRST_TRANSACTION_WAIVER_CUTOFF_MS
+    ? 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.'
+    : 'Face value or less, never above. The only extra cost is a 14% buyer fee.';
+}
+
 module.exports = {
-  BUYER_FEE_BPS, TOTAL_FEE_BPS, FEE_SPLITS, DEFAULT_FEE_SPLIT,
+  BUYER_FEE_BPS, TOTAL_FEE_BPS, FEE_SPLITS, DEFAULT_FEE_SPLIT, feeLine,
   FIRST_TRANSACTION_WAIVER_CUTOFF_MS, firstTransactionWaiverApplies,
   normalizeFeeSplit, feeSplitForListing, sellerFeeForPrice, netForPrice,
   minPriceForNetCents, dollarsToCents, formatCents, validatePriceVsFace, quoteOrder,
