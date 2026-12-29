@@ -29,6 +29,8 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow)}
   .card p:first-child{margin-top:0}
   .card p:last-child{margin-bottom:0}
+  #founder-video{margin:0 0 18px}
+  #founder-video video{display:block;width:min(340px,100%);max-width:100%;height:auto;aspect-ratio:9/16;background:#000;border:1px solid var(--line);border-radius:18px;box-shadow:14px 14px 0 var(--yellow)}
   .meta{color:var(--muted);font-size:.9rem}
   footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:.86rem;margin-top:20px}
   footer a{font-weight:700;color:var(--ink);text-decoration:none}
@@ -55,8 +57,7 @@
 
   <section>
     <h2>A real person</h2>
-    <!-- FOUNDER VIDEO PLACEHOLDER: embed Scott's founder video here when it is recorded. Do not remove the container; place the embed inside #founder-video. -->
-    <div id="founder-video"></div>
+    <div id="founder-video"><video controls preload="none" playsinline poster="fan-video-poster.jpg" aria-label="Scott Bishop introduces myplanschanged.com"><source src="fan-video.mp4" type="video/mp4" /></video></div>
     <p><strong>Scott Bishop</strong>, Founder, myplanschanged.com</p>
     <p>Phone: (978) 490-6650<br />
     Email: <a href="mailto:scott@myplanschanged.com">scott@myplanschanged.com</a><br />
