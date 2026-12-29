@@ -36,7 +36,12 @@
  *
  * Entry point: functions/scheduled-sweep.js, on the same 5-minute
  * Netlify schedule as the reservation-expiry sweep and the transfer
- * chase (declared in netlify.toml).
+ * chase (declared in netlify.toml). The Desk can also force one poll
+ * at any time via POST /api/admin/stats-poll
+ * (functions/admin-stats-poll.js, added 2026-12-29), which passes
+ * { force: true } to skip the once-a-day gate and returns this
+ * poll's result to the admin — the repair surface for a poll whose
+ * failures otherwise reach only the function log.
  */
 const db = require('./db');
 
@@ -100,7 +105,7 @@ function shapeTopRefs(refsResp) {
     .map((r) => ({ name: r.name || r.id, count: Number(r.count || 0) }));
 }
 
-async function pollSiteStats(actor = 'site-stats', fetchImpl) {
+async function pollSiteStats(actor = 'site-stats', fetchImpl, options = {}) {
   const doFetch = fetchImpl || fetch;
   try {
     const token = process.env.GOATCOUNTER_API_TOKEN;
@@ -109,7 +114,7 @@ async function pollSiteStats(actor = 'site-stats', fetchImpl) {
     const nowMs = Date.now();
     const today = utcDay(nowMs);
     const marker = await db.get('SELECT MAX(polled_at) AS last FROM site_stats_daily');
-    if (marker && marker.last && marker.last >= `${today}T00:00:00`) {
+    if (!options.force && marker && marker.last && marker.last >= `${today}T00:00:00`) {
       return { polled: false, actor, reason: 'already polled today', last_polled_at: marker.last };
     }
 
