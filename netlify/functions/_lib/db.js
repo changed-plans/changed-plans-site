@@ -496,7 +496,45 @@ const DDL = `
   -- before this build carry the default 0, the whole-listing hold
   -- they were.
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS hold_partial INTEGER NOT NULL DEFAULT 0;
-  CREATE TABLE IF NOT EXISTS hold_recovery_emails (
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by TEXT;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_credit_count INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS referral_credit_used INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS nudge_48h_sent_at TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS nudge_showday_sent_at TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS draft_recovery_sent_at TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS batch_id TEXT;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS net_floor_cents INTEGER;
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS endgame_floor_cents INTEGER;
+  CREATE TABLE IF NOT EXISTS listing_views (
+  id TEXT PRIMARY KEY,
+  listing_id TEXT NOT NULL,
+  at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_listing_views_listing ON listing_views(listing_id, at);
+CREATE TABLE IF NOT EXISTS social_posts (
+  id TEXT PRIMARY KEY,
+  listing_id TEXT NOT NULL UNIQUE,
+  caption TEXT NOT NULL,
+  image_note TEXT,
+  status TEXT NOT NULL DEFAULT 'queued',
+  created_at TEXT NOT NULL,
+  updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS referrals (
+  id TEXT PRIMARY KEY,
+  referrer_id TEXT NOT NULL,
+  referred_id TEXT NOT NULL UNIQUE,
+  credited_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS referral_invites (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL,
+  party TEXT NOT NULL,
+  sent_at TEXT NOT NULL,
+  UNIQUE(order_id, party)
+);
+CREATE TABLE IF NOT EXISTS hold_recovery_emails (
     id TEXT PRIMARY KEY,
     buyer_id TEXT NOT NULL,
     listing_id TEXT NOT NULL,
