@@ -142,10 +142,18 @@ async function alertBuyerMatches(actor = 'buyer-alerts') {
     const reqRows = await db.all(
       `SELECT * FROM buyer_requests WHERE status = 'open' ORDER BY created_at ASC`
     );
-    requests = reqRows.map((r) => ({
-      key: `request:${r.id}`, email: r.email, event_name: r.event_name,
-      qty: r.qty, max_budget_cents: r.max_budget_cents,
-    }));
+    requests = reqRows
+      // Build 26 (2026-12-29): an authorized limit order is
+      // worked by the limit-order sweep, which runs first on the
+      // tick and logs its fills into this same table. Alerting
+      // its buyer too would double-touch the same listing; if
+      // the authorization lapses or a capture fails, the request
+      // falls back to alerts on its own.
+      .filter((r) => !(r.tier === 'limit' && r.auth_status === 'authorized'))
+      .map((r) => ({
+        key: `request:${r.id}`, email: r.email, event_name: r.event_name,
+        qty: r.qty, max_budget_cents: r.max_budget_cents,
+      }));
     const intRows = await db.all(
       `SELECT * FROM interests WHERE side = 'buy' ORDER BY created_at ASC`
     );
