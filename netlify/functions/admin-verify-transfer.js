@@ -38,6 +38,9 @@ const { transitionOrder, transitionListing } = require('./_lib/state');
 const { isDirectedShare, payoutReleaseAt } = require('./_lib/state-rules');
 const auth = require('./_lib/auth');
 const mailer = require('./_lib/mailer');
+const { shareText, shareUrl } = require('./_lib/share');
+const { queueSocialPost } = require('./_lib/social-posts');
+const referrals = require('./_lib/referrals');
 
 const INBOUND_FLOW = { mark_received: ['requested', 'received'], verify: ['received', 'verified'] };
 const OUTBOUND_FLOW = { mark_sent: ['queued', 'sent'], confirm: ['sent', 'confirmed'] };
@@ -142,6 +145,33 @@ exports.handler = async (event) => {
       await transitionListing(transfer.listing_id, 'active', actor,
         directedIn ? 'Wallet holding verified at intake — directed share listing is live' : 'Inbound transfer verified — listing is live');
       result.listing_status = 'active';
+
+      // Build 6 (2026-12-29): the listing is live, so the seller
+      // gets the share block: the public listing page link and
+      // ready share text, in one email through the site mailer.
+      // This verify transition runs once per listing, so the
+      // email goes once. A failed send never fails the verify.
+      try {
+        const seller = await db.get('SELECT email FROM users WHERE id = ?', inListing.seller_id);
+        if (seller && seller.email) {
+          const r = await mailer.sendMail({
+            to: seller.email,
+            subject: `Your ${inListing.event_name} listing is live`,
+            text:
+              `Your listing is live: ${inListing.event_name}.\n\n` +
+              `Share it with your own networks, in your own words or with this ready text:\n\n${shareText(inListing)}\n\n` +
+              `Your listing page: ${shareUrl(inListing)}\n` +
+              `Manage your listing: https://myplanschanged.com/app/share.html?id=${inListing.id}`,
+          });
+          console.log(`[share] seller -> ${seller.email}: ${JSON.stringify(r)}`);
+        }
+      } catch (mailErr) { console.error('[share] seller send failed:', mailErr); }
+
+      // Build 17 (2026-12-29): queue the social post package for
+      // the exchange's own accounts (Desk queue; the connectors
+      // publish from there, since the site's functions hold no
+      // platform tokens). Once per listing.
+      await queueSocialPost(inListing);
     }
 
     if (transfer.direction === 'outbound' && b.action === 'confirm') {
@@ -208,6 +238,16 @@ exports.handler = async (event) => {
           console.log(`[thankyou] buyer -> ${buyer.email}: ${JSON.stringify(r)}`);
         }
       } catch (mailErr) { console.error('[thankyou] buyer send failed:', mailErr); }
+
+      // Build 18 (2026-12-29): the referral invitation rides
+      // alongside the review prompt, as its own email, once per
+      // completed transaction per party (referral_invites is the
+      // log). Never blocks the confirmation.
+      try {
+        const buyerFull = await db.get('SELECT * FROM users WHERE id = ?', order.buyer_id);
+        const sellerFull = await db.get('SELECT * FROM users WHERE id = ?', order.seller_id);
+        await referrals.sendReferralInvites(order, listing, buyerFull, sellerFull);
+      } catch (refErr) { console.error('[referral] invite failed:', refErr); }
     }
 
     return ok(result);
