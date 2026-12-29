@@ -95,14 +95,14 @@
 // Pacific on March 1, 2027. The fee sentences on this page
 // carry the February 2027 wording in their .fee-free-tail
 // spans; from that moment this script swaps the spans to
-// April 2027. Nothing is ever removed here: May 1, 2027 is
+// the April wording. Nothing is ever removed here: May 1, 2027 is
 // a decision point for Scott (extend the date or take it
 // off), not an automatic end, so the April wording and the
 // first-transaction waiver both continue until he decides
 // and the code is changed to match.
 (function () {
   if (Date.now() >= Date.UTC(2027, 2, 1, 8, 0, 0)) {
-    document.querySelectorAll('.fee-free-tail').forEach(function (n) { n.innerHTML = n.innerHTML.replace('February 2027', 'April 2027'); });
+    document.querySelectorAll('.fee-free-tail').forEach(function (n) { n.innerHTML = n.innerHTML.replace('February', 'April'); });
   }
 })();
 </script>
