@@ -30,10 +30,11 @@ const { FIRST_TRANSACTION_WAIVER_CUTOFF_MS } = require('./money');
 const SUBJECT = 'Welcome to myplanschanged.com';
 
 // Build 4 (2026-12-29): the welcome letter's dated offer flips
-// at the same March 1, 2027 boundary as the checkout waiver.
+// at the same May 1, 2027 boundary as the checkout waiver
+// (moved from March 1, 2027 by Scott's ruling, 2026-12-29).
 // After the cutoff the offer has ended, so the clause comes out.
 const FEE_SENTENCE = Date.now() < FIRST_TRANSACTION_WAIVER_CUTOFF_MS
-  ? 'The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.'
+  ? 'The only extra cost is a 14% buyer fee, and your first transaction is free through April 2027.'
   : 'The only extra cost is a 14% buyer fee.';
 
 const TEXT = `Hi there,

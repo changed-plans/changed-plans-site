@@ -49,7 +49,7 @@
     <p>Changed Plans is a marketplace where fans pass tickets to other fans. Changed Plans LLC is the merchant of record for every transaction: buyers pay Changed Plans, and Changed Plans pays sellers. We are not the event organizer, the venue, or the primary ticket issuer, and we don't set face values — the venue or issuer printed those on the ticket.</p>
 
     <h2>2. Pricing — the rule that never bends</h2>
-    <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through February 2027</span>.</div>
+    <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through April 2027</span>.</div>
     <p>Every listing shows the ticket's face value, and no ticket is ever priced above it — not at listing, not at checkout, not ever (Code #1). The price you see before checkout is the full price you pay: the ticket price plus the buyer's share of the one 14% fee, with the fee waived entirely on your first completed transaction (Code #2). Who pays the fee is the seller's choice: the buyer pays it in full, the buyer and seller split it evenly, or the seller pays it in full. A seller who carries part or all of the fee receives the listing price minus that share. No fee appears for the first time at the final step.</p>
 
     <h2>3. Only tickets we hold</h2>
@@ -90,13 +90,14 @@
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 
 <script>
-// March 1, 2027 copy flip (prepared 2026-12-29): the dated
-// launch offer ends at midnight Pacific on March 1, 2027, the
+// May 1, 2027 copy flip (prepared 2026-12-29; boundary moved
+// from March 1, 2027 by Scott's ruling, 2026-12-29): the dated
+// launch offer ends at midnight Pacific on May 1, 2027, the
 // same boundary the checkout waiver is gated on. From that
 // moment the dated clause comes out of this page's fee
 // sentences; the offer has ended, so nothing replaces it.
 (function () {
-  if (Date.now() >= Date.UTC(2027, 2, 1, 8, 0, 0)) {
+  if (Date.now() >= Date.UTC(2027, 4, 1, 7, 0, 0)) {
     document.querySelectorAll('.fee-free-tail').forEach(function (n) { n.remove(); });
   }
 })();

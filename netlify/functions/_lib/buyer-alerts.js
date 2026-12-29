@@ -30,8 +30,8 @@
  *   - the price fits: the buyer's all-in total for their count,
  *     from quoteOrder, is at or under their stated maximum. The
  *     quote is taken as a first transaction, so the launch offer's
- *     own date gate in money.js decides the fee: before March 1,
- *     2027 the ticket price alone must fit; from March 1 the 14%
+ *     own date gate in money.js decides the fee: before May 1,
+ *     2027 the ticket price alone must fit; from May 1 the 14%
  *     fee (the listing's buyer share) is inside the total.
  *   - Dates: the form takes acceptable dates as free text, which no
  *     honest machine rule can judge, so the alert names the exact

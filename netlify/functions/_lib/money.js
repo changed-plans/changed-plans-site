@@ -14,7 +14,7 @@
  *    seller receives the full price. The waiver is a dated launch
  *    offer (Scott, 2026-12-19): it applies only to a first
  *    transaction before the cutoff below, matching the public line
- *    "your first transaction is free through February 2027".
+ *    "your first transaction is free through April 2027".
  *  - By default the buyer pays the whole fee and the seller receives
  *    100% of the listing price (the standard split, and the split the
  *    locked public fee line describes).
@@ -26,11 +26,13 @@ const TOTAL_FEE_BPS = 1400; // the total fee never moves; only its split does
 
 /**
  * The first-transaction fee waiver is a dated launch offer (Scott,
- * 2026-12-19): it applies only to a first transaction that occurs
- * BEFORE this instant, midnight Pacific at the start of March 1,
- * 2027. Pacific is on standard time (UTC-8) until March 14, 2027,
- * so the instant is 2027-03-01T08:00:00Z. In plain words the waiver
- * covers first transactions through February 28, 2027, Pacific time,
+ * 2026-12-19; the end was moved from March 1, 2027 to May 1, 2027
+ * by Scott's ruling, 2026-12-29): it applies only to a first
+ * transaction that occurs BEFORE this instant, midnight Pacific at
+ * the start of May 1, 2027. Pacific is on daylight time (UTC-7)
+ * from March 14, 2027, so the instant is 2027-05-01T07:00:00Z. In
+ * plain words the waiver covers first transactions through
+ * April 30, 2027, Pacific time,
  * exactly as the public copy promises. After the cutoff the fee is
  * charged like on any later transaction. The gate lives here, in the
  * waiver computation, so every caller (checkout, the haggle window,
@@ -38,7 +40,7 @@ const TOTAL_FEE_BPS = 1400; // the total fee never moves; only its split does
  * users.first_transaction_completed is NOT changed by this gate: it
  * still records that a first transaction happened, whenever it did.
  */
-const FIRST_TRANSACTION_WAIVER_CUTOFF_MS = Date.parse('2027-03-01T08:00:00Z');
+const FIRST_TRANSACTION_WAIVER_CUTOFF_MS = Date.parse('2027-05-01T07:00:00Z');
 
 /**
  * Whether the first-transaction waiver applies: the buyer must be on
@@ -217,7 +219,7 @@ function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit, nowM
 
 /**
  * The locked fee line, date-gated (Build 4, 2026-12-29, prep for
- * the March 1, 2027 copy cliff). Before the cutoff the line
+ * the May 1, 2027 copy cliff). Before the cutoff the line
  * carries the dated launch offer. From the cutoff the offer has
  * ended (the waiver gate above stops waiving), so the clause
  * comes out cleanly rather than promising a waiver the code no
@@ -227,7 +229,7 @@ function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit, nowM
 function feeLine(nowMs) {
   const t = nowMs == null ? Date.now() : nowMs;
   return t < FIRST_TRANSACTION_WAIVER_CUTOFF_MS
-    ? 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.'
+    ? 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through April 2027.'
     : 'Face value or less, never above. The only extra cost is a 14% buyer fee.';
 }
 

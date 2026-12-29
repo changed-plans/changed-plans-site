@@ -43,7 +43,7 @@
   </section>
   <h1>Checkout</h1>
   <p class="lead">The price you see is the price you pay. The full breakdown is below before you pay anything. Sign in first with the box at the top of this page; payment itself happens on Stripe's secure page.</p>
-  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through February 2027</span>.</div>
+  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through April 2027</span>.</div>
 
   <section class="card" id="summary"><p class="meta">Loading…</p></section>
   <div id="checkout-out"></div>
@@ -72,11 +72,12 @@
 <script src="/app/assets/app.js"></script>
 <script>
 // The first-transaction fee waiver is a launch offer through
-// February 2027 (Scott, 2026-12-19): it applies only before midnight
-// Pacific at the start of March 1, 2027, the same cutoff the server
+// April 2027 (Scott, 2026-12-19; end moved from February 2027 by
+// Scott's ruling, 2026-12-29): it applies only before midnight
+// Pacific at the start of May 1, 2027, the same cutoff the server
 // enforces in money.js. Once it passes, this page stops presenting
 // the waiver, exactly as the server stops granting it.
-var FIRST_TX_WAIVER_ACTIVE = Date.now() < Date.parse('2027-03-01T08:00:00Z');
+var FIRST_TX_WAIVER_ACTIVE = Date.now() < Date.parse('2027-05-01T07:00:00Z');
 var WAIVER_IF_FIRST_TX = FIRST_TX_WAIVER_ACTIVE ? ', waived if this is your first transaction' : '';
 var EVENT_STATE_TZ = { AL: 'America/Chicago', AK: 'America/Anchorage', AZ: 'America/Phoenix', AR: 'America/Chicago', CA: 'America/Los_Angeles', CO: 'America/Denver', CT: 'America/New_York', DE: 'America/New_York', DC: 'America/New_York', FL: 'America/New_York', GA: 'America/New_York', HI: 'Pacific/Honolulu', ID: 'America/Boise', IL: 'America/Chicago', IN: 'America/Indiana/Indianapolis', IA: 'America/Chicago', KS: 'America/Chicago', KY: 'America/Kentucky/Louisville', LA: 'America/Chicago', ME: 'America/New_York', MD: 'America/New_York', MA: 'America/New_York', MI: 'America/Detroit', MN: 'America/Chicago', MS: 'America/Chicago', MO: 'America/Chicago', MT: 'America/Denver', NE: 'America/Chicago', NV: 'America/Los_Angeles', NH: 'America/New_York', NJ: 'America/New_York', NM: 'America/Denver', NY: 'America/New_York', NC: 'America/New_York', ND: 'America/Chicago', OH: 'America/New_York', OK: 'America/Chicago', OR: 'America/Los_Angeles', PA: 'America/New_York', RI: 'America/New_York', SC: 'America/New_York', SD: 'America/Chicago', TN: 'America/Chicago', TX: 'America/Chicago', UT: 'America/Denver', VT: 'America/New_York', VA: 'America/New_York', WA: 'America/Los_Angeles', WV: 'America/New_York', WI: 'America/Chicago', WY: 'America/Denver' };
 function fmtEventDate(v, state) {
@@ -520,13 +521,14 @@ function fmtEventDate(v, state) {
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 
 <script>
-// March 1, 2027 copy flip (prepared 2026-12-29): the dated
-// launch offer ends at midnight Pacific on March 1, 2027, the
+// May 1, 2027 copy flip (prepared 2026-12-29; boundary moved
+// from March 1, 2027 by Scott's ruling, 2026-12-29): the dated
+// launch offer ends at midnight Pacific on May 1, 2027, the
 // same boundary the checkout waiver is gated on. From that
 // moment the dated clause comes out of this page's fee
 // sentences; the offer has ended, so nothing replaces it.
 (function () {
-  if (Date.now() >= Date.UTC(2027, 2, 1, 8, 0, 0)) {
+  if (Date.now() >= Date.UTC(2027, 4, 1, 7, 0, 0)) {
     document.querySelectorAll('.fee-free-tail').forEach(function (n) { n.remove(); });
   }
 })();

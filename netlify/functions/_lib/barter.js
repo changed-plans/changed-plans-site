@@ -544,7 +544,7 @@ async function makeOffer(neg, listing, side, priceCents, opts = {}) {
  * The bound buyer's first-transaction waiver state, when known: the
  * buyer is on their first transaction AND the launch offer's window
  * is still open (money.js firstTransactionWaiverApplies; the offer
- * ends at the start of March 1, 2027, Pacific). quoteOrder applies
+ * ends at the start of May 1, 2027, Pacific). quoteOrder applies
  * the same gate again, so the figures agree either way.
  */
 async function buyerFirstTransaction(neg) {

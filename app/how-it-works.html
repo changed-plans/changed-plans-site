@@ -55,7 +55,7 @@
 
   <section class="card" style="margin-top:18px">
     <h2>For buyers: you would love to go</h2>
-    <p><strong>1. Buy at face value or less.</strong> Every listing shows the ticket's face value, and nothing here is priced above it. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through February 2027</span>. The full price is shown up front, before you pay.</p>
+    <p><strong>1. Buy at face value or less.</strong> Every listing shows the ticket's face value, and nothing here is priced above it. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through April 2027</span>. The full price is shown up front, before you pay.</p>
     <p><strong>2. Your money is held.</strong> Your payment is held by the exchange until the transfer to you is verified. It is never released to the seller before that, so a ticket that never arrives never costs you anything.</p>
     <p><strong>3. The tickets arrive.</strong> Depending on the venue, the tickets come to your own ticketing account by transfer, or as a share inside the venue's ticket wallet. For Denver Center shows, the share arrives in the DCPA Ticket Wallet: follow the share link, log in, and the tickets are in your wallet. There is no Accept button to look for. Your QR code appears three hours before the performance.</p>
     <p><strong>4. If anything goes wrong, you are made whole.</strong> Turned away because a ticket sold here was invalid? You receive a full refund of everything you paid, the ticket price and the buyer fee. That is commitment #6 of <a href="https://myplanschanged.com/#code">the Code</a>, and the <a href="/app/refund.html">refund policy</a> spells it out.</p>
@@ -69,13 +69,14 @@
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 
 <script>
-// March 1, 2027 copy flip (prepared 2026-12-29): the dated
-// launch offer ends at midnight Pacific on March 1, 2027, the
+// May 1, 2027 copy flip (prepared 2026-12-29; boundary moved
+// from March 1, 2027 by Scott's ruling, 2026-12-29): the dated
+// launch offer ends at midnight Pacific on May 1, 2027, the
 // same boundary the checkout waiver is gated on. From that
 // moment the dated clause comes out of this page's fee
 // sentences; the offer has ended, so nothing replaces it.
 (function () {
-  if (Date.now() >= Date.UTC(2027, 2, 1, 8, 0, 0)) {
+  if (Date.now() >= Date.UTC(2027, 4, 1, 7, 0, 0)) {
     document.querySelectorAll('.fee-free-tail').forEach(function (n) { n.remove(); });
   }
 })();
