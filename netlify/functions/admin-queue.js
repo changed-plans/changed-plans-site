@@ -182,6 +182,33 @@ exports.handler = async (event) => {
       obstructed_view: r.obstructed_view ? true : false,
     }));
 
-    return ok({ admin: auth.publicUser(admin), inbound, outbound, payouts, disputes, holds, refunds, recoveries, live });
+    // Build 17 (2026-12-29): the social post queue. One package
+    // per listing that went live, waiting for the operator to
+    // publish from here (the site's functions hold no platform
+    // tokens, so publishing rides the connected connectors from
+    // this desk). The admin console renders per-platform routes.
+    const socialPosts = (await db.all(
+      "SELECT * FROM social_posts WHERE status = 'queued' ORDER BY created_at ASC"
+    )).map((r) => ({
+      id: r.id, listing_id: r.listing_id, caption: r.caption,
+      image_note: r.image_note, created_at: r.created_at,
+      listing_url: 'https://myplanschanged.com/listing/' + r.listing_id,
+    }));
+
+    // Build 23 (2026-12-29): holder batches at a glance: the
+    // listings sharing a batch_id, with the shared floor set the
+    // desk works from.
+    const batchRows = await db.all(
+      `SELECT batch_id, COUNT(*) AS n, MIN(pocket_floor_cents) AS pocket, MIN(endgame_floor_cents) AS endgame,
+              MIN(event_name) AS event_name
+         FROM listings WHERE batch_id IS NOT NULL GROUP BY batch_id ORDER BY MIN(created_at) DESC`
+    );
+    const batches = batchRows.map((r) => ({
+      batch_id: r.batch_id, count: Number(r.n), event_name: r.event_name,
+      pocket_floor: r.pocket == null ? null : formatCents(r.pocket),
+      endgame_floor: r.endgame == null ? null : formatCents(r.endgame),
+    }));
+
+    return ok({ admin: auth.publicUser(admin), inbound, outbound, payouts, disputes, holds, refunds, recoveries, live, social_posts: socialPosts, batches });
   } catch (err) { return serverError(err); }
 };
