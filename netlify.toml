@@ -165,6 +165,27 @@
   schedule = "*/15 * * * *"
 
 
+# Listing pages (2026-12-29, Build 1: search visibility): one public,
+# server-rendered, indexable page per listing, plus the dynamic
+# sitemap that lists only the live ones. The splat carries the
+# listing id into the function path.
+[[redirects]]
+  from = "/listing/*"
+  to = "/.netlify/functions/listing-page/:splat"
+  status = 200
+[[redirects]]
+  from = "/sitemap-listings.xml"
+  to = "/.netlify/functions/sitemap-listings"
+  status = 200
+
+# Buyer requests (2026-12-29, Build 2: automatic buyer alerts): the
+# Ask form also records the request in the database (best effort,
+# alongside the Netlify form) so the alert sweep can match it.
+[[redirects]]
+  from = "/api/requests"
+  to = "/.netlify/functions/requests-create"
+  status = 200
+
 # Wanted board (2026-12-25): the public buyer request board also
 # answers at the clean address, like haggle and reviews.
 [[redirects]]
