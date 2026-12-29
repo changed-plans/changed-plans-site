@@ -4,3 +4,4 @@ Disallow: /app/admin.html
 Disallow: /api/
 
 Sitemap: https://myplanschanged.com/sitemap.xml
+Sitemap: https://myplanschanged.com/sitemap-listings.xml
