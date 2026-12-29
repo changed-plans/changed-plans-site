@@ -43,6 +43,12 @@
   </section>
   <h1>Order status</h1>
   <p class="lead">Sign in with the email you bought with and your orders are listed below. You can also look one up by its order ID.</p>
+  <section id="my-referral" hidden>
+    <h2>Refer a friend</h2>
+    <p class="meta">Send a friend your referral link. When a new member who joins through it completes a transaction, you earn one fee-free transaction: the buyer fee is waived on one future purchase where you are the buyer. One credit per referred member, no cash value, and it never expires.</p>
+    <p><label for="ref-link">Your referral link</label><input id="ref-link" readonly style="width:100%" /></p>
+    <p class="meta" id="ref-credits"></p>
+  </section>
   <section id="my-orders" hidden>
     <h2>Your orders</h2>
     <div id="my-orders-list"></div>
@@ -107,6 +113,20 @@ async function lookup(id) {
   } catch (err) { showError(out, err); }
 }
 el('order-form').addEventListener('submit', (e) => { e.preventDefault(); lookup(el('oid').value.trim()); });
+// Build 18 (2026-12-29): the account view carries the member's
+// referral link and banked credits (both ride /api/auth/me).
+(async () => {
+  let me = null;
+  try { me = (await api('/api/auth/me')).user; } catch { /* signed out */ }
+  if (!me) return;
+  const sec = el('my-referral');
+  if (!sec) return;
+  sec.hidden = false;
+  el('ref-link').value = me.referralLink || '';
+  el('ref-credits').textContent = me.referralCredits > 0
+    ? 'You have ' + me.referralCredits + ' fee-free transaction credit' + (me.referralCredits === 1 ? '' : 's') + ' banked. It applies automatically at your next checkout.'
+    : 'No credits banked yet.';
+})();
 // Your orders (2026-12-27): a signed-in buyer's orders come from the
 // session, so nobody has to dig an ord_… id out of their email to see
 // a purchase. Picking one loads it below. Signed out, the list stays
