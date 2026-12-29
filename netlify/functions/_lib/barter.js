@@ -99,7 +99,7 @@
 const crypto = require('node:crypto');
 const db = require('./db');
 const mailer = require('./mailer');
-const { quoteOrder, feeSplitForListing, formatCents, minPriceForNetCents, firstTransactionWaiverApplies } = require('./money');
+const { quoteOrder, feeSplitForListing, formatCents, minPriceForNetCents, firstTransactionWaiverApplies, feeLine } = require('./money');
 const { inEndgameWindow } = require('./pricing');
 const { priceCeilingCents } = require('./state-rules');
 const { eventStartMs, eventEndAnchorMs, formatEventWhen } = require('./event-time');
@@ -1199,7 +1199,7 @@ async function view(neg, listing, side, viewer) {
         ? figuresFor(listing, neg.current_offer_cents, firstTransaction === null ? false : firstTransaction) : null,
       ask_figures: figuresFor(listing, neg.asking_price_cents, firstTransaction === null ? false : firstTransaction),
     },
-    fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.',
+    fee_line: feeLine(),
   };
 }
 
