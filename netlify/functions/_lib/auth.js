@@ -46,9 +46,10 @@ function hashToken(token) {
 }
 
 /** Find-or-create a user by email (sign-in and first listing both start here). */
-async function upsertUserByEmail(email, displayName) {
+async function upsertUserByEmail(email, displayName, referrerId) {
   const normalized = String(email || '').trim().toLowerCase();
   let user = await db.get('SELECT * FROM users WHERE email = ?', normalized);
+  const isNewUser = !user;
   if (!user) {
     const id = db.newId('usr');
     await db.run(
@@ -56,6 +57,17 @@ async function upsertUserByEmail(email, displayName) {
       id, normalized, displayName || null, 'fan', db.now()
     );
     user = await db.get('SELECT * FROM users WHERE id = ?', id);
+  }
+  // Build 18 (2026-12-29): a signup through a member's referral
+  // link records the referrer on the new account. Only a
+  // brand-new account can be referred; referrals.recordReferral
+  // guards the rest (no self-referral, known referrer only).
+  if (referrerId && isNewUser) {
+    try {
+      const referrals = require('./referrals');
+      await referrals.recordReferral(user, referrerId);
+      user = await db.get('SELECT * FROM users WHERE id = ?', user.id);
+    } catch { /* referral bookkeeping never blocks sign-in */ }
   }
   // Welcome letter (2026-12-25, Scott's approval): exactly once per
   // person, fired from this one place because every account is born
@@ -217,6 +229,8 @@ function publicUser(user) {
     displayName: user.display_name,
     role: user.role,
     firstTransactionCompleted: !!user.first_transaction_completed,
+    referralCredits: Number(user.referral_credit_count || 0),
+    referralLink: 'https://myplanschanged.com/app/?ref=' + user.id,
   };
 }
 
