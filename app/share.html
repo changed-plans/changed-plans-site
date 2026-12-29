@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Share your listing | myplanschanged.com</title>
+<link rel="stylesheet" href="/app/assets/app.css" />
+</head>
+<body>
+<header class="topbar"><nav class="nav">
+  <a class="brand" href="/">myplanschanged<em>.com</em></a>
+  <a href="/app/index.html">Buy tickets</a>
+  <a href="/app/sell.html">Sell tickets</a>
+  <a href="/ask">Ask us to look</a>
+  <a href="/wanted.html">Wanted board</a>
+  <a href="/app/reviews.html">Reviews</a>
+</nav></header>
+
+<main class="wrap">
+  <h1>Share your listing</h1>
+  <p class="muted">Your listing's public page, ready share text, and how it is doing. Sign in with the box on the Sell page if your listings do not appear.</p>
+  <div id="share-out"><p class="muted">Loading your listings…</p></div>
+</main>
+
+<script src="/app/assets/app.js"></script>
+<script>
+(async function () {
+  const out = el('share-out');
+  const wanted = new URLSearchParams(location.search).get('id');
+  let mine = [];
+  try { mine = (await api('/api/listings?mine=1')).listings || []; } catch { /* signed out */ }
+  if (!mine.length) {
+    out.innerHTML = '<div class="card"><p>No listings found for your account yet. If you just created one, sign in first (the Sell page has the sign-in box), then come back to this page.</p><p><a class="btn" href="/app/sell.html">Go to Sell</a></p></div>';
+    return;
+  }
+  const rows = wanted ? mine.filter((l) => l.id === wanted) : mine;
+  const list = rows.length ? rows : mine;
+  out.innerHTML = '';
+  for (const l of list) {
+    const url = 'https://myplanschanged.com/listing/' + l.id;
+    const seats = l.seats || '';
+    const shareText = 'I have ' + (l.qty > 1 ? l.qty + ' tickets' : '1 ticket') + ' to ' + l.event_name +
+      (l.venue ? ' at ' + l.venue : '') + ' that I cannot use.\n' +
+      (seats ? seats + '. ' : '') + 'Listed at $' + (l.price_cents / 100).toFixed(2) + ' each, face value or less.\n' +
+      'They are here: ' + url;
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML =
+      '<h3 style="margin-top:0"></h3>' +
+      '<p class="muted ev"></p>' +
+      '<p class="st"></p>' +
+      '<p class="vw"></p>' +
+      '<p class="dm"></p>' +
+      '<p><a class="btn" target="_blank" rel="noopener">Open the listing page</a></p>' +
+      '<label>Ready share text<textarea rows="4" style="width:100%"></textarea></label>' +
+      '<p><button class="btn secondary cp" type="button">Copy the share text</button> <span class="cp-out muted" role="status" aria-live="polite"></span></p>';
+    card.querySelector('h3').textContent = l.event_name;
+    card.querySelector('.ev').textContent = (l.event_date || '') + (l.venue ? ' · ' + l.venue : '');
+    card.querySelector('.st').textContent = l.status === 'active' && l.transfer_status === 'verified'
+      ? 'Live now.' : 'Not live yet. Your listing goes live when the tickets are transferred in and verified.';
+    card.querySelector('.vw').textContent = l.views_total > 0
+      ? 'Listing page views: ' + l.views_total + ' since go-live' + (l.views_last24h > 0 ? ', ' + l.views_last24h + ' in the last 24 hours' : '') + '.'
+      : '';
+    const link = card.querySelector('a.btn');
+    link.href = url;
+    const ta = card.querySelector('textarea');
+    ta.value = shareText;
+    card.querySelector('.cp').addEventListener('click', () => {
+      const done = () => { card.querySelector('.cp-out').textContent = 'Copied.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, () => { ta.select(); });
+      else { ta.select(); }
+    });
+    // Build 22: the demand signal, a count only, computed live.
+    try {
+      const d = await api('/api/demand?event=' + encodeURIComponent(l.event_name));
+      if (d.waiting > 0) card.querySelector('.dm').textContent = d.waiting + (d.waiting === 1 ? ' buyer is' : ' buyers are') + ' waiting for this show.';
+    } catch { /* the signal is a bonus, never a blocker */ }
+    out.appendChild(card);
+  }
+})();
+</script>
+<script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>
