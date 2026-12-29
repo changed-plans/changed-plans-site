@@ -460,6 +460,45 @@ const DDL = `
     top_refs TEXT NOT NULL DEFAULT '[]',
     polled_at TEXT NOT NULL
   );
+  -- Buyer alerts (2026-12-29, Build 2): buyer_requests is the
+  -- machine-readable register behind the ticket-request form (see
+  -- functions/requests-create.js); the form's Netlify copy still
+  -- lands as before. buyer_alerts is the once-per-buyer-per-listing
+  -- send log for _lib/buyer-alerts.js (UNIQUE on the pair; a row is
+  -- written only after the mailer confirms, the welcome pattern).
+  CREATE TABLE IF NOT EXISTS buyer_requests (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    event_name TEXT NOT NULL,
+    dates_text TEXT,
+    qty INTEGER,
+    max_budget_cents INTEGER,
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS buyer_alerts (
+    id TEXT PRIMARY KEY,
+    request_key TEXT NOT NULL,
+    listing_id TEXT NOT NULL,
+    email TEXT NOT NULL,
+    resend_id TEXT,
+    sent_at TEXT NOT NULL,
+    UNIQUE (request_key, listing_id)
+  );
+  -- Expired-hold recovery (2026-12-29, Build 9): the
+  -- once-per-buyer-per-listing send log for
+  -- _lib/hold-recovery.js, same write-after-confirm pattern.
+  CREATE TABLE IF NOT EXISTS hold_recovery_emails (
+    id TEXT PRIMARY KEY,
+    buyer_id TEXT NOT NULL,
+    listing_id TEXT NOT NULL,
+    order_id TEXT NOT NULL,
+    email TEXT NOT NULL,
+    resend_id TEXT,
+    sent_at TEXT NOT NULL,
+    UNIQUE (buyer_id, listing_id)
+  );
 `;
 
 /** Run once at deploy/bootstrap: create the schema if absent. */
