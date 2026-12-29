@@ -25,14 +25,22 @@
  */
 const db = require('./db');
 const mailer = require('./mailer');
+const { FIRST_TRANSACTION_WAIVER_CUTOFF_MS } = require('./money');
 
 const SUBJECT = 'Welcome to myplanschanged.com';
+
+// Build 4 (2026-12-29): the welcome letter's dated offer flips
+// at the same March 1, 2027 boundary as the checkout waiver.
+// After the cutoff the offer has ended, so the clause comes out.
+const FEE_SENTENCE = Date.now() < FIRST_TRANSACTION_WAIVER_CUTOFF_MS
+  ? 'The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.'
+  : 'The only extra cost is a 14% buyer fee.';
 
 const TEXT = `Hi there,
 
 My name is Scott Bishop, founder of myplanschanged.com. Thanks for joining us.
 
-I started this exchange after my wife and I got stuck with tickets we could not use and could not move. It exists for that exact moment: your plans change, and the ticket should not have to go to waste. Here, fans pass tickets to other fans at face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.
+I started this exchange after my wife and I got stuck with tickets we could not use and could not move. It exists for that exact moment: your plans change, and the ticket should not have to go to waste. Here, fans pass tickets to other fans at face value or less, never above. ${FEE_SENTENCE}
 
 Two ways in, whenever either fits:
 
