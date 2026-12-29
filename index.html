@@ -532,5 +532,33 @@
 })();
 </script>
   <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<script>
+  // Buyer alerts (2026-12-29): alongside the Netlify form submit,
+  // record the request at /api/requests so the alert sweep can match
+  // it against live listings. Best effort only: sendBeacon or a
+  // keepalive fetch, and a failure here never blocks the form.
+  (function () {
+    function record(form) {
+      try {
+        var f = new FormData(form);
+        var body = JSON.stringify({
+          event_name: f.get('event_name'),
+          performance_dates: f.get('performance_dates'),
+          ticket_count: f.get('ticket_count'),
+          max_budget: f.get('max_budget'),
+          email: f.get('email')
+        });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('/api/requests', new Blob([body], { type: 'application/json' }));
+        } else {
+          fetch('/api/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
+        }
+      } catch (e) { /* recording is best effort */ }
+    }
+    document.querySelectorAll('form[name="ticket-request"]').forEach(function (form) {
+      form.addEventListener('submit', function () { record(form); });
+    });
+  })();
+</script>
 </body>
 </html>
