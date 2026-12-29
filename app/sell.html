@@ -118,6 +118,7 @@
 
   <section class="card" id="golive-card" hidden>
     <h2>How your tickets get to us</h2>
+    <p class="meta" id="demand-line-2" style="margin-top:0"></p>
     <p class="meta" style="margin-top:0">Your listing is created, but it is not live yet, and this block is what makes it live. It is not an optional extra like the settings further down: tell us how the tickets will reach us here, then send them over. We verify the tickets, and only then does the listing go live — nothing can be sold before that.</p>
     <form class="app" id="golive-form">
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:16px">
@@ -228,6 +229,23 @@
   <div class="notice"><strong>How selling works:</strong> after you create the listing, you transfer the tickets to the Changed Plans account in the Ticketmaster app. We verify them in our account, and only then does your listing go live. When it sells, your payout is released after the buyer has the tickets — you're paid for real tickets, not promises.</div>
 </main>
 
+
+  <section class="card" id="holder-batch-card">
+    <h2>Selling several dates? The holder flow</h2>
+    <p class="meta" style="margin-top:0">Season holders: load several performance dates for the same event and venue in one session. Each date becomes its own listing, all sharing the one floor set below, and each goes live only when its tickets are transferred in and verified, exactly like a one-off listing. You must be signed in (the box at the top of this page) for the batch to save.</p>
+    <form class="app" id="batch-form">
+      <div><label for="b-event">Event</label><input id="b-event" required /></div>
+      <div><label for="b-venue">Venue</label><input id="b-venue" required /></div>
+      <div><label for="b-location">City, State</label><input id="b-location" required placeholder="Denver, CO" /></div>
+      <div><label for="b-face">Face value per ticket ($)</label><input id="b-face" type="number" min="1" step="any" required /></div>
+      <div><label for="b-pocket">Net floor per ticket ($) — the lowest the price engine may take you</label><input id="b-pocket" type="number" min="0" step="any" /></div>
+      <div><label for="b-endgame">Endgame floor per ticket ($) — the game-morning floor</label><input id="b-endgame" type="number" min="0" step="any" /></div>
+      <div id="batch-rows"></div>
+      <p><button class="secondary" type="button" id="batch-add">Add a date</button></p>
+      <button class="primary" type="submit">Create the batch</button>
+      <div id="batch-out"></div>
+    </form>
+  </section>
 <script src="/app/assets/app.js"></script>
 <script>
 const US_STATES = ['AL','AK','AZ','AR','CA','CO','CT','DE','DC','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'];
@@ -709,12 +727,24 @@ sellForm.addEventListener('submit', async (e) => {
     // text (which presumes the standard transfer) is not printed
     // here: the confirmation points at the go-live block instead,
     // and the route's own instructions arrive when that block saves.
-    out.innerHTML = `<p class="ok">Listing created — not live yet.</p><p>Next, tell us how your tickets get to us, in the block just below: that is what makes the listing live. You send the tickets over, we verify them, and only then can they be bought.</p><p class="micro">Listing ID: <code>${data.listing_id}</code></p>`;
+    out.innerHTML = `<p class="ok">Listing created — not live yet.</p><p>Next, tell us how your tickets get to us, in the block just below: that is what makes the listing live. You send the tickets over, we verify them, and only then can they be bought.</p><p class="micro">Listing ID: <code>${data.listing_id}</code></p><p>When it goes live, your listing gets its own page: <a href="/listing/${data.listing_id}">myplanschanged.com/listing/${data.listing_id}</a>. Your share text and page views live on <a href="/app/share.html?id=${data.listing_id}">your share page</a>.</p><p class="micro" id="demand-line"></p>`;
     const goliveCard = el('golive-card');
     if (goliveCard) goliveCard.hidden = false;
     const step2Card = el('step2-card');
     if (step2Card) step2Card.hidden = false;
     wantedMatchCallout(out, el('f-event').value, el('f-price').value, el('f-qty').value);
+    // Build 22 (2026-12-29): the demand signal. A count only,
+    // computed from the live want registers at this moment;
+    // names, contacts, and budgets never reach this page. Zero
+    // stays silent.
+    try {
+      const d = await api('/api/demand?event=' + encodeURIComponent(el('f-event').value));
+      const line = d.waiting + (d.waiting === 1 ? ' buyer is' : ' buyers are') + ' waiting for this show.';
+      const dl = el('demand-line');
+      if (dl && d.waiting > 0) dl.textContent = line;
+      const dl2 = el('demand-line-2');
+      if (dl2 && d.waiting > 0) dl2.textContent = line;
+    } catch { /* the signal is a bonus, never a blocker */ }
     try { localStorage.removeItem(SELL_DRAFT_KEY); } catch { /* best effort */ }
     try { localStorage.removeItem(SELL_PENDING_KEY); } catch { /* best effort */ }
     sellForm.addEventListener('input', () => { createBtn.disabled = false; }, { once: true });
@@ -856,5 +886,55 @@ async function initSellSignin() {
 initSellSignin();
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+
+<script>
+// Build 23 (2026-12-29): the holder batch front end. Rows are
+// date, quantity, section and row, seats, and per-ticket price;
+// the floors above are shared by every listing in the batch.
+(function () {
+  const rowsBox = document.getElementById('batch-rows');
+  const addBtn = document.getElementById('batch-add');
+  function addRow() {
+    const div = document.createElement('div');
+    div.className = 'batch-row';
+    div.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0';
+    div.innerHTML = '<label>Date and time<input class="br-date" placeholder="Sat Jan 10 2027 7:30 PM" required></label>' +
+      '<label>Qty<input class="br-qty" type="number" min="1" max="20" value="2" required></label>' +
+      '<label>Section<input class="br-section"></label>' +
+      '<label>Row<input class="br-row"></label>' +
+      '<label>Seats<input class="br-seats"></label>' +
+      '<label>Price each ($)<input class="br-price" type="number" min="1" step="any" required></label>';
+    rowsBox.appendChild(div);
+  }
+  addRow();
+  if (addBtn) addBtn.addEventListener('click', addRow);
+  const form = document.getElementById('batch-form');
+  if (form) form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const out = document.getElementById('batch-out');
+    out.textContent = 'Creating…';
+    const rows = [...rowsBox.querySelectorAll('.batch-row')].map((r) => ({
+      event_date: r.querySelector('.br-date').value,
+      qty: r.querySelector('.br-qty').value,
+      section: r.querySelector('.br-section').value,
+      row_label: r.querySelector('.br-row').value,
+      seat_numbers: r.querySelector('.br-seats').value,
+      price: r.querySelector('.br-price').value,
+    }));
+    try {
+      const data = await api('/api/listings/batch', { method: 'POST', body: JSON.stringify({
+        event_name: document.getElementById('b-event').value,
+        venue: document.getElementById('b-venue').value,
+        location: document.getElementById('b-location').value,
+        face_price: document.getElementById('b-face').value,
+        pocket_floor: document.getElementById('b-pocket').value || undefined,
+        endgame_floor: document.getElementById('b-endgame').value || undefined,
+        rows,
+      }) });
+      out.innerHTML = '<p class="ok">Batch created: ' + data.count + ' listing(s), batch <code>' + data.batch_id + '</code>. Each one goes live when its tickets are transferred in and verified. Manage them on <a href="/app/share.html">your share page</a>.</p>';
+    } catch (err) { showError(out, err); }
+  });
+})();
+</script>
 </body>
 </html>
