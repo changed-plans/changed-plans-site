@@ -49,6 +49,11 @@
     <p><label for="ref-link">Your referral link</label><input id="ref-link" readonly style="width:100%" /></p>
     <p class="meta" id="ref-credits"></p>
   </section>
+  <section id="my-buy-orders" hidden>
+    <h2>Your buy orders</h2>
+    <p class="meta">Wants you have registered with us. A limit order carries a card authorization, not a charge; cancel any time before a capture and the authorization is released untouched.</p>
+    <div id="my-buy-orders-list"></div>
+  </section>
   <section id="my-orders" hidden>
     <h2>Your orders</h2>
     <div id="my-orders-list"></div>
@@ -113,6 +118,28 @@ async function lookup(id) {
   } catch (err) { showError(out, err); }
 }
 el('order-form').addEventListener('submit', (e) => { e.preventDefault(); lookup(el('oid').value.trim()); });
+// Build 26 (2026-12-29): the member's buy orders, with cancel.
+(async () => {
+  let data = null;
+  try { data = await api('/api/requests/mine'); } catch { /* signed out */ }
+  if (!data || !data.requests.length) return;
+  const sec = el('my-buy-orders');
+  const list = el('my-buy-orders-list');
+  sec.hidden = false;
+  list.innerHTML = data.requests.map((r) => `
+    <div class="card" style="margin:0 0 10px">
+      <strong>${r.event_name}</strong><br/>
+      <span class="meta">${r.tier === 'limit' ? 'Limit order' : 'Alert only'} · Status: ${r.status}${r.auth_status && r.auth_status !== 'none' ? ' · Authorization: ' + r.auth_status : ''}${r.max_all_in ? ' · Max all in: ' + r.max_all_in : ''}${r.deadline ? ' · Deadline: ' + r.deadline : ''}</span>
+      ${r.can_cancel ? `<p style="margin:10px 0 0"><button class="btn secondary" type="button" data-cancel="${r.id}">Cancel this buy order</button></p>` : ''}
+    </div>`).join('');
+  list.querySelectorAll('[data-cancel]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      await api('/api/requests/cancel', { method: 'POST', body: JSON.stringify({ id: b.getAttribute('data-cancel') }) });
+      b.textContent = 'Cancelled';
+    } catch { b.disabled = false; }
+  }));
+})();
 // Build 18 (2026-12-29): the account view carries the member's
 // referral link and banked credits (both ride /api/auth/me).
 (async () => {
