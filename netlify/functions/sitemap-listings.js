@@ -32,11 +32,19 @@ exports.handler = async () => {
   } catch (err) {
     console.error('[sitemap-listings] query failed:', err);
   }
+  // Build 19 (2026-12-29): the standing discovery pages ride the
+  // same dynamic sitemap: the city browse pages, the venue
+  // partner page, the group admin page, and the verify page.
+  const standing = ['denver', 'san-francisco-oakland', 'boston', 'san-diego', 'new-york', 'los-angeles', 'chicago']
+    .map((slug) => `  <url>\n    <loc>https://myplanschanged.com/city/${slug}</loc>\n    <changefreq>daily</changefreq>\n    <priority>0.6</priority>\n  </url>`)
+    .concat(['venues', 'group-admins', 'verify'].map((p) => `  <url>\n    <loc>https://myplanschanged.com/${p}</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.5</priority>\n  </url>`))
+    .join('\n');
   const now = Date.now();
-  const urls = rows
+  const listingUrls = rows
     .filter((l) => { const e = eventEndAnchorMs(l); return Number.isFinite(e) && e > now; })
     .map((l) => `  <url>\n    <loc>https://myplanschanged.com/listing/${esc(encodeURIComponent(l.id))}</loc>\n    <changefreq>hourly</changefreq>\n    <priority>0.8</priority>\n  </url>`)
     .join('\n');
+  const urls = [standing, listingUrls].filter(Boolean).join('\n');
   return {
     statusCode: 200,
     headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=900' },
