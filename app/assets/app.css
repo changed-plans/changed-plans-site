@@ -88,3 +88,9 @@ code{font-family:"IBM Plex Mono",monospace;font-size:.85em}
 button.hg-go{background:#f5cb5c;color:#17243a}
 button.hg-go:hover{background:#ffd97a}
 button.hg-cancel{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+
+/* Accessibility pass (2026-12-29, Build 15): a visible focus
+   ring on every interactive element across the app pages. The
+   brand yellow fails as a ring on light backgrounds, so the
+   ring uses the red accent, which passes on both themes. */
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
