@@ -122,4 +122,53 @@ function constructEvent(rawBody, signatureHeader) {
   return JSON.parse(rawBody);
 }
 
-module.exports = { createCheckoutSession, createRefund, constructEvent, stubMode };
+/**
+ * Build 26 (2026-12-29): a limit order's card authorization. A
+ * Checkout Session in payment mode with a manual-capture
+ * PaymentIntent for the buyer's stated max all-in: the card is
+ * authorized, NOT charged. The authorization is captured only
+ * when a matching listing's tickets stand verified (the limit
+ * order sweep), and released untouched if no match lands by the
+ * buyer's deadline.
+ */
+async function createAuthorizationSession({ request }) {
+  if (stubMode) {
+    const id = `cs_stub_auth_${request.id}`;
+    return { id, url: `${BASE_URL}/ask.html?stub=1&request=${request.id}&session=${id}` };
+  }
+  const session = await stripePost('/checkout/sessions', {
+    mode: 'payment',
+    success_url: `${BASE_URL}/ask.html?authorized=1`,
+    cancel_url: `${BASE_URL}/ask.html?authorized=0`,
+    customer_email: request.email,
+    line_items: [{
+      quantity: 1,
+      price_data: {
+        currency: 'usd',
+        unit_amount: request.max_budget_cents,
+        product_data: {
+          name: `Limit order authorization: ${request.event_name}`,
+          description: 'An authorization hold only, not a charge. It is captured only if matching tickets are found at or under this amount and verified into the exchange; otherwise it is released untouched.',
+        },
+      },
+    }],
+    metadata: { kind: 'limit_order_auth', request_id: request.id },
+    payment_intent_data: { capture_method: 'manual', metadata: { kind: 'limit_order_auth', request_id: request.id } },
+  });
+  return { id: session.id, url: session.url };
+}
+
+/** Capture an authorized PaymentIntent, in full or in part. */
+async function capturePaymentIntent(paymentIntentId, amountCents) {
+  if (stubMode) return { id: paymentIntentId, status: 'succeeded', amount_captured: amountCents };
+  const params = amountCents ? { amount_to_capture: amountCents } : {};
+  return stripePost(`/payment_intents/${paymentIntentId}/capture`, params);
+}
+
+/** Release an authorization untouched (cancel the uncaptured intent). */
+async function cancelPaymentIntent(paymentIntentId) {
+  if (stubMode) return { id: paymentIntentId, status: 'canceled' };
+  return stripePost(`/payment_intents/${paymentIntentId}/cancel`, {});
+}
+
+module.exports = { createCheckoutSession, createRefund, constructEvent, stubMode, createAuthorizationSession, capturePaymentIntent, cancelPaymentIntent };
