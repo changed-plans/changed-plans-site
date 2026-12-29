@@ -30,11 +30,16 @@ const { recoverExpiredHolds } = require('./_lib/hold-recovery');
 const { runShowNudges } = require('./_lib/show-nudges');
 const { runDraftRecovery } = require('./_lib/draft-recovery');
 const referrals = require('./_lib/referrals');
+const { runLimitOrders } = require('./_lib/limit-orders');
 
 exports.handler = async () => {
   const sweep = await sweepExpiredReservations('scheduled-sweep');
   const transferChase = await chaseAwaitingTransfers('scheduled-sweep');
   const siteStats = await pollSiteStats('scheduled-sweep');
+  // Build 26 (2026-12-29): limit orders run BEFORE the alert
+  // sweep, so a filled limit order's dedup row is already in
+  // buyer_alerts when the alerts are matched.
+  const limitOrders = await runLimitOrders(Date.now()).catch((e) => ({ error: String(e) }));
   const buyerAlerts = await alertBuyerMatches('scheduled-sweep');
   const holdRecovery = await recoverExpiredHolds('scheduled-sweep');
   // Builds 13, 18, 24 (2026-12-29): seller show-approach nudges,
@@ -44,7 +49,7 @@ exports.handler = async () => {
   const showNudges = await runShowNudges(Date.now()).catch((e) => ({ error: String(e) }));
   const referralSettle = await referrals.settleReferralCredits(Date.now()).catch((e) => ({ error: String(e) }));
   const draftRecovery = await runDraftRecovery(Date.now()).catch((e) => ({ error: String(e) }));
-  const result = { sweep, transfer_chase: transferChase, site_stats: siteStats, buyer_alerts: buyerAlerts, hold_recovery: holdRecovery, show_nudges: showNudges, referral_settle: referralSettle, draft_recovery: draftRecovery };
+  const result = { sweep, transfer_chase: transferChase, site_stats: siteStats, buyer_alerts: buyerAlerts, hold_recovery: holdRecovery, show_nudges: showNudges, referral_settle: referralSettle, draft_recovery: draftRecovery, limit_orders: limitOrders };
   console.log('[scheduled-sweep]', JSON.stringify(result)); // log EVERY run — invocation evidence (2026-11-04)
   return { statusCode: 200, body: JSON.stringify(result) };
 };
