@@ -44,7 +44,7 @@
   <h1>Last-minute tickets, at face value.</h1>
   <p class="lead">Every ticket is already held and verified by us.</p>
   <p class="pitchline">On Changed Plans, last-minute isn’t a penalty. It’s the whole point.</p>
-  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.</div>
+  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through February 2027</span>.</div>
   <section class="join-card buyer-strip" id="join-card">
     <p class="join-body">Enter your email; we'll send a sign-in link. New here, this creates your free account.</p>
     <form class="join-form join-card-form">
@@ -347,5 +347,18 @@ function fmtEventDate(v, state) {
 })();
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+
+<script>
+// March 1, 2027 copy flip (prepared 2026-12-29): the dated
+// launch offer ends at midnight Pacific on March 1, 2027, the
+// same boundary the checkout waiver is gated on. From that
+// moment the dated clause comes out of this page's fee
+// sentences; the offer has ended, so nothing replaces it.
+(function () {
+  if (Date.now() >= Date.UTC(2027, 2, 1, 8, 0, 0)) {
+    document.querySelectorAll('.fee-free-tail').forEach(function (n) { n.remove(); });
+  }
+})();
+</script>
 </body>
 </html>
