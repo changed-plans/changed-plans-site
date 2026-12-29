@@ -51,7 +51,7 @@
   </section>
   <h1>Seat map</h1>
   <p class="lead" id="demo-lead">Patty Griffin &amp; Rickie Lee Jones · Tuesday, January 12, 2027, 7:00 PM · Egyptian Theatre, Boise, ID.</p>
-  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.</div>
+  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through February 2027</span>.</div>
 
   <div class="notice" id="demo-notice" style="margin-top:22px"><strong>Demo mockup.</strong> This map redraws the Egyptian Theatre's own seating chart, the one published on the theatre's website, in this site's style: balcony at the top, orchestra below it, and the stage at the bottom, exactly as the house draws it. It shows how resale seats on the exchange could light up on the house's own map: the two seats for sale are the two in yellow.</div>
 
@@ -620,5 +620,18 @@ function parseListingSeats(text, chart) {
 })();
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+
+<script>
+// March 1, 2027 copy flip (prepared 2026-12-29): the dated
+// launch offer ends at midnight Pacific on March 1, 2027, the
+// same boundary the checkout waiver is gated on. From that
+// moment the dated clause comes out of this page's fee
+// sentences; the offer has ended, so nothing replaces it.
+(function () {
+  if (Date.now() >= Date.UTC(2027, 2, 1, 8, 0, 0)) {
+    document.querySelectorAll('.fee-free-tail').forEach(function (n) { n.remove(); });
+  }
+})();
+</script>
 </body>
 </html>
