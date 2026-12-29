@@ -38,6 +38,18 @@ exports.handler = async (event) => {
     switch (stripeEvent.type) {
       case 'checkout.session.completed': {
         const session = stripeEvent.data.object;
+        // Build 26 (2026-12-29): a limit order authorization
+        // completing is not an order payment. Mark the request
+        // authorized (which also sends the confirmation email
+        // stating it is an authorization, not a charge) and stop.
+        if (session.metadata && session.metadata.kind === 'limit_order_auth') {
+          const reqRow = await db.get('SELECT * FROM buyer_requests WHERE id = ?', session.metadata.request_id);
+          if (reqRow && reqRow.status === 'open') {
+            const { markAuthorized } = require('./_lib/limit-orders');
+            await markAuthorized(reqRow, session.payment_intent || null);
+          }
+          break;
+        }
         const orderId = session.metadata && session.metadata.order_id;
         const order = orderId
           ? await db.get('SELECT * FROM orders WHERE id = ?', orderId)
