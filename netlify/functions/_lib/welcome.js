@@ -25,17 +25,20 @@
  */
 const db = require('./db');
 const mailer = require('./mailer');
-const { FIRST_TRANSACTION_WAIVER_CUTOFF_MS } = require('./money');
+const { FEE_LINE_REDATE_MS } = require('./money');
 
 const SUBJECT = 'Welcome to myplanschanged.com';
 
-// Build 4 (2026-12-29): the welcome letter's dated offer flips
-// at the same May 1, 2027 boundary as the checkout waiver
-// (moved from March 1, 2027 by Scott's ruling, 2026-12-29).
-// After the cutoff the offer has ended, so the clause comes out.
-const FEE_SENTENCE = Date.now() < FIRST_TRANSACTION_WAIVER_CUTOFF_MS
-  ? 'The only extra cost is a 14% buyer fee, and your first transaction is free through April 2027.'
-  : 'The only extra cost is a 14% buyer fee.';
+// The welcome letter's dated offer carries the same wording as
+// the public fee line (Scott's ruling, 2026-12-29): "free
+// through February 2027" before the March 1, 2027 re-date
+// boundary in money.js, "free through April 2027" from it. The
+// clause never comes out on its own: May 1, 2027 is Scott's
+// decision point (extend the date or take it off), and the
+// waiver runs until that decision is executed in code.
+const FEE_SENTENCE = Date.now() < FEE_LINE_REDATE_MS
+  ? 'The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.'
+  : 'The only extra cost is a 14% buyer fee, and your first transaction is free through April 2027.';
 
 const TEXT = `Hi there,
 

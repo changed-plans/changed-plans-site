@@ -29,10 +29,12 @@
  *   - the count fits: the listing holds at least the buyer's count;
  *   - the price fits: the buyer's all-in total for their count,
  *     from quoteOrder, is at or under their stated maximum. The
- *     quote is taken as a first transaction, so the launch offer's
- *     own date gate in money.js decides the fee: before May 1,
- *     2027 the ticket price alone must fit; from May 1 the 14%
- *     fee (the listing's buyer share) is inside the total.
+ *     quote is taken as a first transaction, so the launch
+ *     offer's waiver in money.js decides the fee: the waiver
+ *     applies to every first transaction while the offer runs
+ *     (it has no automatic end; May 1, 2027 is Scott's decision
+ *     point, extend or take off), so the ticket price alone
+ *     must fit.
  *   - Dates: the form takes acceptable dates as free text, which no
  *     honest machine rule can judge, so the alert names the exact
  *     performance date and venue and the buyer judges the fit. The

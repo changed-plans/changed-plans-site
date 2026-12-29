@@ -12,9 +12,13 @@
  *  - The buyer's FIRST completed transaction has the fee waived:
  *    both shares are zero, the buyer pays the price alone and the
  *    seller receives the full price. The waiver is a dated launch
- *    offer (Scott, 2026-12-19): it applies only to a first
- *    transaction before the cutoff below, matching the public line
- *    "your first transaction is free through April 2027".
+ *    offer (Scott, 2026-12-19): it applies to every first
+ *    transaction while the offer runs. The advertised end date
+ *    re-dates on March 1, 2027 (the public line reads "free
+ *    through February 2027" before that instant and "free
+ *    through April 2027" from it), and the offer then continues
+ *    until Scott's May 1, 2027 decision, below. The waiver itself
+ *    has no automatic end date.
  *  - By default the buyer pays the whole fee and the seller receives
  *    100% of the listing price (the standard split, and the split the
  *    locked public fee line describes).
@@ -26,32 +30,49 @@ const TOTAL_FEE_BPS = 1400; // the total fee never moves; only its split does
 
 /**
  * The first-transaction fee waiver is a dated launch offer (Scott,
- * 2026-12-19; the end was moved from March 1, 2027 to May 1, 2027
- * by Scott's ruling, 2026-12-29): it applies only to a first
- * transaction that occurs BEFORE this instant, midnight Pacific at
- * the start of May 1, 2027. Pacific is on daylight time (UTC-7)
- * from March 14, 2027, so the instant is 2027-05-01T07:00:00Z. In
- * plain words the waiver covers first transactions through
- * April 30, 2027, Pacific time,
- * exactly as the public copy promises. After the cutoff the fee is
- * charged like on any later transaction. The gate lives here, in the
- * waiver computation, so every caller (checkout, the haggle window,
- * the mandate conversions) applies it the same way.
- * users.first_transaction_completed is NOT changed by this gate: it
- * still records that a first transaction happened, whenever it did.
+ * 2026-12-19, clarified 2026-12-29). Two different things carry
+ * dates, and only one of them is a gate in this file:
+ *
+ *  - The ADVERTISED end date re-dates once: the public wording
+ *    reads "free through February 2027" before midnight Pacific
+ *    at the start of March 1, 2027 (Pacific is on standard time,
+ *    UTC-8, until March 14, 2027, so the instant is
+ *    2027-03-01T08:00:00Z) and "free through April 2027" from
+ *    that instant on. FEE_LINE_REDATE_MS below is that boundary;
+ *    it drives feeLine() and the welcome letter's wording only.
+ *
+ *  - The WAIVER itself does not end automatically. May 1, 2027
+ *    is a DECISION point, not a cutoff: on that date Scott is
+ *    asked whether to extend the offer to a new date or take the
+ *    date off, and whichever he chooses is executed in code at
+ *    that point (an extension re-dates the wording and, if he
+ *    sets one, a new end; taking it off removes the clause and
+ *    ends the waiver). Until that decision is executed, the
+ *    waiver applies to every first transaction, before March 1,
+ *    after March 1, and after May 1 alike.
+ *
+ * FIRST_TRANSACTION_WAIVER_CUTOFF_MS is kept at Infinity so the
+ * name existing importers use keeps meaning "no fixed end": any
+ * comparison `t < FIRST_TRANSACTION_WAIVER_CUTOFF_MS` is true at
+ * every real moment, which is exactly the current rule. When
+ * Scott's May 1, 2027 decision lands, revisit this constant and
+ * firstTransactionWaiverApplies together.
+ * users.first_transaction_completed is NOT changed by any of this:
+ * it still records that a first transaction happened, whenever it
+ * did.
  */
-const FIRST_TRANSACTION_WAIVER_CUTOFF_MS = Date.parse('2027-05-01T07:00:00Z');
+const FEE_LINE_REDATE_MS = Date.parse('2027-03-01T08:00:00Z');
+const FIRST_TRANSACTION_WAIVER_CUTOFF_MS = Infinity;
 
 /**
- * Whether the first-transaction waiver applies: the buyer must be on
- * their first transaction AND the moment must be before the launch
- * offer's cutoff. `nowMs` is injectable for tests; production callers
- * omit it and get the current time.
+ * Whether the first-transaction waiver applies: the buyer must be
+ * on their first transaction. There is deliberately no date test
+ * here (see the block above): the waiver runs continuously until
+ * Scott's May 1, 2027 decision is executed in code. `nowMs` is
+ * accepted for call-site compatibility and ignored.
  */
 function firstTransactionWaiverApplies(firstTransaction, nowMs) {
-  if (!firstTransaction) return false;
-  const t = nowMs == null ? Date.now() : nowMs;
-  return t < FIRST_TRANSACTION_WAIVER_CUTOFF_MS;
+  return !!firstTransaction;
 }
 
 /**
@@ -180,9 +201,9 @@ function minPriceForNetCents(netCents, feeSplit) {
 
 /**
  * Quote an order. `firstTransaction` = the buyer's first completed
- * purchase has not happened yet; combined with the launch offer's
- * date gate (firstTransactionWaiverApplies) that waives the fee
- * entirely: both shares are zero. `feeSplit` = the listing's split
+ * purchase has not happened yet; while the launch offer runs,
+ * firstTransactionWaiverApplies waives the fee entirely on a first
+ * transaction: both shares are zero. `feeSplit` = the listing's split
  * (see feeSplitForListing); absent, the standard split applies.
  * `nowMs` overrides the moment the gate is judged at (tests only).
  * Returns the full breakdown so the buyer sees the whole price up front
@@ -218,23 +239,26 @@ function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit, nowM
 }
 
 /**
- * The locked fee line, date-gated (Build 4, 2026-12-29, prep for
- * the May 1, 2027 copy cliff). Before the cutoff the line
- * carries the dated launch offer. From the cutoff the offer has
- * ended (the waiver gate above stops waiving), so the clause
- * comes out cleanly rather than promising a waiver the code no
- * longer grants. Function-generated copies of the line route
- * through here so they flip on their own at the boundary.
+ * The locked fee line, with the launch offer's advertised date
+ * re-dating at FEE_LINE_REDATE_MS (Scott's ruling, 2026-12-29):
+ * before midnight Pacific on March 1, 2027 the line reads "free
+ * through February 2027"; from that instant it reads "free
+ * through April 2027", and it keeps reading that way past
+ * May 1, 2027, because May 1 is Scott's decision point (extend
+ * or take off), not an automatic end. The clause never comes
+ * out on its own. Function-generated copies of the line route
+ * through here so they re-date on their own at the boundary.
  */
 function feeLine(nowMs) {
   const t = nowMs == null ? Date.now() : nowMs;
-  return t < FIRST_TRANSACTION_WAIVER_CUTOFF_MS
-    ? 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through April 2027.'
-    : 'Face value or less, never above. The only extra cost is a 14% buyer fee.';
+  return t < FEE_LINE_REDATE_MS
+    ? 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.'
+    : 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through April 2027.';
 }
 
 module.exports = {
   BUYER_FEE_BPS, TOTAL_FEE_BPS, FEE_SPLITS, DEFAULT_FEE_SPLIT, feeLine,
+  FEE_LINE_REDATE_MS,
   FIRST_TRANSACTION_WAIVER_CUTOFF_MS, firstTransactionWaiverApplies,
   normalizeFeeSplit, feeSplitForListing, sellerFeeForPrice, netForPrice,
   minPriceForNetCents, dollarsToCents, formatCents, validatePriceVsFace, quoteOrder,
