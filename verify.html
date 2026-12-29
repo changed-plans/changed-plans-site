@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Verify a Listing | myplanschanged.com</title>
+<meta name="description" content="Check whether a myplanschanged.com listing is genuine: paste a listing link or enter a listing code and get a plain answer." />
+<link rel="canonical" href="https://myplanschanged.com/verify" />
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap');
+  :root{color-scheme:light dark;--paper:#fffaf2;--ink:#13233a;--muted:#596575;--line:#d9d4ca;--card:#ffffff;--red:#e84f3d;--red-dark:#bd3425;--gold-text:#5c4110;--shadow:0 12px 32px rgba(35,37,43,.11);--radius:16px}
+  @media(prefers-color-scheme:dark){:root{--paper:#111820;--ink:#f7f3ea;--muted:#b7c0ca;--line:#34404c;--card:#19232e;--red:#ff6b59;--red-dark:#ff897a;--gold-text:#f5cb5c;--shadow:0 14px 34px rgba(0,0,0,.28)}}
+  *{box-sizing:border-box} body{margin:0;background:var(--paper);color:var(--ink);font-family:"DM Sans",sans-serif;line-height:1.55}
+  a{color:inherit}
+  .topbar{position:sticky;top:0;background:color-mix(in srgb,var(--paper) 92%,transparent);border-bottom:1px solid var(--line);backdrop-filter:blur(12px);z-index:5}
+  .nav{max-width:1000px;margin:auto;padding:12px 22px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .brand{font-weight:700;font-size:1.05rem;text-decoration:none;margin-right:auto}
+  .brand em{font-style:normal;color:var(--red)}
+  .nav a{color:var(--muted);padding:9px 12px;border-radius:9px;font-weight:600;text-decoration:none}
+  .nav a:hover{background:var(--card);color:var(--ink)}
+  .wrap{max-width:1000px;margin:auto;padding:0 24px}
+  .micro{font-family:"IBM Plex Mono",monospace;font-size:.75rem;letter-spacing:.04em;color:var(--gold-text);text-transform:uppercase}
+  h1{font-size:clamp(2.2rem,5vw,3.4rem);line-height:1.02;letter-spacing:-.04em;margin:10px 0 16px}
+  .lead{font-size:1.1rem;color:var(--muted);max-width:680px;margin:0 0 24px}
+  section{padding:30px 0}
+  .primary{display:inline-block;border:0;background:var(--red);color:#fff;font-weight:700;padding:13px 20px;border-radius:10px;cursor:pointer;text-decoration:none;min-height:48px}
+  .primary:hover{background:var(--red-dark)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);max-width:680px}
+  .card label{display:block;font-weight:600;font-size:.92rem;margin-bottom:6px}
+  .card input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font:inherit}
+  .answer{margin-top:18px;font-size:1.05rem}
+  .answer strong{display:block;font-size:1.25rem;margin-bottom:4px}
+  footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:.86rem;margin-top:20px}
+  footer a{font-weight:700;color:var(--ink);text-decoration:none}
+  :focus-visible{outline:3px solid var(--red);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="topbar"><nav class="nav" aria-label="Main">
+  <a class="brand" href="/">myplanschanged<em>.com</em></a>
+  <a href="/app/index.html">Buy tickets</a>
+  <a href="/app/sell.html">Sell tickets</a>
+  <a href="/ask">Ask us to look</a>
+  <a href="/wanted.html">Wanted board</a>
+  <a href="/app/reviews.html">Reviews</a>
+</nav></header>
+
+<main class="wrap">
+  <section>
+    <p class="micro">Listing check</p>
+    <h1>Verify a listing</h1>
+    <p class="lead">Someone sent you a link to tickets on myplanschanged.com? Paste the listing link, or enter the listing code, and we will tell you plainly whether it is genuine.</p>
+    <form class="card" id="verify-form">
+      <label for="vInput">Listing link or code</label>
+      <input id="vInput" name="id" required placeholder="https://myplanschanged.com/listing/… or the code" autocomplete="off" />
+      <p style="margin:14px 0 0"><button class="primary" type="submit">Check it</button></p>
+      <div class="answer" id="vAnswer" role="status" aria-live="polite"></div>
+    </form>
+    <p style="max-width:680px;margin-top:22px"><strong>One rule that never changes:</strong> payment for a myplanschanged.com listing only ever happens on myplanschanged.com. If anyone asks you to pay for one of our listings somewhere else, it is not us.</p>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <p><a href="/">myplanschanged.com</a> · <a href="/verify">Verify a listing</a> · <a href="/wanted.html">Wanted board</a> · <a href="/app/terms.html">Terms</a> · <a href="/app/privacy.html">Privacy</a></p>
+</div></footer>
+
+<script>
+(function () {
+  var form = document.getElementById('verify-form');
+  var answer = document.getElementById('vAnswer');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var id = document.getElementById('vInput').value.trim();
+    answer.textContent = 'Checking…';
+    fetch('/api/verify?id=' + encodeURIComponent(id))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.state === 'live') {
+          answer.innerHTML = '<strong>Genuine, and live.</strong>' +
+            data.listing.event_name + '<br>' + (data.listing.when || '') +
+            (data.listing.venue ? '<br>' + data.listing.venue : '') +
+            '<br><a href="/listing/' + encodeURIComponent(data.listing.id) + '">Open the listing page</a>';
+        } else if (data.state === 'gone') {
+          answer.innerHTML = '<strong>Genuine, but no longer available.</strong>' +
+            data.listing.event_name + '<br>' + (data.listing.when || '') +
+            '<br>This listing has sold or expired. <a href="/ask">Ask us to look</a> for the same show.';
+        } else {
+          answer.innerHTML = '<strong>Not found.</strong> No listing on myplanschanged.com carries that link or code. If someone sent it to you as one of our listings, do not pay them.';
+        }
+      })
+      .catch(function () { answer.textContent = 'The check did not go through. Try again in a moment.'; });
+  });
+})();
+</script>
+</body>
+</html>
