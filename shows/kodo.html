@@ -90,7 +90,7 @@
     </div>
     <div class="want-strip" id="want-strip" hidden></div>
     <div class="notice"><strong>Read this first:</strong> myplanschanged.com is an independent fan to fan exchange. It is <strong>not affiliated with or endorsed by Cal Performances</strong>, and it is not the box office. For primary tickets from the source, buy at <a href="https://calperformances.org" rel="noopener">calperformances.org</a>. This page exists for the seats that would otherwise go empty: fans whose plans changed, selling to fans who want in.</div>
-    <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.</div>
+    <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through February 2027</span>.</div>
     <p class="meta" style="margin-top:12px">California buyers see the all in total, buyer fee included, at the first price shown, and that total cannot go up after it is first shown. The 14% buyer fee is our service charge (California Business and Professions Code section 22508), and it is named inside that total, never added on top of it.</p>
   </section>
 
@@ -324,5 +324,18 @@
 })();
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+
+<script>
+// March 1, 2027 copy flip (prepared 2026-12-29): the dated
+// launch offer ends at midnight Pacific on March 1, 2027, the
+// same boundary the checkout waiver is gated on. From that
+// moment the dated clause comes out of this page's fee
+// sentences; the offer has ended, so nothing replaces it.
+(function () {
+  if (Date.now() >= Date.UTC(2027, 2, 1, 8, 0, 0)) {
+    document.querySelectorAll('.fee-free-tail').forEach(function (n) { n.remove(); });
+  }
+})();
+</script>
 </body>
 </html>
