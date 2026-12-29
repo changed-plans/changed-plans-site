@@ -79,6 +79,18 @@
         <div><label for="askQty">Number of tickets</label><select id="askQty" name="ticket_count" required><option value="">Choose one</option><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
         <div><label for="askBudget">Maximum total budget including fees</label><input id="askBudget" name="max_budget" type="number" min="1" required placeholder="$ total, all in" /></div>
         <div><label for="askEmail">Your email</label><input id="askEmail" name="email" type="email" autocomplete="email" required placeholder="you@example.com" /></div>
+        <fieldset class="wide" style="border:1px solid var(--line);border-radius:10px;padding:14px 16px">
+          <legend style="font-weight:700;font-size:.92rem;padding:0 6px">How should we handle a match?</legend>
+          <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:.95rem;margin:8px 0">
+            <input type="radio" name="tier" value="alert" checked style="width:auto;margin-top:3px" />
+            <span><strong>Just alert me.</strong> If seats that fit list, we email you and you check out yourself. No card, no commitment.</span>
+          </label>
+          <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:.95rem;margin:8px 0">
+            <input type="radio" name="tier" value="limit" style="width:auto;margin-top:3px" />
+            <span><strong>Place a limit order.</strong> You authorize your card for your maximum total above. That is an authorization hold, not a charge. If matching tickets list at or under your max and are verified into the exchange, we place the order and capture only the order total. If nothing matches by your deadline, the authorization is released untouched. You can cancel any time before a capture.</span>
+          </label>
+          <div style="margin-top:10px"><label for="askDeadline">Limit order deadline (limit orders only)</label><input id="askDeadline" name="deadline" type="date" /></div>
+        </fieldset>
         <div class="wide"><button class="primary full" type="submit">Ask us to look for tickets</button></div>
         <p class="privacy-line wide">Sending this request is asking us to email you about it: if seats that fit turn up, we will be in touch at the email you gave us. We will only use these details to look for your tickets and to contact you about this request.</p>
         <p id="askStatus" class="inline-status wide" role="status" aria-live="polite" hidden></p>
@@ -196,13 +208,34 @@
     function record(form) {
       try {
         var f = new FormData(form);
+        var tier = f.get('tier') || 'alert';
         var body = JSON.stringify({
           event_name: f.get('event_name'),
           performance_dates: f.get('performance_dates'),
           ticket_count: f.get('ticket_count'),
           max_budget: f.get('max_budget'),
-          email: f.get('email')
+          email: f.get('email'),
+          tier: tier,
+          deadline: f.get('deadline')
         });
+        if (tier === 'limit') {
+          // A limit order continues to the card authorization:
+          // record first, then offer the authorization step as a
+          // clear button (never a silent redirect mid-submit).
+          fetch('/api/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+              var st = document.getElementById('askStatus');
+              if (st && d.request_id) {
+                st.hidden = false;
+                st.innerHTML = 'Your limit order is recorded. One step remains: authorize your card for your maximum total. ' +
+                  '<a class="primary" style="margin-top:10px" href="/api/requests/authorize?id=' + encodeURIComponent(d.request_id) + '&email=' + encodeURIComponent(f.get('email')) + '">Authorize your card</a>' +
+                  '<br>It is an authorization hold, not a charge, and you can cancel any time before a capture.';
+              }
+            })
+            .catch(function () {});
+          return;
+        }
         if (navigator.sendBeacon) {
           navigator.sendBeacon('/api/requests', new Blob([body], { type: 'application/json' }));
         } else {
