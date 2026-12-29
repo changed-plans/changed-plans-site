@@ -42,12 +42,23 @@
  * { force: true } to skip the once-a-day gate and returns this
  * poll's result to the admin — the repair surface for a poll whose
  * failures otherwise reach only the function log.
+ *
+ * The five calls are spaced ~300ms apart and a 429 is retried
+ * (honoring GoatCounter's own "try again in" guidance, up to 3
+ * retries per call): the API's 4 requests/second limit otherwise
+ * killed the poll mid-burst, after the token was fixed, at
+ * /stats/toprefs (repair, 2026-12-29).
  */
 const db = require('./db');
 
 const GC_API = 'https://myplanschanged.goatcounter.com/api/v0';
 const TRAILING_DAYS = 31; // daily rows kept fresh: today + 30 back
 const TOP_LIMIT = 10;
+// GoatCounter's API allows 4 requests/second. The poll spaces its
+// five calls out and retries a 429 instead of failing the whole
+// poll before anything is written (repair, 2026-12-29).
+const INTER_CALL_DELAY_MS = 300;
+const MAX_429_RETRIES = 3;
 
 function utcDay(ms) {
   return new Date(ms).toISOString().slice(0, 10);
@@ -64,18 +75,45 @@ function hourFloorIso(ms) {
   return new Date(Math.floor(ms / 3600000) * 3600000).toISOString();
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// How long to wait before retrying a 429. GoatCounter names its
+// own wait in the error body ("rate limited exceeded; try again in
+// 492.53625ms") and reports the reset window in its rate-limit
+// headers (seconds); honor either when it can be read, with a
+// small cushion, and otherwise back off ~600ms, ~1200ms, ~2400ms.
+function retryWaitMs(res, data, attempt) {
+  const m = /try again in\s+([\d.]+)\s*(ms|s)\b/i.exec((data && data.error) || '');
+  if (m) {
+    const ms = parseFloat(m[1]) * (m[2].toLowerCase() === 's' ? 1000 : 1);
+    if (ms > 0) return Math.ceil(ms) + 50;
+  }
+  const headers = res && res.headers;
+  if (headers && typeof headers.get === 'function') {
+    const retryAfter = Number(headers.get('retry-after'));
+    if (retryAfter > 0) return retryAfter * 1000 + 50;
+    const reset = Number(headers.get('x-rate-limit-reset'));
+    if (reset > 0) return reset * 1000 + 50;
+  }
+  return 600 * (2 ** attempt);
+}
+
 async function gcGet(path, token, fetchImpl) {
-  const res = await fetchImpl(GC_API + path, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetchImpl(GC_API + path, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) return data;
+    if (res.status === 429 && attempt < MAX_429_RETRIES) {
+      await sleep(retryWaitMs(res, data, attempt));
+      continue;
+    }
     throw new Error(`GoatCounter ${path.split('?')[0]} failed (${res.status}): ${(data && data.error) || 'unknown error'}`);
   }
-  return data;
 }
 
 // Pure shaping helpers, exported for the harness. Each tolerates a
@@ -126,9 +164,13 @@ async function pollSiteStats(actor = 'site-stats', fetchImpl, options = {}) {
     const range7 = `start=${encodeURIComponent(start7)}&end=${encodeURIComponent(end)}`;
 
     const totalResp = await gcGet(`/stats/total?${range}`, token, doFetch);
+    await sleep(INTER_CALL_DELAY_MS);
     const hits30 = await gcGet(`/stats/hits?${range}&limit=${TOP_LIMIT}`, token, doFetch);
+    await sleep(INTER_CALL_DELAY_MS);
     const refs30 = await gcGet(`/stats/toprefs?${range}&limit=${TOP_LIMIT}`, token, doFetch);
+    await sleep(INTER_CALL_DELAY_MS);
     const hits7 = await gcGet(`/stats/hits?${range7}&limit=${TOP_LIMIT}`, token, doFetch);
+    await sleep(INTER_CALL_DELAY_MS);
     const refs7 = await gcGet(`/stats/toprefs?${range7}&limit=${TOP_LIMIT}`, token, doFetch);
 
     const byDay = shapeDaily(totalResp);
