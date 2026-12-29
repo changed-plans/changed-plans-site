@@ -199,3 +199,47 @@
   from = "/ask"
   to = "/ask.html"
   status = 200
+
+# Venue partner page, group admin page, verify page, venue pages,
+# city pages, and the small APIs behind them (2026-12-29, Builds
+# 5, 10, 11, 14, 17, 19, 22, 23).
+[[redirects]]
+  from = "/venues"
+  to = "/venues.html"
+  status = 200
+[[redirects]]
+  from = "/group-admins"
+  to = "/group-admins.html"
+  status = 200
+[[redirects]]
+  from = "/verify"
+  to = "/verify.html"
+  status = 200
+[[redirects]]
+  from = "/v/*"
+  to = "/.netlify/functions/venue-page/:splat"
+  status = 200
+[[redirects]]
+  from = "/city/*"
+  to = "/.netlify/functions/city-page/:splat"
+  status = 200
+[[redirects]]
+  from = "/api/partners"
+  to = "/.netlify/functions/partners-create"
+  status = 200
+[[redirects]]
+  from = "/api/verify"
+  to = "/.netlify/functions/verify-listing"
+  status = 200
+[[redirects]]
+  from = "/api/demand"
+  to = "/.netlify/functions/demand"
+  status = 200
+[[redirects]]
+  from = "/api/listings/batch"
+  to = "/.netlify/functions/listings-batch"
+  status = 200
+[[redirects]]
+  from = "/api/admin/social-posts"
+  to = "/.netlify/functions/admin-social"
+  status = 200
