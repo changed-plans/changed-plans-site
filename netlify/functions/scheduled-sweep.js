@@ -25,12 +25,16 @@
 const { sweepExpiredReservations } = require('./_lib/sweep');
 const { chaseAwaitingTransfers } = require('./_lib/transfer-chase');
 const { pollSiteStats } = require('./_lib/site-stats');
+const { alertBuyerMatches } = require('./_lib/buyer-alerts');
+const { recoverExpiredHolds } = require('./_lib/hold-recovery');
 
 exports.handler = async () => {
   const sweep = await sweepExpiredReservations('scheduled-sweep');
   const transferChase = await chaseAwaitingTransfers('scheduled-sweep');
   const siteStats = await pollSiteStats('scheduled-sweep');
-  const result = { sweep, transfer_chase: transferChase, site_stats: siteStats };
+  const buyerAlerts = await alertBuyerMatches('scheduled-sweep');
+  const holdRecovery = await recoverExpiredHolds('scheduled-sweep');
+  const result = { sweep, transfer_chase: transferChase, site_stats: siteStats, buyer_alerts: buyerAlerts, hold_recovery: holdRecovery };
   console.log('[scheduled-sweep]', JSON.stringify(result)); // log EVERY run — invocation evidence (2026-11-04)
   return { statusCode: 200, body: JSON.stringify(result) };
 };
