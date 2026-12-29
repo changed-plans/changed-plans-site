@@ -36,6 +36,24 @@ function money(cents) { return '$' + (cents / 100).toFixed(2); }
   } catch { /* storage unavailable: measurement is best effort */ }
 })();
 
+/**
+ * Referral capture (Build 18, 2026-12-29): a ?ref=<member id>
+ * landing stores the code for the session, and the join forms
+ * pass it to /api/auth/request-link, where a brand-new account
+ * records its referrer. First touch wins, like the utm capture.
+ */
+(function captureRef() {
+  try {
+    if (sessionStorage.getItem('mpc_ref')) return;
+    const v = new URLSearchParams(location.search).get('ref');
+    if (v) sessionStorage.setItem('mpc_ref', v);
+  } catch { /* storage unavailable: referral is best effort */ }
+})();
+
+function mpcRef() {
+  try { return sessionStorage.getItem('mpc_ref') || null; } catch { return null; }
+}
+
 function mpcUtm() {
   try { return JSON.parse(sessionStorage.getItem('mpc_utm') || '{}'); } catch { return {}; }
 }
@@ -66,7 +84,7 @@ function wireJoinForm(form) {
     try {
       const data = await api('/api/auth/request-link', {
         method: 'POST',
-        body: JSON.stringify({ email: form.querySelector('.join-email').value }),
+        body: JSON.stringify({ email: form.querySelector('.join-email').value, ...(mpcRef() ? { ref: mpcRef() } : {}) }),
       });
       if (out) {
         out.innerHTML = data.dev_link
