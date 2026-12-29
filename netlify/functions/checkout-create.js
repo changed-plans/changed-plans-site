@@ -11,7 +11,8 @@
  */
 const db = require('./_lib/db');
 const { created, badRequest, unauthorized, forbidden, notFound, conflict, parseBody, serverError } = require('./_lib/http');
-const { quoteOrder, feeSplitForListing, formatCents } = require('./_lib/money');
+const { quoteOrder, feeSplitForListing, formatCents, feeLine } = require('./_lib/money');
+const referrals = require('./_lib/referrals');
 const { transitionOrder, transitionListing } = require('./_lib/state');
 const { stateOfListing, rulesForListing, displayCeilingCents, buyerTotalCapCheck, priceCeilingCents, isDirectedShare, directedShareConfig, salesClosed } = require('./_lib/state-rules');
 
@@ -167,11 +168,18 @@ exports.handler = async (event) => {
 
   try {
     const feeSplit = feeSplitForListing(listing);
+    // Build 18 (2026-12-29): referral credit redemption. The
+    // decision is referrals.decideWaiver: the first-transaction
+    // waiver wins when it applies (and the credit stays banked);
+    // otherwise a banked credit waives this order's fee and is
+    // consumed when the order is created, below.
+    const waiver = referrals.decideWaiver(buyer, Date.now());
     const quote = quoteOrder({
       priceCentsPerTicket: negotiation ? negotiation.locked_price_cents : listing.price_cents,
       qty: chosenQty,
       firstTransaction: !buyer.first_transaction_completed,
       feeSplit,
+      referralCredit: waiver.useCredit,
     });
 
     // BUYER TOTAL CAP (cap states, Vermont Act 109): the buyer's total
@@ -253,6 +261,16 @@ exports.handler = async (event) => {
     );
     await db.audit('order', orderId, null, 'reserved', buyer.id,
       partial ? `Order created; ${chosenQty} of ${listing.qty} ticket(s) held` : 'Order created; listing held');
+    if (waiver.useCredit) {
+      // The credit is spent with the order. If the guarded take
+      // fails (a race spent it first), the order stands without
+      // the waiver flag corrected below; the fee was already
+      // quoted as waived, so on failure we still honor the quote
+      // and log it, rather than charging a fee the buyer never
+      // saw. restoreCredit gives it back if the hold expires.
+      const took = await referrals.consumeCredit(buyer.id, orderId);
+      if (!took) console.error('[checkout] referral credit take failed for order', orderId, 'buyer', buyer.id);
+    }
     if (partial) {
       // The hold covers only the chosen count. The decrement is a
       // single guarded statement (it lands only if the listing is
@@ -313,7 +331,7 @@ exports.handler = async (event) => {
           seller_percent: feeSplit.sellerBps / 100,
         },
       },
-      fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.',
+      fee_line: feeLine(),
       barter: negotiation ? {
         negotiation_id: negotiation.id,
         locked_price_cents: negotiation.locked_price_cents,
