@@ -76,6 +76,32 @@ exports.handler = async (event) => {
     }
   }
 
+  // PARTIAL QUANTITY (2026-12-29, Build 12): a buyer may take part
+  // of a listing. The default is the whole listing, exactly as
+  // before. A locked haggle carries its own count (the
+  // negotiation's qty, set when the window opened), so the choice
+  // exists only on the ordinary path; if the listing has shrunk
+  // below the locked count since, the lock cannot be spent.
+  let chosenQty = listing.qty;
+  if (negotiation) {
+    chosenQty = negotiation.qty;
+    if (chosenQty > listing.qty) {
+      return conflict('The listing no longer holds the full count that haggle locked. No order was created.');
+    }
+  } else if (body.qty != null) {
+    const q = Number(body.qty);
+    if (!Number.isInteger(q) || q < 1 || q > listing.qty) {
+      return badRequest(`Choose between 1 and ${listing.qty} ticket(s).`);
+    }
+    chosenQty = q;
+  }
+  const partial = chosenQty < listing.qty;
+  // Every per-order figure below is computed against the chosen
+  // count: the caps and ceilings scale with qty (they are face
+  // times qty under the hood), so they are checked against an
+  // effective listing that carries the chosen count.
+  const effListing = partial ? { ...listing, qty: chosenQty } : listing;
+
   const eventState = stateOfListing(listing);
   const rules = rulesForListing(listing);
 
@@ -143,7 +169,7 @@ exports.handler = async (event) => {
     const feeSplit = feeSplitForListing(listing);
     const quote = quoteOrder({
       priceCentsPerTicket: negotiation ? negotiation.locked_price_cents : listing.price_cents,
-      qty: listing.qty,
+      qty: chosenQty,
       firstTransaction: !buyer.first_transaction_completed,
       feeSplit,
     });
@@ -155,7 +181,7 @@ exports.handler = async (event) => {
     // brings an at-face listing under the cap where the standard
     // split would not fit. Refused here, before any order exists, on
     // the same pattern as the total lock below.
-    const capCheck = buyerTotalCapCheck(listing, quote.totalCents);
+    const capCheck = buyerTotalCapCheck(effListing, quote.totalCents);
     if (!capCheck.ok) {
       return conflict(
         `The total for this order, ${formatCents(quote.totalCents)}, would exceed the most a buyer may be ` +
@@ -178,7 +204,7 @@ exports.handler = async (event) => {
     if (ilCeilingCents !== null) {
       const effectivePriceCents = negotiation ? negotiation.locked_price_cents : listing.price_cents;
       if (effectivePriceCents > ilCeilingCents ||
-          quote.totalCents > listing.face_price_cents * listing.qty) {
+          quote.totalCents > listing.face_price_cents * chosenQty) {
         return conflict(
           `The total for this order, ${formatCents(quote.totalCents)}, would exceed the most a buyer may be ` +
           'charged for these tickets under Illinois law (the Ticket Sale and Resale Act, section 1.5): ' +
@@ -199,7 +225,7 @@ exports.handler = async (event) => {
     // delivery fee, so the statute's two exceptions never apply here.
     let firstDisplayTotalCents = null;
     if (rules && rules.totalLock) {
-      firstDisplayTotalCents = displayCeilingCents(listing);
+      firstDisplayTotalCents = displayCeilingCents(effListing);
       if (quote.totalCents > firstDisplayTotalCents) {
         return conflict('The total for this order would exceed the total first displayed for this listing, so the order was not created.');
       }
@@ -213,19 +239,40 @@ exports.handler = async (event) => {
          price_total_cents, buyer_fee_cents, seller_fee_cents, fee_waived, total_cents, status,
          reserved_until, first_display_total_cents, delivery_method, buyer_full_name,
          buyer_wallet_email, seller_postal_address, utm_source, utm_medium, utm_campaign, utm_content,
-         created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?, 'reserved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      orderId, listing.id, buyer.id, listing.seller_id, listing.qty,
-      listing.face_price_cents * listing.qty, quote.priceTotalCents,
+         hold_partial, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?, 'reserved', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      orderId, listing.id, buyer.id, listing.seller_id, chosenQty,
+      listing.face_price_cents * chosenQty, quote.priceTotalCents,
       quote.buyerFeeCents, quote.sellerFeeCents, quote.feeWaived ? 1 : 0, quote.totalCents,
       reservedUntil, firstDisplayTotalCents,
       directed ? 'directed_share' : (listing.delivery_method || 'transfer_in'),
       buyerFullName, buyerWalletEmail, listing.seller_postal_address || null,
       utm.utm_source, utm.utm_medium, utm.utm_campaign, utm.utm_content,
+      partial ? 1 : 0,
       ts, ts
     );
-    await db.audit('order', orderId, null, 'reserved', buyer.id, 'Order created; listing held');
-    await transitionListing(listing.id, 'reserved', buyer.id, `Held for order ${orderId}`);
+    await db.audit('order', orderId, null, 'reserved', buyer.id,
+      partial ? `Order created; ${chosenQty} of ${listing.qty} ticket(s) held` : 'Order created; listing held');
+    if (partial) {
+      // The hold covers only the chosen count. The decrement is a
+      // single guarded statement (it lands only if the listing is
+      // still active and still holds the count), so two buyers
+      // racing the same remainder cannot both be promised seats
+      // that are not there. If the guard fails, the order just
+      // created is cancelled and the buyer is told plainly.
+      const dec = await db.run(
+        "UPDATE listings SET qty = qty - ?, updated_at = ? WHERE id = ? AND status = 'active' AND qty >= ?",
+        chosenQty, db.now(), listing.id, chosenQty
+      );
+      if (!dec || dec.changes !== 1) {
+        await transitionOrder(orderId, 'cancelled', buyer.id, 'Hold failed: the listing changed under this order');
+        return conflict('Those tickets were just taken by another buyer. No order was created and nothing was charged.');
+      }
+      await db.audit('listing', listing.id, 'active', 'active', buyer.id,
+        `${chosenQty} ticket(s) held for order ${orderId}; ${listing.qty - chosenQty} remain live at the same per-ticket price`);
+    } else {
+      await transitionListing(listing.id, 'reserved', buyer.id, `Held for order ${orderId}`);
+    }
     if (negotiation) {
       // The lock is spent: bind it to this buyer and this order so it
       // can never price a second checkout.
@@ -240,7 +287,7 @@ exports.handler = async (event) => {
 
     const session = await stripe.createCheckoutSession({
       order: { id: orderId, total_cents: quote.totalCents, buyer_email: buyer.email },
-      listing,
+      listing: effListing,
     });
     await db.run('UPDATE orders SET stripe_checkout_session_id = ?, updated_at = ? WHERE id = ?',
       session.id, db.now(), orderId);
@@ -250,7 +297,7 @@ exports.handler = async (event) => {
       checkout_url: session.url,
       reserved_until: reservedUntil,
       quote: {
-        face_value_total_cents: listing.face_price_cents * listing.qty,
+        face_value_total_cents: listing.face_price_cents * chosenQty,
         price_total_cents: quote.priceTotalCents,
         buyer_fee_cents: quote.buyerFeeCents,
         seller_fee_cents: quote.sellerFeeCents,
