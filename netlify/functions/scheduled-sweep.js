@@ -27,6 +27,9 @@ const { chaseAwaitingTransfers } = require('./_lib/transfer-chase');
 const { pollSiteStats } = require('./_lib/site-stats');
 const { alertBuyerMatches } = require('./_lib/buyer-alerts');
 const { recoverExpiredHolds } = require('./_lib/hold-recovery');
+const { runShowNudges } = require('./_lib/show-nudges');
+const { runDraftRecovery } = require('./_lib/draft-recovery');
+const referrals = require('./_lib/referrals');
 
 exports.handler = async () => {
   const sweep = await sweepExpiredReservations('scheduled-sweep');
@@ -34,7 +37,14 @@ exports.handler = async () => {
   const siteStats = await pollSiteStats('scheduled-sweep');
   const buyerAlerts = await alertBuyerMatches('scheduled-sweep');
   const holdRecovery = await recoverExpiredHolds('scheduled-sweep');
-  const result = { sweep, transfer_chase: transferChase, site_stats: siteStats, buyer_alerts: buyerAlerts, hold_recovery: holdRecovery };
+  // Builds 13, 18, 24 (2026-12-29): seller show-approach nudges,
+  // referral credit settlement, and abandoned sell-draft
+  // recovery ride the same tick; each is internally gated and
+  // deduped, and none may fail the tick for the others.
+  const showNudges = await runShowNudges(Date.now()).catch((e) => ({ error: String(e) }));
+  const referralSettle = await referrals.settleReferralCredits(Date.now()).catch((e) => ({ error: String(e) }));
+  const draftRecovery = await runDraftRecovery(Date.now()).catch((e) => ({ error: String(e) }));
+  const result = { sweep, transfer_chase: transferChase, site_stats: siteStats, buyer_alerts: buyerAlerts, hold_recovery: holdRecovery, show_nudges: showNudges, referral_settle: referralSettle, draft_recovery: draftRecovery };
   console.log('[scheduled-sweep]', JSON.stringify(result)); // log EVERY run — invocation evidence (2026-11-04)
   return { statusCode: 200, body: JSON.stringify(result) };
 };
