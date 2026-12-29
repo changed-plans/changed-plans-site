@@ -42,7 +42,7 @@
   </section>
   <h1>Haggle window</h1>
   <p class="lead">One listing, two people, one fair price. Slide your mark to what works for you, make an offer, and meet in the middle. Nothing here can go above face value.</p>
-  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.</div>
+  <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through February 2027</span>.</div>
 
   <div id="demo-bar" hidden>
     <div class="notice"><strong>Demo mode.</strong> This is the haggle window with a simulated other side, so you can try the haggle from either seat. Nothing here touches a real listing, an order, or a person.</div>
@@ -405,7 +405,7 @@ function fmtEventDate(v, state) {
       // The demo is the viewer's first transaction, so the waiver
       // applies to every figure on the page (finding 14).
       fees: { buyer_bps: 1400, seller_bps: 0, total_bps: 1400, first_transaction: true, standing_figures: null, ask_figures: null },
-      fee_line: 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.',
+      fee_line: (Date.now() < Date.UTC(2027, 2, 1, 8, 0, 0) ? 'Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.' : 'Face value or less, never above. The only extra cost is a 14% buyer fee.'),
     };
   }
 
@@ -1413,5 +1413,18 @@ function fmtEventDate(v, state) {
 })();
 </script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+
+<script>
+// March 1, 2027 copy flip (prepared 2026-12-29): the dated
+// launch offer ends at midnight Pacific on March 1, 2027, the
+// same boundary the checkout waiver is gated on. From that
+// moment the dated clause comes out of this page's fee
+// sentences; the offer has ended, so nothing replaces it.
+(function () {
+  if (Date.now() >= Date.UTC(2027, 2, 1, 8, 0, 0)) {
+    document.querySelectorAll('.fee-free-tail').forEach(function (n) { n.remove(); });
+  }
+})();
+</script>
 </body>
 </html>
