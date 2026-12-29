@@ -46,7 +46,7 @@
 
   <section class="card" style="margin-top:18px">
     <h2>The pricing this policy sits on</h2>
-    <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee, and your first transaction is free through February 2027.</div>
+    <div class="fee-line">Face value or less, never above. The only extra cost is a 14% buyer fee<span class="fee-free-tail">, and your first transaction is free through February 2027</span>.</div>
 
     <h2>1. If a ticket doesn't work — full refund (Code #6)</h2>
     <p>If you are turned away because a ticket sold on Changed Plans was invalid, you receive a <strong>full refund of everything you paid</strong> — the ticket price <em>and</em> the buyer fee. "Made whole" means whole. Open a dispute from your order page and tell us what happened at the door; a named human answers within two business days.</p>
@@ -134,5 +134,18 @@
 
 <script src="/app/assets/app.js"></script>
 <script data-goatcounter="https://myplanschanged.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+
+<script>
+// March 1, 2027 copy flip (prepared 2026-12-29): the dated
+// launch offer ends at midnight Pacific on March 1, 2027, the
+// same boundary the checkout waiver is gated on. From that
+// moment the dated clause comes out of this page's fee
+// sentences; the offer has ended, so nothing replaces it.
+(function () {
+  if (Date.now() >= Date.UTC(2027, 2, 1, 8, 0, 0)) {
+    document.querySelectorAll('.fee-free-tail').forEach(function (n) { n.remove(); });
+  }
+})();
+</script>
 </body>
 </html>
