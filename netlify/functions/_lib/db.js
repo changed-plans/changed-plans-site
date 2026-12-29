@@ -489,6 +489,13 @@ const DDL = `
   -- Expired-hold recovery (2026-12-29, Build 9): the
   -- once-per-buyer-per-listing send log for
   -- _lib/hold-recovery.js, same write-after-confirm pattern.
+  -- Partial quantity (2026-12-29, Build 12): an order that held
+  -- only part of its listing carries hold_partial = 1, so the
+  -- expiry and payment paths restore or leave the remainder
+  -- correctly instead of moving the whole listing. Rows written
+  -- before this build carry the default 0, the whole-listing hold
+  -- they were.
+  ALTER TABLE orders ADD COLUMN IF NOT EXISTS hold_partial INTEGER NOT NULL DEFAULT 0;
   CREATE TABLE IF NOT EXISTS hold_recovery_emails (
     id TEXT PRIMARY KEY,
     buyer_id TEXT NOT NULL,
