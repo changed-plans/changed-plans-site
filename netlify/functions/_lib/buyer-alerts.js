@@ -206,4 +206,20 @@ async function alertBuyerMatches(actor = 'buyer-alerts') {
   return out;
 }
 
-module.exports = { normalizeName, eventMatches, matchFits, alertSubject, alertText, alertBuyerMatches, MAX_SENDS_PER_RUN };
+/** Build 22 (2026-12-29): the seller demand signal. Counts the
+ *  registered wants matching an event name, from the same two
+ *  sources the alerts read, computed live at call time. Only the
+ *  count leaves this function. */
+async function countDemandForEvent(eventName) {
+  let count = 0;
+  const requests = await db.all("SELECT event_name FROM buyer_requests WHERE status = 'open'");
+  for (const r of requests) if (eventMatches(r.event_name, eventName)) count += 1;
+  const interests = await db.all("SELECT event_slug FROM interests WHERE side = 'buy'");
+  for (const row of interests) {
+    const show = INTEREST_SHOWS[row.event_slug];
+    if (show && eventMatches(show, eventName)) count += 1;
+  }
+  return count;
+}
+
+module.exports = { normalizeName, eventMatches, matchFits, alertSubject, alertText, alertBuyerMatches, countDemandForEvent, MAX_SENDS_PER_RUN };
