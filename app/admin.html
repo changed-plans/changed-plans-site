@@ -142,6 +142,17 @@ async function discardListing(listing_id) {
 window.verifyTransfer = verifyTransfer;
 window.confirmDirected = confirmDirected;
 window.markPaidOut = markPaidOut;
+async function socialPostAction(id, action) {
+  try { await post('/api/admin/social-posts', { id, action }); await load(); }
+  catch (e) { alert(e.message || e); }
+}
+window.socialPostAction = socialPostAction;
+window.socialPostDone = socialPostDone;
+async function socialPostDone(id, btn) {
+  const card = btn.closest('.card');
+  const caption = card ? card.querySelector('p').textContent : '';
+  try { await navigator.clipboard.writeText(caption); btn.textContent = 'Caption copied'; } catch { btn.textContent = 'Copy failed'; }
+}
 async function closeListing(listing_id) {
   if (!confirm('Take this listing down?\n\nIt comes off the Buy page at once and can no longer be bought. This is for a listing with no orders: a seller who pulled it, a show that has passed, or one verified by mistake.')) return;
   try {
@@ -291,6 +302,22 @@ async function load() {
       </div></td></tr>`).join('');
 
   out.innerHTML = `
+    ${(q.social_posts && q.social_posts.length) ? `<section class="desk-section"><h2>Social posts to publish</h2>
+      <p class="meta">One package per listing that went live. Publishing rides the connected accounts from here: Facebook and Threads open with the text in place; for Instagram, copy the caption and post the listing's seat map or event image. Mark a package published when it is out; nothing reposts on a price drop.</p>
+      ${q.social_posts.map((p) => `<div class="card" style="margin:10px 0"><p style="white-space:pre-wrap;margin:0 0 8px">${esc(p.caption)}</p>
+      <p class="meta">${esc(p.image_note || '')}</p>
+      <div class="desk-actions">
+        <a class="primary small" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(p.listing_url)}">Facebook</a>
+        <a class="primary small" target="_blank" rel="noopener" href="https://www.threads.net/intent/post?text=${encodeURIComponent(p.caption)}">Threads</a>
+        <button class="primary small secondary" onclick="socialPostDone('${p.id}', this)">Copy caption for Instagram</button>
+        <button class="primary small secondary" onclick="socialPostAction('${p.id}', 'published')">Mark published</button>
+        <button class="primary small secondary" onclick="socialPostAction('${p.id}', 'dismissed')">Dismiss</button>
+      </div></div>`).join('')}
+    </section>` : ''}
+    ${(q.batches && q.batches.length) ? `<section class="desk-section"><h2>Holder batches</h2>
+      <p class="meta">Listings a season holder loaded in one session, sharing one floor set. Each listing still goes live only through its own inbound verification above.</p>
+      ${table(['Batch', 'Event', 'Listings', 'Net floor', 'Endgame floor'], q.batches.map((b) => `<tr><td>${esc(b.batch_id)}</td><td>${esc(b.event_name)}</td><td>${b.count}</td><td>${esc(b.pocket_floor || 'not set')}</td><td>${esc(b.endgame_floor || 'not set')}</td></tr>`).join(''))}
+    </section>` : ''}
     <section class="desk-section"><h2>Live listings</h2>
       <p class="meta">Everything currently on the Buy page. Take a listing down when the seller pulls it, the show has passed, or it went live by mistake. A listing with orders cannot be taken down here.</p>
       ${table(['Listing', 'Price', ''], liveRows)}
