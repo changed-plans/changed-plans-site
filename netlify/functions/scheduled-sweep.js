@@ -33,8 +33,13 @@ const referrals = require('./_lib/referrals');
 const { runLimitOrders } = require('./_lib/limit-orders');
 
 exports.handler = async () => {
-  const sweep = await sweepExpiredReservations('scheduled-sweep');
-  const transferChase = await chaseAwaitingTransfers('scheduled-sweep');
+  // Guarded 2026-12-29 (Desk stats repair), the same .catch pattern
+  // the later steps already use: a throw in one step is logged in the
+  // tick result instead of killing the handler before the remaining
+  // steps run. The stats poll spent two days unreached behind this
+  // chain; no step may starve the others again.
+  const sweep = await sweepExpiredReservations('scheduled-sweep').catch((e) => ({ error: String(e) }));
+  const transferChase = await chaseAwaitingTransfers('scheduled-sweep').catch((e) => ({ error: String(e) }));
   const siteStats = await pollSiteStats('scheduled-sweep');
   // Build 26 (2026-12-29): limit orders run BEFORE the alert
   // sweep, so a filled limit order's dedup row is already in
