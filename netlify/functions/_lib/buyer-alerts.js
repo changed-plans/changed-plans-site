@@ -222,9 +222,9 @@ async function countDemandForEvent(eventName) {
   let count = 0;
   const requests = await db.all("SELECT event_name FROM buyer_requests WHERE status = 'open'");
   for (const r of requests) if (eventMatches(r.event_name, eventName)) count += 1;
-  const interests = await db.all("SELECT event_slug FROM interests WHERE side = 'buy'");
+  const interests = await db.all("SELECT show_slug FROM interests WHERE side = 'buy'");
   for (const row of interests) {
-    const show = INTEREST_SHOWS[row.event_slug];
+    const show = INTEREST_SHOWS[row.show_slug];
     if (show && eventMatches(show, eventName)) count += 1;
   }
   return count;
