@@ -502,6 +502,16 @@ const DDL = `
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS nudge_48h_sent_at TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS nudge_showday_sent_at TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS draft_recovery_sent_at TEXT;
+  ALTER TABLE buyer_requests ADD COLUMN IF NOT EXISTS tier TEXT NOT NULL DEFAULT 'alert';
+  ALTER TABLE buyer_requests ADD COLUMN IF NOT EXISTS deadline_text TEXT;
+  ALTER TABLE buyer_requests ADD COLUMN IF NOT EXISTS cancel_token TEXT;
+  ALTER TABLE buyer_requests ADD COLUMN IF NOT EXISTS stripe_payment_intent_id TEXT;
+  ALTER TABLE buyer_requests ADD COLUMN IF NOT EXISTS auth_status TEXT NOT NULL DEFAULT 'none';
+  ALTER TABLE buyer_requests ADD COLUMN IF NOT EXISTS auth_amount_cents INTEGER;
+  ALTER TABLE buyer_requests ADD COLUMN IF NOT EXISTS auth_expires_at TEXT;
+  ALTER TABLE buyer_requests ADD COLUMN IF NOT EXISTS reauth_email_sent_at TEXT;
+  ALTER TABLE buyer_requests ADD COLUMN IF NOT EXISTS matched_listing_id TEXT;
+  ALTER TABLE buyer_requests ADD COLUMN IF NOT EXISTS matched_order_id TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS batch_id TEXT;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS net_floor_cents INTEGER;
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS endgame_floor_cents INTEGER;
