@@ -30,7 +30,16 @@ async function sweepExpiredReservations(actor = 'sweep') {
   for (const order of expired) {
     await transitionOrder(order.id, 'cancelled', actor, 'Reservation expired — 15-minute hold lapsed, never paid');
     const listing = await db.get('SELECT * FROM listings WHERE id = ?', order.listing_id);
-    if (listing && listing.status === 'reserved') {
+    if (order.hold_partial) {
+      // Partial hold (Build 12): the held count returns to the
+      // live remainder, the same restore the Stripe webhook's
+      // expired path runs. Guarded to a listing still trading.
+      if (listing && (listing.status === 'active' || listing.status === 'reserved')) {
+        await db.run('UPDATE listings SET qty = qty + ?, updated_at = ? WHERE id = ?', order.qty, db.now(), listing.id);
+        await db.audit('listing', listing.id, listing.status, listing.status, actor,
+          `${order.qty} ticket(s) returned to the listing after order ${order.id} expired unpaid`);
+      }
+    } else if (listing && listing.status === 'reserved') {
       await transitionListing(listing.id, 'active', actor, `Released — order ${order.id} expired unpaid`);
     }
     released.push({ order_id: order.id, listing_id: order.listing_id });
