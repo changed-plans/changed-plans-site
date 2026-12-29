@@ -18,6 +18,7 @@
  * scheduled-sweep.js (Netlify scheduled function in production).
  */
 const db = require('./db');
+const referrals = require('./referrals');
 const { transitionOrder, transitionListing } = require('./state');
 
 async function sweepExpiredReservations(actor = 'sweep') {
@@ -29,6 +30,7 @@ async function sweepExpiredReservations(actor = 'sweep') {
   const released = [];
   for (const order of expired) {
     await transitionOrder(order.id, 'cancelled', actor, 'Reservation expired — 15-minute hold lapsed, never paid');
+    await referrals.restoreCredit(order).catch(() => {});
     const listing = await db.get('SELECT * FROM listings WHERE id = ?', order.listing_id);
     if (order.hold_partial) {
       // Partial hold (Build 12): the held count returns to the
