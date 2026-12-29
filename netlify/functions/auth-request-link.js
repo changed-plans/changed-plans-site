@@ -12,7 +12,7 @@ exports.handler = async (event) => {
     return badRequest('A valid email is required.');
   }
   try {
-    const user = await auth.upsertUserByEmail(body.email, body.display_name);
+    const user = await auth.upsertUserByEmail(body.email, body.display_name, body.ref ? String(body.ref).slice(0, 64) : null);
     const token = await auth.createMagicToken(user.id);
     const devLink = await auth.deliverMagicLink(user.email, token);
     // Always answer the same way in production so we don't leak account existence.
