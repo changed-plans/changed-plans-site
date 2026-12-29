@@ -243,3 +243,18 @@
   from = "/api/admin/social-posts"
   to = "/.netlify/functions/admin-social"
   status = 200
+
+# Buy orders (2026-12-29, Build 26): limit order authorization,
+# cancellation, and the member's own buy-order list.
+[[redirects]]
+  from = "/api/requests/authorize"
+  to = "/.netlify/functions/requests-authorize"
+  status = 200
+[[redirects]]
+  from = "/api/requests/cancel"
+  to = "/.netlify/functions/requests-cancel"
+  status = 200
+[[redirects]]
+  from = "/api/requests/mine"
+  to = "/.netlify/functions/requests-mine"
+  status = 200
