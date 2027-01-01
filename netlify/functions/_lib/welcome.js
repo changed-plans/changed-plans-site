@@ -27,7 +27,7 @@ const db = require('./db');
 const mailer = require('./mailer');
 const { FEE_LINE_REDATE_MS } = require('./money');
 
-const SUBJECT = 'Welcome to myplanschanged.com';
+const SUBJECT = 'Welcome to MyPlansChanged.com';
 
 // The welcome letter's dated offer carries the same wording as
 // the public fee line (Scott's ruling, 2026-12-29): "free
@@ -42,13 +42,13 @@ const FEE_SENTENCE = Date.now() < FEE_LINE_REDATE_MS
 
 const TEXT = `Hi there,
 
-My name is Scott Bishop, founder of myplanschanged.com. Thanks for joining us.
+My name is Scott Bishop, founder of MyPlansChanged.com. Thanks for joining us.
 
 I started this exchange after my wife and I got stuck with tickets we could not use and could not move. It exists for that exact moment: your plans change, and the ticket should not have to go to waste. Here, fans pass tickets to other fans at face value or less, never above. ${FEE_SENTENCE}
 
 Two ways in, whenever either fits:
 
-If you are looking for tickets, tell us what you want on the site and we will watch for it. You can also see what other fans are looking for, and what is listed now, at myplanschanged.com.
+If you are looking for tickets, tell us what you want on the site and we will watch for it. You can also see what other fans are looking for, and what is listed now, at MyPlansChanged.com.
 
 If you hold tickets you cannot use, list them with us. Nothing goes on sale until your tickets are transferred in and verified, and a buyer's money stays held until the transfer checks out, so a sale with us never depends on trusting a stranger.
 
@@ -60,7 +60,7 @@ Scott
 
 
 Scott Bishop
-Founder, myplanschanged.com
+Founder, MyPlansChanged.com
 (978) 490-6650`;
 
 /**
