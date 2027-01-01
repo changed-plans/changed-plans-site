@@ -66,12 +66,12 @@ function render(metro, listings, wants) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(metro.name)} tickets at face value or less | myplanschanged.com</title>
-<meta name="description" content="Fan to fan tickets in ${esc(metro.name)} at face value or less on myplanschanged.com. Every listing is held and verified before it can be bought.">
+<title>${esc(metro.name)} tickets at face value or less | MyPlansChanged.com</title>
+<meta name="description" content="Fan to fan tickets in ${esc(metro.name)} at face value or less on MyPlansChanged.com. Every listing is held and verified before it can be bought.">
 <link rel="canonical" href="${BASE}/city/${metro.slug}">
 <style>${STYLE}</style></head>
 <body><div class="wrap">
-<a class="brand" href="/">myplanschanged<span>.com</span></a>
+<a class="brand" href="/">MyPlansChanged<span>.com</span></a>
 <h1>${esc(metro.name)} tickets</h1>
 <p class="muted">Fan to fan tickets at face value or less. Every listing is held and verified before it can be bought, and a buyer whose ticket proves invalid is refunded in full.</p>
 <h2>Live now</h2>
@@ -81,7 +81,7 @@ ${wants.length ? `<h2>Buyers looking in ${esc(metro.name)}</h2>${wantRows}` : ''
 <p><a class="btn" href="/app/sell.html?utm_source=city-page&utm_medium=${metro.slug}">Sell your tickets</a>
 <a class="btn light" href="/wanted">Wanted board</a>
 <a class="btn light" href="/ask">Ask us to look</a></p>
-<footer>myplanschanged.com is an independent fan to fan ticket exchange. Event names, venues and dates identify the event only. <a href="/verify">Verify a listing</a></footer>
+<footer>MyPlansChanged.com is an independent fan to fan ticket exchange. Event names, venues and dates identify the event only. <a href="/verify">Verify a listing</a></footer>
 </div></body></html>`;
 }
 
@@ -89,7 +89,7 @@ exports.handler = async (event) => {
   const slug = (event.path || '').replace(/^\/city\/?/, '').replace(/\/$/, '');
   const metro = METROS.find((m) => m.slug === slug);
   if (!metro) {
-    return { statusCode: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' }, body: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Not found</title></head><body><p>That city page does not exist. <a href="/">myplanschanged.com</a></p></body></html>' };
+    return { statusCode: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' }, body: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Not found</title></head><body><p>That city page does not exist. <a href="/">MyPlansChanged.com</a></p></body></html>' };
   }
   try {
     const rows = await db.all(
