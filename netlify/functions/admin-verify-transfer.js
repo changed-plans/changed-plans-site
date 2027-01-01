@@ -230,7 +230,7 @@ exports.handler = async (event) => {
             to: buyer.email,
             subject: `Thank you. Your ${listing.event_name} tickets are delivered`,
             text:
-              `Thank you for buying through myplanschanged.com. Your tickets for ${listing.event_name} are confirmed delivered, and your order is complete.\n\n` +
+              `Thank you for buying through MyPlansChanged.com. Your tickets for ${listing.event_name} are confirmed delivered, and your order is complete.\n\n` +
               'If we did right by you, would you write a short review? It takes a minute, and a few honest words from a real buyer help the next fan trust the exchange.\n\n' +
               'Write a review: https://myplanschanged.com/app/reviews.html\n\n' +
               'Face value or less, never above.',
