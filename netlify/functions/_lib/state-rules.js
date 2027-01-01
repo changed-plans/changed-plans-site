@@ -463,19 +463,19 @@ const IL_REFUND_COMMITMENT =
  * composed by ilImportantNotice below.
  */
 const IL_NOTICE_MARKETPLACE_STATEMENT =
-  'myplanschanged.com is not the event venue box office or its licensed ' +
+  'MyPlansChanged.com is not the event venue box office or its licensed ' +
   'ticket agent. It is a ticket resale marketplace, where fans resell ' +
   'tickets to other fans. Lost or stolen tickets may be reissued only ' +
   'by ticket brokers or resellers.';
 
 const IL_NOTICE_REGISTRATION_STATEMENT =
-  'Registration under the Act: myplanschanged.com is not registered ' +
+  'Registration under the Act: MyPlansChanged.com is not registered ' +
   'under section 1.5(b) or section 1.5(e) of the Ticket Sale and ' +
   'Resale Act. This listing is offered at a total price at or under ' +
   'the price printed on the ticket, our fee included.';
 
 const IL_NOTICE_OPERATOR =
-  'myplanschanged.com is operated by Changed Plans LLC, 82 Wendell Ave, ' +
+  'MyPlansChanged.com is operated by Changed Plans LLC, 82 Wendell Ave, ' +
   'Ste 100, Pittsfield, MA 01201.';
 
 const IL_NOTICE_CONTACT =
@@ -526,7 +526,7 @@ const FL_REFUND_TRIGGERS = {
  * are lower (gate memo finding 6).
  */
 const FL_DISCLOSURE =
-  'myplanschanged.com is not the issuer, original seller, or reseller ' +
+  'MyPlansChanged.com is not the issuer, original seller, or reseller ' +
   'of the ticket or items and does not control the pricing of the ' +
   'ticket or items, which may be resold for more than their original value.';
 
