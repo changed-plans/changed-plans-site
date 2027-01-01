@@ -69,7 +69,7 @@ exports.handler = async (event) => {
           to: seller.email,
           subject: `Thank you. Your ${listing.event_name} payout is recorded`,
           text:
-            `Thank you for selling through myplanschanged.com. Your payout for ${listing.event_name} has been recorded (reference ${b.external_ref}), and your order is complete.\n\n` +
+            `Thank you for selling through MyPlansChanged.com. Your payout for ${listing.event_name} has been recorded (reference ${b.external_ref}), and your order is complete.\n\n` +
             'If we did right by you, would you write a short review? It takes a minute, and a few honest words from a real seller help the next fan trust the exchange.\n\n' +
             'Write a review: https://myplanschanged.com/app/reviews.html\n\n' +
             'Face value or less, never above.',
