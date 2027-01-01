@@ -53,12 +53,12 @@ function page({ title, venueName, listings }) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} | myplanschanged.com</title>
-<meta name="description" content="Tickets at ${esc(venueName)} listed by fans at face value or less on myplanschanged.com, held and verified before they can be bought.">
+<title>${esc(title)} | MyPlansChanged.com</title>
+<meta name="description" content="Tickets at ${esc(venueName)} listed by fans at face value or less on MyPlansChanged.com, held and verified before they can be bought.">
 <link rel="canonical" href="${BASE}/v/${esc(slugify(venueName))}">
 <style>${STYLE}</style></head>
 <body><div class="wrap">
-<a class="brand" href="/">myplanschanged<span>.com</span></a>
+<a class="brand" href="/">MyPlansChanged<span>.com</span></a>
 <h1>${esc(venueName)}</h1>
 <p class="muted">Fan to fan tickets for this venue, listed at face value or less. Every listing is held and verified before it can be bought.</p>
 ${listings.length ? `<h2>Live now</h2>${cards}` : `<div class="card"><strong>No listings are live for this venue right now.</strong><br><span class="muted">When a fan lists tickets here, they will appear on this page.</span></div>`}
@@ -67,7 +67,7 @@ ${listings.length ? `<h2>Live now</h2>${cards}` : `<div class="card"><strong>No 
 <p><a class="btn" href="/app/sell.html?utm_source=venue-page&utm_medium=venue">Sell your tickets</a>
 <a class="btn light" href="/wanted">See who is looking</a>
 <a class="btn light" href="/ask">Ask us to look</a></p>
-<footer>myplanschanged.com is an independent fan to fan ticket exchange. Event names, venues and dates identify the event only. <a href="/verify">Verify a listing</a></footer>
+<footer>MyPlansChanged.com is an independent fan to fan ticket exchange. Event names, venues and dates identify the event only. <a href="/verify">Verify a listing</a></footer>
 </div></body></html>`;
 }
 
