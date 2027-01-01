@@ -19,7 +19,7 @@ function page(title, text) {
   return {
     statusCode: 200,
     headers: { 'content-type': 'text/html; charset=utf-8' },
-    body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title} | myplanschanged.com</title></head><body style="font-family:Georgia,serif;background:#fffaf0;color:#17243a"><main style="max-width:640px;margin:40px auto;padding:0 20px"><h1>${title}</h1><p>${text}</p><p><a href="/">myplanschanged.com</a></p></main></body></html>`,
+    body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title} | MyPlansChanged.com</title></head><body style="font-family:Georgia,serif;background:#fffaf0;color:#17243a"><main style="max-width:640px;margin:40px auto;padding:0 20px"><h1>${title}</h1><p>${text}</p><p><a href="/">myplanschanged.com</a></p></main></body></html>`,
   };
 }
 
