@@ -54,7 +54,7 @@ Scott
 
 
 Scott Bishop
-Founder, myplanschanged.com
+Founder, MyPlansChanged.com
 (978) 490-6650`;
 }
 
