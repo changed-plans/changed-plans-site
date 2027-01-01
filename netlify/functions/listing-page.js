@@ -50,7 +50,7 @@ function pageShell({ title, description, canonical, noindex, body }) {
 <meta name="description" content="${esc(description)}" />
 ${noindex ? '<meta name="robots" content="noindex" />\n' : ''}<link rel="canonical" href="${esc(canonical)}" />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="myplanschanged.com" />
+<meta property="og:site_name" content="MyPlansChanged.com" />
 <meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(description)}" />
 <meta property="og:url" content="${esc(canonical)}" />
@@ -70,7 +70,7 @@ ${noindex ? '<meta name="robots" content="noindex" />\n' : ''}<link rel="canonic
 </head>
 <body>
 <main class="wrap">
-<p class="micro"><a href="/">myplanschanged.com</a> · a fan to fan ticket exchange</p>
+<p class="micro"><a href="/">MyPlansChanged.com</a> · a fan to fan ticket exchange</p>
 ${body}
 <p class="meta" style="margin-top:28px">Looking for something else? <a href="/wanted">See what fans are looking for</a> or <a href="/ask">ask us to look for you</a>. Holding tickets you cannot use? <a href="/app/sell.html">Sell them at face value or less</a>. <a href="/verify">Verify a listing</a>.</p>
 </main>
@@ -135,7 +135,7 @@ ${capture}
     statusCode,
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' },
     body: pageShell({
-      title: 'These tickets are gone | myplanschanged.com',
+      title: 'These tickets are gone | MyPlansChanged.com',
       description: 'This listing is no longer available. Ask us to look for tickets, or see what other fans are looking for on the wanted board.',
       canonical: `${SITE}/listing/${encodeURIComponent(id)}`,
       noindex: true,
@@ -166,7 +166,7 @@ exports.handler = async (event) => {
 
   recordListingView(listing.id);
   const when = formatEventWhen(listing);
-  const title = `${listing.event_name} tickets at ${listing.venue}, ${listing.location} | myplanschanged.com`;
+  const title = `${listing.event_name} tickets at ${listing.venue}, ${listing.location} | MyPlansChanged.com`;
   const description = `${listing.qty} ticket(s) for ${listing.event_name} at ${listing.venue} in ${listing.location}, ${when}. ${listing.seats}. ${formatCents(listing.price_cents)} each, at face value or less, from a fan who cannot go.`;
   const canonical = `${SITE}/listing/${encodeURIComponent(listing.id)}`;
   const ld = {
