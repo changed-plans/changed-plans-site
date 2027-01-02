@@ -101,7 +101,7 @@ const db = require('./db');
 const mailer = require('./mailer');
 const { quoteOrder, feeSplitForListing, formatCents, minPriceForNetCents, firstTransactionWaiverApplies, feeLine } = require('./money');
 const { inEndgameWindow } = require('./pricing');
-const { priceCeilingCents } = require('./state-rules');
+const { priceCeilingCents, feeCapPerTicketCents } = require('./state-rules');
 const { eventStartMs, eventEndAnchorMs, formatEventWhen } = require('./event-time');
 
 const OFFER_TTL_MS = 5 * 60 * 1000;
@@ -271,6 +271,7 @@ function figuresFor(listing, priceCents, firstTransaction) {
     qty: listing.qty,
     firstTransaction: !!firstTransaction,
     feeSplit: split,
+    feeCapPerTicketCents: feeCapPerTicketCents(listing),
   });
   return {
     price_per_ticket_cents: priceCents,
