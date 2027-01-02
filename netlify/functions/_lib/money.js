@@ -210,7 +210,7 @@ function minPriceForNetCents(netCents, feeSplit) {
  * (Code #2), including what the seller nets: the price total minus the
  * seller's share of the fee, which is withheld from the payout.
  */
-function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit, nowMs, referralCredit }) {
+function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit, nowMs, referralCredit, feeCapPerTicketCents }) {
   const split = normalizeFeeSplit(feeSplit) || { ...DEFAULT_FEE_SPLIT };
   const priceTotal = priceCentsPerTicket * qty;
   // Build 18 (2026-12-29): a referral credit waives the fee the
@@ -218,7 +218,20 @@ function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit, nowM
   // single one applies, and the credit is not consumed when the
   // first-transaction waiver is the one used).
   const waived = firstTransactionWaiverApplies(firstTransaction, nowMs) || !!referralCredit;
-  const totalFee = waived ? 0 : Math.round((priceTotal * TOTAL_FEE_BPS) / 10000);
+  let totalFee = waived ? 0 : Math.round((priceTotal * TOTAL_FEE_BPS) / 10000);
+  // District of Columbia fee cap (D.C. Code section 28-5506(c);
+  // Scott's ruling of 2026-12-20, confirmed 2027-01-01): for a
+  // District event the TOTAL fee, whichever side carries it, is
+  // the lesser of the standard 14% of the listing price and 10%
+  // of the initial ticket's all-in total. money.js stays
+  // state-blind: _lib/state-rules.js computes the per-ticket cap
+  // off the listing and the caller passes it in, the way the fee
+  // split is passed. The clamp binds the total fee BEFORE the
+  // split divides it, so the shares still sum to the fee exactly.
+  // A waived fee is already zero and needs no clamp.
+  if (!waived && Number.isInteger(feeCapPerTicketCents) && feeCapPerTicketCents >= 0) {
+    totalFee = Math.min(totalFee, feeCapPerTicketCents * qty);
+  }
   const buyerFee = waived ? 0 : Math.round((totalFee * split.buyerBps) / TOTAL_FEE_BPS);
   const sellerFee = totalFee - buyerFee;
   return {
@@ -227,6 +240,7 @@ function quoteOrder({ priceCentsPerTicket, qty, firstTransaction, feeSplit, nowM
     priceTotalCents: priceTotal,
     feeSplit: { key: split.key, buyerBps: split.buyerBps, sellerBps: split.sellerBps },
     totalFeeCents: totalFee,
+    feeCapPerTicketCents: feeCapPerTicketCents != null ? feeCapPerTicketCents : null,
     buyerFeeCents: buyerFee,
     sellerFeeCents: sellerFee,
     feeWaived: waived,
