@@ -8,7 +8,7 @@
  *         allow_price_drops?,
  *         delivery_method?, wallet_delivery?, wallet_account_email?,
  *         payout_hold_ack?, seller_postal_address?, hear_about?, utm?,
- *         ticket_free_or_comp?, obstructed_view?,
+ *         ticket_free_or_comp?, obstructed_view?, original_allin_price?,
  *         phone?, sms_opt_in?, pricing_choice? }   (prices as dollar strings)
  *
  * delivery_method 'directed_share' (or wallet_delivery
@@ -228,6 +228,26 @@ exports.handler = async (event) => {
 
   // (eventState was resolved above, before the section 25.06 bar.)
 
+  // --- Original all-in price (District of Columbia, section 28-5506) ---
+  // The total the seller originally paid per ticket, all original
+  // fees and taxes included. District law requires the exchange to
+  // disclose that figure before a resale (section 28-5506(a)) and
+  // caps the exchange's fee at 10% of it (section 28-5506(c)), so
+  // a District listing cannot be created without it. Collected for
+  // every state and kept the same way (it is also the honest base
+  // for the section 28-5506(b) price ceiling); required only for
+  // the District, on the postal-address pattern below.
+  let originalAllInCents = null;
+  if (b.original_allin_price != null && String(b.original_allin_price).trim() !== '') {
+    originalAllInCents = dollarsToCents(b.original_allin_price);
+    if (originalAllInCents === null || originalAllInCents <= 0) {
+      return badRequest('The original total you paid per ticket must look like 355 or 355.50.');
+    }
+  }
+  if (eventState === 'DC' && originalAllInCents === null) {
+    return badRequest('For a District of Columbia event, we need the total you originally paid for each ticket, including all fees and taxes: District law (D.C. Code section 28-5506) requires us to disclose that original price before a resale, and caps our fee against it.');
+  }
+
   // --- Seller postal address (section 185E records) -------------------
   // Massachusetts licensees keep the names and addresses of sellers.
   // New York keeps the same record set from day one, on the section
@@ -353,16 +373,16 @@ exports.handler = async (event) => {
     await db.run(
       `INSERT INTO listings (id, seller_id, event_name, event_date, venue, location, category,
          seats, qty, face_price_cents, price_cents, pricing_choice, restrictions, status, transfer_status,
-         initial_price_cents, pocket_floor_cents, endgame_floor_cents, endgame_authorized,
+         initial_price_cents, original_allin_cents, pocket_floor_cents, endgame_floor_cents, endgame_authorized,
          price_drops_enabled, event_state, delivery_method, wallet_name, wallet_account_email,
          seller_postal_address, source_channel, obstructed_view,
          fee_split_key, fee_buyer_bps, fee_seller_bps, fee_bearer, partner_group,
          utm_source, utm_medium, utm_campaign, utm_content, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       id, seller.id, b.event_name.trim(), b.event_date, b.venue.trim(), b.location.trim(),
       (b.category || 'Concerts').trim(), b.seats.trim(), qty, faceCents, priceCents, pricingChoice,
       b.restrictions != null ? String(b.restrictions).trim() : '', 'draft', 'not_transferred',
-      priceCents, pocketFloorCents, endgameFloorCents, endgameAuthorized ? 1 : 0,
+      priceCents, originalAllInCents, pocketFloorCents, endgameFloorCents, endgameAuthorized ? 1 : 0,
       dropsEnabled ? 1 : 0, eventState, deliveryMethod, walletName, walletAccountEmail,
       sellerPostalAddress, sourceChannel, obstructedView,
       feeSplit.key, feeSplit.buyerBps, feeSplit.sellerBps, feeBearer, groupSlug,
