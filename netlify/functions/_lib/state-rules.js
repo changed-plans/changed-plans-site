@@ -572,7 +572,104 @@ const FL_REFUND_COMMITMENT =
  */
 const PERFORMANCE_END_HOURS_AFTER_EVENT_START = 3;
 
+/**
+ * The refund triggers of D.C. Code section 28-5502(c), verbatim in
+ * substance: a full refund of everything the purchaser paid, fees
+ * included, when the ticket is counterfeit, when the event is
+ * cancelled, or when the ticket does not conform to its
+ * description. The gate brief (hidden_files/sunday-gate-brief-
+ * 2026-11-15.md) records no purchaser-fault exception in the
+ * section, so none is written here.
+ */
+const DC_REFUND_TRIGGERS = {
+  event_cancelled: {
+    clause: '(c)',
+    label: 'Event cancelled (D.C. Code section 28-5502(c))',
+    buyerText: 'the event is canceled',
+  },
+  counterfeit: {
+    clause: '(c)',
+    label: 'Counterfeit ticket (D.C. Code section 28-5502(c))',
+    buyerText: 'the ticket turns out to be counterfeit',
+  },
+  description_mismatch: {
+    clause: '(c)',
+    label: 'Ticket did not conform to its description (D.C. Code section 28-5502(c))',
+    buyerText: 'the ticket is not what its listing described',
+  },
+};
+
+/**
+ * The posted District of Columbia commitment. Buyer-facing, stated
+ * before purchase, in the same plain-words discipline as the other
+ * states' commitments. The refund is of EVERYTHING the buyer paid,
+ * the ticket price and the buyer fee alike (section 28-5502(c)
+ * writes the refund as including fees).
+ */
+const DC_REFUND_COMMITMENT =
+  'For this District of Columbia event, our refund commitment is set by ' +
+  'District law (D.C. Code section 28-5502), and we state it here, before ' +
+  'you pay: if the event is canceled, if the ticket turns out to be ' +
+  'counterfeit, or if the ticket is not what its listing described, you ' +
+  'receive a full refund of everything you paid, the ticket price and ' +
+  'the buyer fee alike.';
+
 const STATE_RULES = {
+  DC: {
+    state: 'DC',
+    // Section 28-5502: the all-in total at every step of the
+    // transaction. DC runs on the same all-in rails as the other
+    // all-in states: the feed carries the all-in figures with the
+    // fee stated in dollars, and the total lock rides with it.
+    allInFirstDisplay: true,
+    totalLock: true,
+    statutoryRefund: {
+      statute: 'D.C. Code section 28-5502(c)',
+      triggers: DC_REFUND_TRIGGERS,
+      commitment: DC_REFUND_COMMITMENT,
+    },
+    // Section 28-5506(c) (the RESALE Act fee cap; Scott's ruling
+    // of 2026-12-20, confirmed 2027-01-01): a secondary ticket
+    // exchange's marketplace fee for a District event may not
+    // exceed 10% of the initial ticket's total price, all initial
+    // fees and taxes included. Per ticket, the fee is the lesser
+    // of the standard 14% of the listing price and 10% of that
+    // initial all-in total. feeCapPerTicketCents below computes
+    // the cap off the listing; quoteOrder in _lib/money.js clamps
+    // to it. Applied to every District listing, sports and movie
+    // listings included, although the Act's definition of a
+    // ticket excludes them: the cap can only lower a fee, and
+    // the listing category is not reliable enough to gate a
+    // statutory cap on. No fan to fan exception exists in the
+    // text and none is taken.
+    feeCap: {
+      statute: 'D.C. Code section 28-5506(c)',
+      capBpsOfOriginalAllIn: 1000,
+      baseField: 'original_allin_cents',
+      ruling: 'per ticket, the lesser of 14% of the listing price and 10% of the initial all-in total (Scott, 2026-12-20; confirmed 2027-01-01)',
+    },
+    // Section 28-5506(a): before any resale, disclose the original
+    // purchase price including all fees and taxes. The figure is
+    // captured at intake on the listing (listings-create.js
+    // requires it for a District listing) and the feed surfaces it
+    // so the listing and checkout state it before purchase.
+    originalPriceDisclosure: {
+      statute: 'D.C. Code section 28-5506(a)',
+      sourceField: 'original_allin_cents',
+    },
+    // Section 47-2890.04: three years of records. The listing,
+    // order, payout, transfer, and audit records the system
+    // already keeps ARE those records, and nothing in the system
+    // deletes them; retention is indefinite, which covers the
+    // three years. A configuration fact and a desk note, as with
+    // California: no new record system is built for the District.
+    records: {
+      statute: 'D.C. Code section 47-2890.04',
+      retentionYears: 3,
+      pricesKept: 'the listing, order, and payout records the system already keeps',
+      source: 'the order, payout, transfer, and audit records the system already keeps; no deletion path exists for transaction records',
+    },
+  },
   CA: {
     state: 'CA',
     // Civ. Code section 1770(a)(29) (SB 478): the total price, fees
@@ -1138,6 +1235,7 @@ function displayCeilingCents(listing) {
     qty: listing.qty,
     firstTransaction: false,
     feeSplit: feeSplitForListing(listing),
+    feeCapPerTicketCents: feeCapPerTicketCents(listing),
   }).totalCents;
 }
 
@@ -1154,12 +1252,14 @@ function allInFigures(listing) {
     qty: 1,
     firstTransaction: false,
     feeSplit,
+    feeCapPerTicketCents: feeCapPerTicketCents(listing),
   });
   const whole = quoteOrder({
     priceCentsPerTicket: listing.price_cents,
     qty: listing.qty,
     firstTransaction: false,
     feeSplit,
+    feeCapPerTicketCents: feeCapPerTicketCents(listing),
   });
   return {
     perTicketTotalCents: perTicket.totalCents,
@@ -1414,11 +1514,32 @@ function listingActivationAllowed(listing) {
   return { allowed: true };
 }
 
+/**
+ * The District of Columbia fee cap for one ticket (section
+ * 28-5506(c); see the DC entry's feeCap): 10% of the initial
+ * ticket's all-in total, floored to the cent so the fee can
+ * never round above the cap, or null when the listing's state
+ * carries no fee cap or the listing has no original all-in
+ * figure on file (a pre-build listing; the intake requirement
+ * below means a District listing created after this build
+ * always carries one). quoteOrder clamps the order's total fee
+ * to this figure times the quantity.
+ */
+function feeCapPerTicketCents(listing) {
+  const rules = rulesForListing(listing);
+  if (!rules || !rules.feeCap) return null;
+  const base = listing ? listing[rules.feeCap.baseField] : null;
+  if (!Number.isInteger(base) || base <= 0) return null;
+  return Math.floor((base * rules.feeCap.capBpsOfOriginalAllIn) / 10000);
+}
+
 module.exports = {
   PERFORMANCE_END_HOURS_AFTER_EVENT_START,
   US_STATES,
   REFUND_TRIGGERS,
   CO_REFUND_COMMITMENT,
+  DC_REFUND_TRIGGERS,
+  DC_REFUND_COMMITMENT,
   CA_REFUND_TRIGGERS,
   CA_REFUND_COMMITMENT,
   MA_REFUND_TRIGGERS,
@@ -1443,6 +1564,7 @@ module.exports = {
   rulesForListing,
   displayCeilingCents,
   allInFigures,
+  feeCapPerTicketCents,
   buyerTotalCapCents,
   buyerTotalCapCheck,
   ilCeilingCents,
