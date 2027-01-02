@@ -243,6 +243,12 @@ const DDL = `
   -- IF NOT EXISTS are idempotent, so they are safe in this bootstrap
   -- on every cold start, on fresh and existing databases alike.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS event_state TEXT;
+  -- DC RESALE Act build (2027-01-01): the initial ticket's all-in
+  -- total per ticket (what the seller originally paid, all original
+  -- fees and taxes included), the base of the section 28-5506(a)
+  -- original price disclosure and the section 28-5506(c) fee cap.
+  -- Captured at intake; required for a District of Columbia listing.
+  ALTER TABLE listings ADD COLUMN IF NOT EXISTS original_allin_cents INTEGER;
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS refund_trigger TEXT;
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS refund_amount_cents INTEGER;
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS first_display_total_cents INTEGER;
