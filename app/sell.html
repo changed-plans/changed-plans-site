@@ -61,6 +61,11 @@
       <div><label for="f-face">Face value per ticket ($)</label><input id="f-face" required placeholder="355.00" /></div>
       <div><label for="f-price">Your starting price per ticket ($, face value or less)</label><input id="f-price" required placeholder="355.00" /></div>
     </div>
+    <div>
+      <label for="f-original-allin">Total you originally paid per ticket, including all fees and taxes ($)</label>
+      <input id="f-original-allin" placeholder="355.00" />
+      <p class="meta" style="margin:4px 0 0">For a District of Columbia event, District law (D.C. Code section 28-5506) requires us to state that original price before a resale and caps our fee against it, so the answer is required there; it is recorded on every listing where it is given.</p>
+    </div>
     <p class="meta" id="il-note" hidden style="margin:0"></p>
     <fieldset id="il-fee-fallback" hidden style="border:1px solid var(--line);border-radius:10px;padding:16px">
       <legend style="font-weight:700;font-size:.9rem;padding:0 6px">Who pays the fee \u2014 one quick thing for Illinois</legend>
@@ -286,7 +291,7 @@ function currentEventState() {
   // fallback pick is the only other source.
   return derivedState || stateSel.value || '';
 }
-function refreshStateViews() { syncAddress(); syncIlNote(); syncDateEcho(); syncObstructed(); }
+function refreshStateViews() { syncAddress(); syncIlNote(); syncDateEcho(); syncObstructed(); syncOriginalAllIn(); }
 el('f-location').addEventListener('input', () => {
   deriveFromLocation();
   if (derivedState) { const fb = el('state-fallback'); if (fb) fb.hidden = true; }
@@ -312,6 +317,16 @@ function syncAddress() {
   addressInput.required = st === 'MA' || st === 'NY';
 }
 syncAddress();
+const originalAllInInput = el('f-original-allin');
+function syncOriginalAllIn() {
+  // District of Columbia (D.C. Code section 28-5506): the total the
+  // seller originally paid per ticket, all original fees and taxes
+  // included, is required for a District event (the server enforces
+  // the same rule; this only saves the round trip). Optional
+  // elsewhere, and recorded wherever it is given.
+  originalAllInInput.required = currentEventState() === 'DC';
+}
+syncOriginalAllIn();
 const obstructedSel = el('f-obstructed');
 function syncObstructed() {
   // New York only (Scott, 2026-12-27): the obstructed-view question
@@ -715,6 +730,7 @@ sellForm.addEventListener('submit', async (e) => {
         // save replaces it with the seller's own words, or a blank.
         restrictions: '',
         seller_postal_address: el('f-address').value || undefined,
+        original_allin_price: el('f-original-allin').value || undefined,
         obstructed_view: currentEventState() === 'NY' ? (el('f-obstructed').value === '' ? undefined : el('f-obstructed').value === 'yes') : undefined,
         fee_split: feeSplitForPost,
         utm: mpcUtm(),
