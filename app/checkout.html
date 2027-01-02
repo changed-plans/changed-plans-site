@@ -249,8 +249,16 @@ function fmtEventDate(v, state) {
     const split = l.fee_split || { buyer_bps: 1400, seller_bps: 0, buyer_percent: 14, seller_percent: 0 };
     let totalFeeAtMost = Math.round(priceTotal * 0.14);
     let buyerFeeAtMost = Math.round(totalFeeAtMost * (split.buyer_bps / 1400));
+    // District of Columbia fee cap (D.C. Code section 28-5506(c)):
+    // a capped listing's feed carries the capped all-in figures
+    // (original_price_cents is present only on such a listing), and
+    // the page renders those instead of its local 14% computation,
+    // so the displayed fee never exceeds the charged fee. The
+    // server quote remains authoritative either way.
+    const capped = l.original_price_cents != null && l.all_in_buyer_fee_cents != null;
+    if (capped) buyerFeeAtMost = l.all_in_order_buyer_fee_cents;
     const capCents = l.state_rules && l.state_rules.buyer_total_cap_cents;
-    const stateName = (l.state_rules && { CA: 'California', CO: 'Colorado', FL: 'Florida', IL: 'Illinois', MA: 'Massachusetts', NY: 'New York' }[l.state_rules.state]) || 'Colorado';
+    const stateName = (l.state_rules && { CA: 'California', CO: 'Colorado', DC: 'District of Columbia', FL: 'Florida', IL: 'Illinois', MA: 'Massachusetts', NY: 'New York' }[l.state_rules.state]) || 'Colorado';
     // Massachusetts (M.G.L. c. 140, section 185D(c)) and New York
     // (Arts & Cult. Aff. Law section 25.07(4)): the fee portion is
     // stated in dollars on this page, and a buyer whose first
@@ -268,13 +276,14 @@ function fmtEventDate(v, state) {
     const isNY = l.event_state === 'NY';
     const isIL = l.event_state === 'IL';
     const isFL = l.event_state === 'FL';
+    const isDC = l.event_state === 'DC';
     // Illinois seller-fee mode (Route C): the seller carries the
     // whole fee, so the buyer pays the price alone. No buyer fee
     // line is presented on such a listing at all; the seller fee
     // row below states the arrangement, and the total is the price.
     const ilSellerFee = isIL && l.fee_bearer === 'seller';
     let firstTx = false;
-    if (isMA || isNY || isIL || isFL) {
+    if (isMA || isNY || isIL || isFL || isDC) {
       try {
         const me = await api('/api/auth/me');
         firstTx = !!(me.user && !me.user.firstTransactionCompleted) && FIRST_TX_WAIVER_ACTIVE;
@@ -291,13 +300,14 @@ function fmtEventDate(v, state) {
       <div class="qty-row"><span><span id="qty-label">${l.qty} ticket(s)</span> × ${l.price}</span><span id="qty-amount">${money(priceTotal)}</span></div>
       <div class="fee-row"><span>Face value each</span><span>${money(l.face_value_cents)}</span></div>
       <div class="fee-row"><span>Face value total</span><span id="face-total">${money(l.face_value_cents * l.qty)}</span></div>
+      ${l.original_price_cents != null ? `<div class="fee-row"><span>Original price per ticket, fees and taxes included</span><span>${money(l.original_price_cents)}</span></div>` : ''}
       ${ilSellerFee
         ? ''
         : split.buyer_bps === 0
         ? `<div class="fee-row"><span>Buyer fee</span><span>none: the seller covers the fee on this listing</span></div>`
         : firstTx
           ? `<div class="fee-row"><span>Buyer fee</span><span>$0.00, waived because this is your first transaction</span></div>`
-          : (isMA || isNY || isIL || isFL)
+          : (isMA || isNY || isIL || isFL || isDC)
             ? `<div class="fee-row"><span>Buyer fee (${split.buyer_percent}%: your share of the 14% fee)</span><span><span id="buyer-fee-amt">${money(buyerFeeAtMost)}</span>${WAIVER_IF_FIRST_TX}</span></div>`
             : `<div class="fee-row"><span>Buyer fee (${split.buyer_percent}%: your share of the 14% fee)</span><span>calculated at payment${WAIVER_IF_FIRST_TX}</span></div>`}
       ${split.seller_bps > 0
@@ -413,6 +423,7 @@ function fmtEventDate(v, state) {
       priceTotal = l.price_cents * chosenQty;
       totalFeeAtMost = Math.round(priceTotal * 0.14);
       buyerFeeAtMost = Math.round(totalFeeAtMost * (split.buyer_bps / 1400));
+      if (capped) buyerFeeAtMost = l.all_in_buyer_fee_cents * chosenQty;
       const ql = el('qty-label'); if (ql) ql.textContent = `${chosenQty} ticket(s)`;
       const qa = el('qty-amount'); if (qa) qa.textContent = money(priceTotal);
       const ft = el('face-total'); if (ft) ft.textContent = money(l.face_value_cents * chosenQty);
