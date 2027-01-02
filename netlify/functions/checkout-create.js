@@ -14,7 +14,7 @@ const { created, badRequest, unauthorized, forbidden, notFound, conflict, parseB
 const { quoteOrder, feeSplitForListing, formatCents, feeLine } = require('./_lib/money');
 const referrals = require('./_lib/referrals');
 const { transitionOrder, transitionListing } = require('./_lib/state');
-const { stateOfListing, rulesForListing, displayCeilingCents, buyerTotalCapCheck, priceCeilingCents, isDirectedShare, directedShareConfig, salesClosed } = require('./_lib/state-rules');
+const { stateOfListing, rulesForListing, displayCeilingCents, buyerTotalCapCheck, priceCeilingCents, feeCapPerTicketCents, isDirectedShare, directedShareConfig, salesClosed } = require('./_lib/state-rules');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -180,6 +180,9 @@ exports.handler = async (event) => {
       firstTransaction: !buyer.first_transaction_completed,
       feeSplit,
       referralCredit: waiver.useCredit,
+      // District of Columbia fee cap (section 28-5506(c)): null
+      // for every other state, so no other order's math changes.
+      feeCapPerTicketCents: feeCapPerTicketCents(listing),
     });
 
     // BUYER TOTAL CAP (cap states, Vermont Act 109): the buyer's total
@@ -349,6 +352,7 @@ exports.handler = async (event) => {
         first_display_total_cents: firstDisplayTotalCents,
         buyer_total_cap_cents: capCheck.capCents,
         price_ceiling_cents: priceCeilingCents(listing),
+        fee_cap_per_ticket_cents: feeCapPerTicketCents(listing),
         refund_commitment: rules.statutoryRefund ? rules.statutoryRefund.commitment : null,
       } : null,
       // Directed share delivery, stated before the buyer pays: what
