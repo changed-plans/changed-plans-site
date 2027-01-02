@@ -247,7 +247,7 @@ const DDL = `
   -- total per ticket (what the seller originally paid, all original
   -- fees and taxes included), the base of the section 28-5506(a)
   -- original price disclosure and the section 28-5506(c) fee cap.
-  -- Captured at intake; required for a District of Columbia listing.
+  -- Captured at intake, required for a District of Columbia listing.
   ALTER TABLE listings ADD COLUMN IF NOT EXISTS original_allin_cents INTEGER;
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS refund_trigger TEXT;
   ALTER TABLE orders ADD COLUMN IF NOT EXISTS refund_amount_cents INTEGER;
