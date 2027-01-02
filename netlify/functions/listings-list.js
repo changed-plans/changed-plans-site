@@ -126,6 +126,17 @@ exports.handler = async (event) => {
         if (rules && rules.websiteDisclosure) {
           out.fl_disclosure = rules.websiteDisclosure.statement;
         }
+        // District of Columbia original price disclosure (D.C. Code
+        // section 28-5506(a)): the original purchase price per ticket,
+        // all original fees and taxes included, travels with the
+        // listing so the listing and checkout state it before
+        // purchase. Surfaced for a state whose rules carry
+        // originalPriceDisclosure (the District only, today), and
+        // only when the figure is on file.
+        if (rules && rules.originalPriceDisclosure && l[rules.originalPriceDisclosure.sourceField] != null) {
+          out.original_price_cents = l[rules.originalPriceDisclosure.sourceField];
+          out.original_price = formatCents(l[rules.originalPriceDisclosure.sourceField]);
+        }
         // All-in states (Colorado, HB24-1378): the FIRST price a buyer
         // sees is the total, buyer fee included, so the feed carries the
         // all-in figures and the pages render them as the headline
